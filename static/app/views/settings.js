@@ -1,7 +1,7 @@
 /**
  * UED Calculate Personal Settings, Backup/Restore & UED Utilities (Cá nhân & Cài đặt)
  * Includes profile, cohort regulation selector, notifications, JSON/Excel/ICS backup,
- * optional test demo data loader, clear data, DRL TT16 calculator, and UED newsfeed.
+ * optional test demo data loader, clear data, and links to student services.
  */
 import {
     clearAllStores, ensureBootstrap, getProfile, getSettings,
@@ -12,7 +12,7 @@ import {
     exportGradesExcel, exportIcsCalendar, exportJsonBackup,
     importJsonBackup, restoreLastSnapshot,
 } from '../backup.js';
-import { confirmDialog, esc, icon, openModal, renderIcons, toast } from '../ui.js';
+import { confirmDialog, esc, icon, renderIcons, toast } from '../ui.js';
 import { bindThemeControls, renderThemeControlsHtml } from '../theme.js';
 import { openCalendarSyncModal } from './timetable.js';
 
@@ -35,7 +35,7 @@ export async function renderSettings(container, navigate) {
         <div class="row" style="margin-bottom:16px;flex-wrap:wrap">
             <button class="btn btn-soft" data-go="conduct">Phiếu rèn luyện</button>
             <button class="btn btn-soft" data-go="news">Tin tức UED</button>
-            <button class="btn btn-outline" id="btnOpenDrl">Tính nhanh ĐRL</button>
+            <button class="btn btn-soft" data-go="portfolio">Hồ sơ năng lực</button>
         </div>
         <!-- Quick Nav Cards for Mobile -->
         <div class="grid grid-3" style="margin-bottom:16px;gap:10px;">
@@ -281,53 +281,4 @@ export async function renderSettings(container, navigate) {
         } catch (error) {status.textContent=error.message;}
         finally {btn.disabled=false;}
     });
-
-    container.querySelector('#btnOpenDrl').onclick = () => {
-        openModal({
-            title: 'Tính Điểm rèn luyện (Thông tư 16/2015)',
-            html: `
-                <form id="drlForm" class="stack">
-                    <div class="field"><label>1. Ý thức tham gia học tập (0–20)</label><input class="input tabular" type="number" min="0" max="20" id="d1" value="16" /></div>
-                    <div class="field"><label>2. Chấp hành nội quy, quy chế (0–25)</label><input class="input tabular" type="number" min="0" max="25" id="d2" value="22" /></div>
-                    <div class="field"><label>3. Hoạt động chính trị, xã hội, văn thể (0–20)</label><input class="input tabular" type="number" min="0" max="20" id="d3" value="16" /></div>
-                    <div class="field"><label>4. Ý thức công dân (0–25)</label><input class="input tabular" type="number" min="0" max="25" id="d4" value="22" /></div>
-                    <div class="field"><label>5. Cán bộ lớp / đoàn thể / thành tích (0–10)</label><input class="input tabular" type="number" min="0" max="10" id="d5" value="5" /></div>
-                    <div class="field"><label>Tình trạng kỷ luật</label>
-                        <select class="select" id="dDisc">
-                            <option value="none">Không</option>
-                            <option value="khien_trach">Khiển trách (trần Khá)</option>
-                            <option value="canh_cao">Cảnh cáo (trần Trung bình)</option>
-                            <option value="dinh_chi">Đình chỉ học tập</option>
-                        </select>
-                    </div>
-                    <button type="submit" class="btn btn-primary">Tính kết quả</button>
-                    <div id="drlOut"></div>
-                </form>
-            `,
-            onMount: (root) => {
-                root.querySelector('#drlForm').onsubmit = async (ev) => {
-                    ev.preventDefault();
-                    const res = await fetch('/api/drl', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            scores: {
-                                hoc_tap: Number(root.querySelector('#d1').value),
-                                noi_quy: Number(root.querySelector('#d2').value),
-                                hoat_dong: Number(root.querySelector('#d3').value),
-                                cong_dan: Number(root.querySelector('#d4').value),
-                                can_bo: Number(root.querySelector('#d5').value),
-                            },
-                            discipline: root.querySelector('#dDisc').value,
-                        }),
-                    });
-                    const json = await res.json();
-                    root.querySelector('#drlOut').innerHTML = json.error
-                        ? `<div class="error-strip">${esc(json.error)}</div>`
-                        : `<div class="card-yellow"><div class="fw-800">Tổng điểm: ${json.total} / 100 · Xếp loại: ${esc(json.band || 'Không đánh giá')}</div>${json.note ? `<div class="xs">${esc(json.note)}</div>` : ''}</div>`;
-                };
-            },
-        });
-    };
-
 }

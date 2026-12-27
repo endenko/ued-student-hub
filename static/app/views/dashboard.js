@@ -9,6 +9,7 @@ import {
 } from '../calc-engine.js';
 import { esc, formatCountdown, icon, renderIcons, semesterFullLabel } from '../ui.js';
 import { decodeUedRoom } from '../ued-campus.js';
+import { assessRisk } from '../hub/risk-engine.js';
 
 let miniChart = null;
 
@@ -46,6 +47,8 @@ export async function renderDashboard(container, navigate) {
     const displayClassif = stats.classification || summaryFallback?.classification || 'Chưa có dữ liệu';
     const isSummaryOnly = stats.cpa === null && summaryFallback?.cpa_4 != null;
 
+    const risk = assessRisk({ courses, profile: profile || {}, semester: sem, timetables: classesAll, exams: examsAll, attendance: attLogs });
+    const urgent = risk.items.filter((i) => ['critical', 'high'].includes(i.severity));
     const now = new Date();
     const todayVn = vnDayFromDate(now);
     const nowMin = now.getHours() * 60 + now.getMinutes();
@@ -197,6 +200,26 @@ export async function renderDashboard(container, navigate) {
                 ` : ''}
             </section>
         ` : ''}
+
+        ${urgent.length ? `
+            <button class="card risk-card risk-${urgent[0].severity} risk-strip" data-nav="warnings">
+                <span class="quick-icon ${urgent[0].severity === 'critical' ? 'red' : 'orange'}">${icon('shield-alert')}</span>
+                <span style="flex:1;min-width:0;"><strong>${esc(urgent[0].title)}</strong><br><span class="small muted">${urgent.length > 1 ? `Và ${urgent.length - 1} cảnh báo khác. ` : ''}${esc(urgent[0].action)}</span></span>
+                ${icon('chevron-right')}
+            </button>
+        ` : ''}
+
+        <section style="margin-bottom:18px;">
+            <div class="fw-800" style="margin-bottom:10px;font-size:15px;">Student Hub</div>
+            <div class="quick-grid">
+                <button class="quick-btn" data-nav="warnings"><span class="quick-icon ${urgent.length ? 'red' : 'green'}">${icon('shield-alert')}</span>Cảnh báo học vụ${urgent.length ? ` (${urgent.length})` : ''}</button>
+                <button class="quick-btn" data-nav="targets"><span class="quick-icon">${icon('target')}</span>Điểm thi cần đạt</button>
+                <button class="quick-btn" data-nav="procedures"><span class="quick-icon orange">${icon('file-text')}</span>Thủ tục, mẫu đơn</button>
+                <button class="quick-btn" data-nav="conduct"><span class="quick-icon green">${icon('clipboard-check')}</span>Điểm rèn luyện</button>
+                <button class="quick-btn" data-nav="portfolio"><span class="quick-icon yellow">${icon('id-card')}</span>Hồ sơ và CV</button>
+                <button class="quick-btn" data-nav="assistant"><span class="quick-icon">${icon('message-circle')}</span>Hỏi trợ lý</button>
+            </div>
+        </section>
 
         <!-- Quick Actions -->
         <section style="margin-bottom:18px;">

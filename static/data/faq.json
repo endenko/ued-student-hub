@@ -1,0 +1,213 @@
+{
+ "checkedAt": "2026-12-27",
+ "entries": [
+  {
+   "id": "canh-bao",
+   "question": "Khi nào bị cảnh báo học tập?",
+   "variants": [
+    "bị cảnh báo học vụ",
+    "điểm thấp có sao không",
+    "bao nhiêu điểm thì bị cảnh cáo"
+   ],
+   "answer": "Khóa 2021 trở đi bị cảnh báo khi rơi vào một trong các trường hợp:\n- Tín chỉ không đạt trong học kỳ vượt 50% số đã đăng ký.\n- Điểm trung bình học kỳ dưới 0,8 ở học kỳ đầu khóa, dưới 1,0 ở các học kỳ sau.\n- Điểm tích lũy dưới 1,2 (năm nhất), 1,4 (năm hai), 1,6 (năm ba), 1,8 (các năm sau).",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 10 khoản 2",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "warnings"
+  },
+  {
+   "id": "buoc-thoi-hoc",
+   "question": "Khi nào bị buộc thôi học?",
+   "variants": [
+    "đuổi học",
+    "bị rút tín chỉ",
+    "nguy cơ thôi học"
+   ],
+   "answer": "Khóa 2021–2024: đã bị cảnh báo 2 lần và học kỳ này vẫn thuộc diện cảnh báo. Ngoài ra còn có các trường hợp không đăng ký học trong một học kỳ chính khi không nghỉ tạm thời, hết hạn nghỉ mà không làm thủ tục học lại, hoặc quá thời gian đào tạo tối đa 8 năm. Khóa 2025 theo câu sửa của QĐ 1498. Quyết định cuối cùng thuộc về Trường.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 10 khoản 3",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "warnings"
+  },
+  {
+   "id": "xet-hoc-vu",
+   "question": "Trường xét học vụ vào lúc nào?",
+   "variants": [],
+   "answer": "Khóa 2021–2024 được xét vào tuần thứ 3 của học kỳ chính, cho kết quả học kỳ liền trước. Khóa 2025 trở đi được xét vào tuần thứ 2.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 10; QĐ 1498",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": ""
+  },
+  {
+   "id": "thang-diem",
+   "question": "Thang điểm chữ quy đổi thế nào?",
+   "variants": [
+    "điểm chữ",
+    "quy đổi hệ 4",
+    "bao nhiêu điểm được A",
+    "mấy điểm là rớt"
+   ],
+   "answer": "Khóa 2021 trở đi:\n- A+ từ 9,5 và A từ 8,5: 4,0\n- B+ từ 8,0: 3,5\n- B từ 7,0: 3,0\n- C+ từ 6,5: 2,5\n- C từ 5,5: 2,0\n- D+ từ 5,0: 1,5\n- D từ 4,0: 1,0\n- Dưới 4,0 là F.",
+   "topic": "diem",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 8 khoản 4",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "grades"
+  },
+  {
+   "id": "hoc-lai",
+   "question": "Học lại thì tính điểm nào?",
+   "variants": [
+    "cải thiện điểm",
+    "học cải thiện",
+    "rớt môn",
+    "trượt môn học lại"
+   ],
+   "answer": "Môn chưa đạt: điểm lần học cuối là điểm chính thức. Môn đã đạt mà học cải thiện: lấy điểm cao nhất trong các lần học.",
+   "topic": "diem",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 8 khoản 5",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "simulator"
+  },
+  {
+   "id": "trong-so",
+   "question": "Điểm học phần tính theo tỉ lệ nào?",
+   "variants": [
+    "trọng số",
+    "giữa kỳ bao nhiêu phần trăm",
+    "cuối kỳ bao nhiêu phần trăm"
+   ],
+   "answer": "Với học phần thông thường, thi kết thúc chiếm 50%. Quá trình và giữa kỳ chiếm 20% và 30%, hoặc ngược lại, theo đề cương. Học phần thực hành, thực tập, đồ án tính theo hai điểm thành phần ghi trong đề cương.",
+   "topic": "diem",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 8 khoản 1",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "targets"
+  },
+  {
+   "id": "tot-nghiep",
+   "question": "Điều kiện tốt nghiệp gồm những gì?",
+   "variants": [
+    "ra trường cần gì",
+    "bao nhiêu tín chỉ thì tốt nghiệp"
+   ],
+   "answer": "Bạn cần:\n- Tích lũy đủ học phần, tối thiểu 130 tín chỉ (xem số của ngành mình).\n- Điểm tích lũy từ 2,00.\n- Đạt chuẩn đầu ra ngoại ngữ và tin học (khóa 2025: năng lực số).\n- Hoàn thành Giáo dục quốc phòng và Giáo dục thể chất.\n- Không bị truy cứu hình sự, không đang bị đình chỉ học tập.",
+   "topic": "tot-nghiep",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 13 khoản 1",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "warnings"
+  },
+  {
+   "id": "hang-bang",
+   "question": "Xếp hạng tốt nghiệp và hạ bậc ra sao?",
+   "variants": [
+    "bằng giỏi",
+    "bằng khá",
+    "bằng xuất sắc",
+    "học lại có bị hạ bằng"
+   ],
+   "answer": "Xuất sắc từ 3,60, giỏi từ 3,20, khá từ 2,50, trung bình từ 2,00. Hạng xuất sắc và giỏi bị hạ một mức nếu tín chỉ học lại vượt 5% chương trình (từ 7 tín chỉ) hoặc từng bị kỷ luật từ cảnh cáo trở lên.",
+   "topic": "tot-nghiep",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 13 khoản 4",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "simulator"
+  },
+  {
+   "id": "so-tin-chi",
+   "question": "Mỗi học kỳ được đăng ký bao nhiêu tín chỉ?",
+   "variants": [
+    "đăng ký tối đa",
+    "đăng ký tối thiểu",
+    "học vượt"
+   ],
+   "answer": "Khóa 2021–2024: học kỳ chính từ 10 đến 25 tín chỉ, học kỳ phụ không quá 12. Khóa 2025 trở đi: từ 8 đến 20 tín chỉ (chương trình 10 học kỳ) hoặc 7 đến 18 (chương trình 11 học kỳ).",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586, QĐ 1498 Điều 6 khoản 5",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "planner"
+  },
+  {
+   "id": "khong-dang-ky",
+   "question": "Quên đăng ký học phần thì sao?",
+   "variants": [
+    "chưa đăng ký tín chỉ",
+    "trễ hạn đăng ký",
+    "lỡ đăng ký"
+   ],
+   "answer": "Khi không thuộc diện nghỉ tạm thời mà không đăng ký học trong một học kỳ chính, bạn thuộc trường hợp buộc thôi học. Hãy liên hệ Phòng Đào tạo (Phòng 201, nhà Khai Trí) ngay và hỏi về đơn đăng ký bổ sung.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 10 khoản 3d",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "procedures"
+  },
+  {
+   "id": "drl-moi",
+   "question": "Điểm rèn luyện năm nay tính theo quy định nào?",
+   "variants": [
+    "đrl",
+    "xếp loại rèn luyện",
+    "điểm rèn luyện bao nhiêu là khá"
+   ],
+   "answer": "Thông tư 40/2026 có hiệu lực từ 30/6/2026. Trần điểm mới: chấp hành pháp luật, nội quy 25; học tập 20; hoạt động chính trị, xã hội, văn hóa, thể thao 20; trách nhiệm công dân 15; công tác lớp, đoàn thể, thành tích 20. Mức khá nay từ 70 điểm. Hãy chờ phiếu của Trường cho học kỳ này để biết điểm từng ý.",
+   "topic": "ren-luyen",
+   "source": "Thông tư 40/2026/TT-BGDĐT, Điều 17 và 18",
+   "url": "https://thuvienphapluat.vn/van-ban/Giao-duc/Thong-tu-40-2026-TT-BGDDT-cong-tac-sinh-vien-705523.aspx",
+   "route": "drl"
+  },
+  {
+   "id": "drl-ky-luat",
+   "question": "Bị kỷ luật thì điểm rèn luyện ra sao?",
+   "variants": [
+    "khiển trách",
+    "cảnh cáo"
+   ],
+   "answer": "Bị khiển trách thì không vượt loại khá. Bị cảnh cáo trở lên thì không vượt loại trung bình. Đang bị đình chỉ học tập thì không được đánh giá trong thời gian đó.",
+   "topic": "ren-luyen",
+   "source": "Thông tư 40/2026/TT-BGDĐT, Điều 18 khoản 3",
+   "url": "https://thuvienphapluat.vn/van-ban/Giao-duc/Thong-tu-40-2026-TT-BGDDT-cong-tac-sinh-vien-705523.aspx",
+   "route": "drl"
+  },
+  {
+   "id": "hoc-bong",
+   "question": "Điều kiện học bổng khuyến khích học tập?",
+   "variants": [
+    "học bổng",
+    "xét học bổng"
+   ],
+   "answer": "Kết quả học tập và rèn luyện phải từ loại khá trở lên. Mức cụ thể và số suất do Trường xét từng học kỳ. Mục Tự học & tiện ích và Bảng điểm giúp bạn xem GPA học kỳ.",
+   "topic": "tai-chinh",
+   "source": "Nghị định 84/2020/NĐ-CP, Điều 8",
+   "url": "https://ued.udn.vn/nguoi-hoc-new/",
+   "route": "grades"
+  },
+  {
+   "id": "lien-he",
+   "question": "Liên hệ phòng ban nào khi cần hỗ trợ?",
+   "variants": [
+    "số điện thoại phòng",
+    "phòng công tác sinh viên ở đâu",
+    "phòng đào tạo ở đâu",
+    "email trường"
+   ],
+   "answer": "Phòng Công tác sinh viên: Phòng 102, nhà Khai Trí, 0236 3841 323 (máy lẻ 116).\nPhòng Đào tạo: Phòng 201, nhà Khai Trí.\nPhòng Khảo thí: Phòng 301, nhà Khai Trí.\nPhòng Y tế: Phòng 104, nhà Cân Bằng.\nTham vấn tâm lý: Phòng 107, nhà Cân Bằng.",
+   "topic": "khac",
+   "source": "Trang Người học, ued.udn.vn",
+   "url": "https://ued.udn.vn/nguoi-hoc-new/",
+   "route": "procedures"
+  },
+  {
+   "id": "chuan-ngoai-ngu",
+   "question": "Chuẩn đầu ra ngoại ngữ đăng ký thế nào?",
+   "variants": [
+    "vstep",
+    "b1",
+    "tiếng anh đầu ra",
+    "cđr"
+   ],
+   "answer": "Phòng Đào tạo đăng phiếu đăng ký và các đợt đánh giá năng lực chuẩn đầu ra ngoại ngữ. Mức yêu cầu phụ thuộc ngành và khóa của bạn, nên hãy hỏi khoa hoặc Phòng Đào tạo để biết chính xác.",
+   "topic": "tot-nghiep",
+   "source": "Phòng Đào tạo",
+   "url": "https://daotao.ued.udn.vn/bieu-mau-ve-chuan-dau-ra-ngoai-ngu/",
+   "route": ""
+  }
+ ]
+}

@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/ued-calculate.css" />
+  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=hub1" />
   <script>
     (function () {
       try {
@@ -68,27 +68,36 @@
         </div>
       </div>
 
-      <div class="nav-group-label">Chính</div>
+      <div class="nav-group-label">Học tập</div>
       <button class="nav-item active" data-route="dashboard"><i data-lucide="home"></i> Tổng quan</button>
       <button class="nav-item" data-route="timetable"><i data-lucide="calendar-days"></i> Lịch học</button>
       <button class="nav-item" data-route="exams"><i data-lucide="clock-alert"></i> Lịch thi &amp; Hạn</button>
       <button class="nav-item" data-route="grades"><i data-lucide="graduation-cap"></i> Bảng điểm</button>
+      <button class="nav-item" data-route="targets"><i data-lucide="target"></i> Điểm thi cần đạt</button>
       <button class="nav-item" data-route="ocr"><i data-lucide="scan-text"></i> OCR thông minh</button>
 
+      <div class="nav-group-label">Student Hub</div>
+      <button class="nav-item" data-route="warnings"><i data-lucide="shield-alert"></i> Cảnh báo học vụ <span class="nav-count" data-risk-count hidden></span></button>
+      <button class="nav-item" data-route="procedures"><i data-lucide="file-text"></i> Thủ tục sinh viên</button>
+      <button class="nav-item" data-route="conduct"><i data-lucide="clipboard-check"></i> Điểm rèn luyện</button>
+      <button class="nav-item" data-route="portfolio"><i data-lucide="id-card"></i> Hồ sơ năng lực &amp; CV</button>
+      <button class="nav-item" data-route="assistant"><i data-lucide="message-circle"></i> Trợ lý hỏi đáp</button>
+      <button class="nav-item" data-route="news"><i data-lucide="newspaper"></i> Tin tức UED</button>
+
       <div class="nav-group-label">Quản lý &amp; Kế hoạch</div>
-      <button class="nav-item" data-route="semesters"><i data-lucide="layers"></i> Quản lý học kỳ</button>
-      <button class="nav-item" data-route="simulator"><i data-lucide="calculator"></i> Tính điểm dự kiến</button>
-      <button class="nav-item" data-route="roadmap"><i data-lucide="map"></i> Tiến độ học tập</button>
       <button class="nav-item" data-route="planner"><i data-lucide="sliders-horizontal"></i> Xếp tín chỉ &amp; Gợi ý</button>
+      <button class="nav-item" data-route="roadmap"><i data-lucide="map"></i> Tiến độ học tập</button>
+      <button class="nav-item" data-route="simulator"><i data-lucide="calculator"></i> Tính điểm dự kiến</button>
+      <button class="nav-item" data-route="semesters"><i data-lucide="layers"></i> Quản lý học kỳ</button>
       <button class="nav-item" data-route="catalog"><i data-lucide="book-open"></i> Danh mục học phần</button>
       <button class="nav-item" data-route="reminders"><i data-lucide="bell"></i> Nhắc nhở</button>
       <button class="nav-item" data-route="study"><i data-lucide="timer"></i> Tự học &amp; Tiện ích</button>
       <button class="nav-item" data-route="campus"><i data-lucide="map-pin"></i> Bản đồ &amp; Phòng học</button>
 
-      <button class="nav-item" data-route="conduct"><i data-lucide="clipboard-check"></i> Điểm rèn luyện</button>
-      <button class="nav-item" data-route="news"><i data-lucide="newspaper"></i> Tin tức UED</button>
       <div class="nav-group-label">Hệ thống</div>
       <button class="nav-item" data-route="settings"><i data-lucide="settings"></i> Cá nhân &amp; Cài đặt</button>
+      <button class="nav-item" data-route="conduct-review"><i data-lucide="clipboard-list"></i> Dành cho lớp trưởng</button>
+      <button class="nav-item" data-route="staff"><i data-lucide="building-2"></i> Cổng cán bộ</button>
 
       <div class="sidebar-footer">
         <button class="btn btn-soft btn-sm" id="btnInstallPwa" hidden><i data-lucide="download"></i> Cài ứng dụng (PWA)</button>
@@ -141,6 +150,6 @@
   <script src="/static/vendor/lucide.min.js"></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
   <script src="/static/vendor/qrcode.js"></script>
-  <script type="module" src="/static/app/main.js?v=nav14"></script>
+  <script type="module" src="/static/app/main.js?v=hub1"></script>
 </body>
 </html>

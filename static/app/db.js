@@ -4,7 +4,7 @@
  * Zero account required; migrates legacy localStorage keys safely without destroying them.
  */
 const DB_NAME = 'ued_calculate_db';
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 export const STORES = [
     'student_profile',
@@ -23,6 +23,10 @@ export const STORES = [
     'room_notes',
     'flashcards',
     'credit_plans',
+    'activities',
+    'risk_alerts',
+    'procedure_progress',
+    'hub_requests',
 ];
 
 const KEY_PATHS = {
@@ -42,6 +46,10 @@ const KEY_PATHS = {
     room_notes: 'roomKey',
     flashcards: 'cardId',
     credit_plans: 'planId',
+    activities: 'activityId',
+    risk_alerts: 'alertId',
+    procedure_progress: 'procedureId',
+    hub_requests: 'requestId',
 };
 
 let dbPromise = null;
@@ -82,6 +90,10 @@ export function openDB() {
             mk('room_notes', 'roomKey', [['buildingId', 'buildingId']]);
             mk('flashcards', 'cardId', [['courseKey', 'courseKey'], ['mastered', 'mastered']]);
             mk('credit_plans', 'planId');
+            mk('activities', 'activityId', [['date', 'date']]);
+            mk('risk_alerts', 'alertId');
+            mk('procedure_progress', 'procedureId');
+            mk('hub_requests', 'requestId', [['kind', 'kind']]);
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);

@@ -21,11 +21,26 @@ import { renderStudyHub } from './views/study-hub.js';
 import { renderCampusMap } from './views/campus-map.js';
 import { renderCreditPlanner } from './views/credit-planner.js?v=nav14';
 
-import { renderNews, renderConduct } from './views/student.js?v=nav14';
+import { renderNews } from './views/student.js?v=hub1';
+import { renderWarnings } from './hub/warnings.js';
+import { renderProcedures } from './hub/procedures.js';
+import { renderPortfolio } from './hub/portfolio.js';
+import { renderConduct, renderConductReview } from './hub/conduct.js';
+import { renderAssistant } from './hub/assistant.js';
+import { renderTargets } from './hub/targets.js';
+import { renderStaff } from './hub/staff.js';
+import { refreshAlerts } from './hub/alerts.js';
 
 const ROUTES = {
     conduct: { title: 'Điểm rèn luyện', render: renderConduct },
     news: { title: 'Tin tức UED', render: renderNews },
+    warnings: { title: 'Cảnh báo học vụ', render: renderWarnings },
+    procedures: { title: 'Thủ tục sinh viên', render: renderProcedures },
+    portfolio: { title: 'Hồ sơ năng lực & CV', render: renderPortfolio },
+    'conduct-review': { title: 'Lớp trưởng chấm rèn luyện', render: renderConductReview },
+    assistant: { title: 'Trợ lý hỏi đáp', render: renderAssistant },
+    targets: { title: 'Điểm thi cần đạt', render: renderTargets },
+    staff: { title: 'Cổng cán bộ', render: renderStaff },
     dashboard: { title: 'Tổng quan học tập', render: renderDashboard },
     timetable: { title: 'Thời khóa biểu', render: renderTimetable },
     exams: { title: 'Lịch thi & Hạn', render: renderExams },
@@ -43,6 +58,12 @@ const ROUTES = {
 };
 
 let activeRoute = 'dashboard';
+
+/** "#procedures?id=hoan-thi" -> { route, params }. Liên kết gửi cho lớp trưởng cần tham số. */
+function parseHash() {
+    const [route, query = ''] = (location.hash || '#dashboard').slice(1).split('?');
+    return { route, params: Object.fromEntries(new URLSearchParams(query)), hasParams: Boolean(query) };
+}
 let deferredPrompt = null;
 
 async function navigate(route, params = {}, pushHash = true) {
@@ -120,6 +141,12 @@ async function openGlobalSearch() {
         { label: 'Tiến độ CTĐT & Đăng ký học phần', sub: 'Đối chiếu 68 ngành UED', route: 'roadmap', ic: 'map' },
         { label: 'Sắp xếp tín chỉ & Gợi ý môn học', sub: 'Xếp đều TC, học lại, cải thiện CPA', route: 'planner', ic: 'sliders-horizontal' },
         { label: 'Phiếu điểm rèn luyện', sub: 'Minh chứng, in PDF', route: 'conduct', ic: 'clipboard-check' },
+        { label: 'Cảnh báo học vụ & lộ trình tốt nghiệp', sub: 'Buộc thôi học, môn nợ, dự kiến ra trường', route: 'warnings', ic: 'shield-alert' },
+        { label: 'Điểm thi cần đạt', sub: 'Thi mấy điểm để được A, B, C', route: 'targets', ic: 'target' },
+        { label: 'Thủ tục sinh viên', sub: 'Giấy xác nhận, bảo lưu, hoãn thi, mẫu đơn', route: 'procedures', ic: 'file-text' },
+        { label: 'Hồ sơ năng lực & CV', sub: 'Hoạt động, xin Trường xác nhận', route: 'portfolio', ic: 'id-card' },
+        { label: 'Trợ lý hỏi đáp', sub: 'Hỏi quy chế, gửi câu hỏi cho phòng ban', route: 'assistant', ic: 'message-circle' },
+        { label: 'Lớp trưởng chấm rèn luyện', sub: 'Bảng điểm lớp', route: 'conduct-review', ic: 'clipboard-list' },
         { label: 'Tin tức UED', sub: 'Thông báo, CTSV', route: 'news', ic: 'newspaper' },
         { label: 'Cá nhân, ĐRL & Sao lưu JSON', sub: 'Thông báo, dữ liệu cục bộ', route: 'settings', ic: 'settings' },
     ];
@@ -337,13 +364,24 @@ async function boot() {
 
     // 8. Hash routing
     window.addEventListener('hashchange', () => {
-        const h = (location.hash || '#dashboard').slice(1);
-        if (ROUTES[h] && h !== activeRoute) navigate(h, {}, false);
+        const { route, params, hasParams } = parseHash();
+        if (ROUTES[route] && (route !== activeRoute || hasParams)) navigate(route, params, false);
     });
 
-    const initialHash = (location.hash || '#dashboard').slice(1);
+    const initial = parseHash();
     renderIcons(document);
-    await navigate(ROUTES[initialHash] ? initialHash : 'dashboard', {}, false);
+    await navigate(initial.route, initial.params, false);
+
+    // 9. Rà soát rủi ro học vụ khi mở app và sau mỗi lần dữ liệu đổi
+    let riskTimer = null;
+    const scheduleRisk = (delay) => {
+        clearTimeout(riskTimer);
+        riskTimer = setTimeout(() => refreshAlerts().catch((e) => console.warn('[risk]', e)), delay);
+    };
+    window.addEventListener('uedcalc:data-changed', (ev) => {
+        if (['student_courses', 'examinations', 'timetables', 'attendance_logs', 'student_profile', 'semesters', '*'].includes(ev.detail?.store)) scheduleRisk(1200);
+    });
+    scheduleRisk(1500);
 }
 
 boot();

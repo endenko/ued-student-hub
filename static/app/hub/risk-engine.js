@@ -1,0 +1,246 @@
+/**
+ * Rà soát rủi ro học vụ trên dữ liệu trong máy (không gọi mạng, không đụng DOM).
+ * Ngưỡng lấy từ QĐ 1586 Điều 10, QĐ 1498, QĐ 1473 Điều 16 (xem docs/quy-che-nguon.md).
+ * Kết quả là lời nhắc sớm trên dữ liệu sinh viên tự nhập, không phải quyết định của Trường.
+ */
+import { calculateAcademicStats, currentWeekNumber, ruleForCohort } from '../calc-engine.js';
+
+export const CUM_WARN = { 1: 1.2, 2: 1.4, 3: 1.6, 4: 1.8 };
+export const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, info: 3 };
+export const MIN_CREDITS = { qd1586: 10, qd2025: 8, qd1473: 14 };
+export const MAX_CREDITS = { qd1586: 25, qd2025: 20, qd1473: 25 };
+export const MAX_YEARS = 8;
+const DAY = 86400000;
+
+export function cohortYear(cohort) {
+    const digits = String(cohort || '').replace(/\D/g, '');
+    if (digits.length >= 4) return Number(digits.slice(0, 4));
+    if (digits.length === 2) return 2000 + Number(digits);
+    return null;
+}
+
+export function yearStanding(credits, rule) {
+    const cuts = rule === 'qd2025' ? [39, 78, 117] : rule === 'qd1473' ? [34, 66, 100] : [33, 66, 99];
+    return 1 + cuts.filter((c) => credits >= c).length;
+}
+
+const round2 = (v) => Math.floor(v * 100 + 0.5 + 1e-9) / 100;
+const fmt = (v, d = 2) => Number(v).toFixed(d).replace('.', ',');
+const semKey = (c) => c.semesterId || `${c.academicYear || 'Chưa gán'}__hk${c.semesterType || '1'}`;
+
+/** Lịch sử cảnh báo từng học kỳ chính. Học kỳ hè gộp vào học kỳ 2 liền trước như regulations.py. */
+export function warningHistory(courses = [], options = {}) {
+    const rule = options.rule || ruleForCohort(options.cohort);
+    const all = calculateAcademicStats(courses, { ...options, rule });
+    const order = all.semesters.map((s) => s.semesterId);
+    const firstMain = all.semesters.find((s) => ['1', '2'].includes(String(s.semesterType)))?.semesterId;
+    let count = 0;
+    const rows = all.semesters.map((s, i) => {
+        const upto = new Set(order.slice(0, i + 1));
+        const snap = calculateAcademicStats(courses.filter((c) => upto.has(semKey(c))), { ...options, rule });
+        const row = {
+            semesterId: s.semesterId, academicYear: s.academicYear, semesterType: String(s.semesterType),
+            gpa: s.gpa, credits: s.credits, failed: s.failedCredits, registered: s.passedCredits + s.failedCredits,
+            cpa: snap.cpa, accumulated: snap.accumulatedCredits, standing: yearStanding(snap.accumulatedCredits, rule),
+            isMain: ['1', '2'].includes(String(s.semesterType)), warning: false, reasons: [],
+        };
+        return row;
+    });
+    for (const row of rows) {
+        if (!row.isMain) continue;
+        let { gpa, failed, registered } = row;
+        const summer = row.semesterType === '2' && rows.find((r) => r.academicYear === row.academicYear && r.semesterType === 'he');
+        if (summer) {
+            const parts = [row, summer].filter((r) => r.gpa !== null && r.credits > 0);
+            const cr = parts.reduce((a, r) => a + r.credits, 0);
+            gpa = cr ? round2(parts.reduce((a, r) => a + r.gpa * r.credits, 0) / cr) : null;
+            failed += summer.failed;
+            registered += summer.registered;
+        }
+        const floor = row.semesterId === firstMain ? 0.8 : 1.0;
+        if (gpa !== null && gpa < floor) row.reasons.push(`Điểm trung bình học kỳ ${fmt(gpa)} dưới ${fmt(floor, 1)}`);
+        if (row.cpa !== null && row.cpa < CUM_WARN[row.standing]) {
+            row.reasons.push(`Điểm tích lũy ${fmt(row.cpa)} dưới ${fmt(CUM_WARN[row.standing], 1)} của năm thứ ${row.standing}`);
+        }
+        if (rule !== 'qd1473' && registered > 0 && failed * 2 > registered) {
+            row.reasons.push(`Không đạt ${failed}/${registered} tín chỉ, vượt 50%`);
+        }
+        row.warning = row.reasons.length > 0;
+        if (row.warning) count += 1;
+        row.warningsSoFar = count;
+    }
+    return { rule, stats: all, semesters: rows, count };
+}
+
+/** Điểm trung bình tối thiểu cần đạt ở các môn đang học để điểm tích lũy không dưới ngưỡng. */
+export function gpaToStaySafe(stats, inProgressCredits, rule) {
+    if (!inProgressCredits) return null;
+    const total = stats.creditsInGpa + inProgressCredits;
+    const standing = yearStanding(stats.accumulatedCredits + inProgressCredits, rule);
+    const need = (CUM_WARN[standing] * total - (stats.cpa || 0) * stats.creditsInGpa) / inProgressCredits;
+    return { standing, threshold: CUM_WARN[standing], need: Math.max(1, Math.ceil(need * 100 - 1e-6) / 100), feasible: need <= 4 };
+}
+
+function courseId(c) {
+    return String(c.courseCode || '').trim().toLowerCase() || String(c.courseName || '').trim().toLowerCase().replace(/\s+/g, ' ') || c.recordId;
+}
+
+function letterOf(c, rule) {
+    const s = calculateAcademicStats([c], { rule });
+    return s.counts.failed ? 'F' : s.counts.completed ? 'pass' : '';
+}
+
+export function graduationForecast(stats, history, now = new Date()) {
+    const mains = history.semesters.filter((s) => s.isMain && s.registered > 0);
+    const pace = mains.length ? stats.accumulatedCredits / mains.length : 0;
+    if (stats.remainingCredits <= 0) return { semestersLeft: 0, pace, label: 'Đã đủ tín chỉ' };
+    if (pace < 1) return { semestersLeft: null, pace, label: 'Cần ít nhất một học kỳ có điểm để dự kiến' };
+    const semestersLeft = Math.ceil(stats.remainingCredits / pace);
+    // Năm học của Trường: HK1 tháng 8–12, HK2 tháng 1–6. Đếm cả học kỳ đang diễn ra.
+    let half = now.getMonth() >= 7 ? 1 : 2;
+    let year = half === 1 ? now.getFullYear() : now.getFullYear() - 1;
+    for (let i = 1; i < semestersLeft; i += 1) {
+        if (half === 1) half = 2; else { half = 1; year += 1; }
+    }
+    return { semestersLeft, pace: Math.round(pace * 10) / 10, year, half, label: `Học kỳ ${half}, ${year}–${year + 1}` };
+}
+
+export function assessRisk(input = {}) {
+    const {
+        courses = [], profile = {}, semester = null, timetables = [], exams = [], attendance = [], now = new Date(),
+    } = input;
+    const rule = ruleForCohort(profile.cohort);
+    const options = { rule, programCredits: profile.programCredits || 130, disciplineCanhCao: profile.disciplineCanhCao };
+    const history = warningHistory(courses, options);
+    const { stats } = history;
+    const items = [];
+    const add = (id, severity, title, why, action, route, cite = '', params = {}) => items.push({ id, severity, title, why, action, route, cite, params });
+
+    const warned = Math.max(history.count, Number(profile.officialWarnings) || 0);
+    const last = [...history.semesters].reverse().find((s) => s.isMain);
+    if (warned >= 2) {
+        add('dismissal', 'critical', 'Nguy cơ buộc thôi học', `Đã có ${warned} lần thuộc diện cảnh báo${last?.warning ? ', gồm học kỳ gần nhất' : ''}.`,
+            'Gặp giảng viên đồng hành và Phòng Công tác sinh viên trong tuần này để lập kế hoạch học tập.', 'procedures',
+            rule === 'qd1473' ? 'QĐ 1473, Điều 16' : rule === 'qd2025' ? 'QĐ 1498 sửa Điều 10 khoản 3' : 'QĐ 1586, Điều 10 khoản 3');
+    }
+    if (last?.warning) {
+        add(`warning:${last.semesterId}`, warned >= 2 ? 'critical' : 'high', 'Học kỳ gần nhất thuộc diện cảnh báo', `${last.reasons.join('. ')}.`,
+            'Xem lại các môn chưa đạt và giảm khối lượng học kỳ tới nếu cần.', 'grades', rule === 'qd1473' ? 'QĐ 1473, Điều 16' : 'QĐ 1586, Điều 10 khoản 2');
+    } else if (stats.cpa !== null && last) {
+        const cut = CUM_WARN[last.standing];
+        if (stats.cpa < cut + 0.2) add('cpa-near', 'medium', 'Điểm tích lũy sát ngưỡng cảnh báo', `Điểm tích lũy ${fmt(stats.cpa)}, ngưỡng của năm thứ ${last.standing} là ${fmt(cut, 1)}.`, 'Ưu tiên học lại, học cải thiện các môn điểm thấp nhiều tín chỉ.', 'simulator', 'QĐ 1586, Điều 10 khoản 2c');
+    }
+
+    // Môn trượt
+    const byCourse = new Map();
+    courses.forEach((c) => {
+        const id = courseId(c);
+        if (!byCourse.has(id)) byCourse.set(id, []);
+        byCourse.get(id).push(c);
+    });
+    const owed = [];
+    for (const [id, list] of byCourse) {
+        const letters = list.map((c) => letterOf(c, rule));
+        const fails = letters.filter((l) => l === 'F').length;
+        if (!fails || letters.includes('pass')) continue;
+        const studying = list.some((c) => c.courseStatus === 'in_progress');
+        const name = list[0].courseName || list[0].courseCode;
+        if (fails >= 2) add(`repeat-f:${id}`, 'high', `Trượt lặp lại: ${name}`, `Đã trượt ${fails} lần${studying ? ', đang học lại' : ''}.`, 'Hẹn gặp giảng viên môn học và tìm nhóm học trước khi thi lần nữa.', 'targets');
+        else if (!studying) owed.push(list[0]);
+    }
+    if (owed.length) {
+        add('owed-f', owed.length >= 3 ? 'high' : 'medium', `Còn ${owed.length} môn chưa đạt chưa đăng ký học lại`, owed.map((c) => c.courseName || c.courseCode).join(', ') + '.', 'Đưa các môn này vào kế hoạch học kỳ gần nhất có mở lớp.', 'planner', 'QĐ 1586, Điều 8 khoản 5a');
+    }
+    const cy = cohortYear(profile.cohort);
+    if (cy >= 2026 && stats.debtCredits > 24) add('debt24', 'high', 'Nợ quá 24 tín chỉ', `Đang nợ ${stats.debtCredits} tín chỉ.`, 'Lập kế hoạch trả nợ môn cùng giảng viên đồng hành.', 'planner', 'Thông tư 56/2026, Điều 14 (chờ quy định riêng của Trường)');
+    const fivePct = (Number(options.programCredits) || 130) * 0.05;
+    if (stats.retakeCreditsSecond > fivePct && ['Xuất sắc', 'Giỏi'].includes(stats.graduationRank)) {
+        add('downgrade', 'info', 'Hạng tốt nghiệp có thể bị hạ một bậc', `Đã học lại ${stats.retakeCreditsSecond} tín chỉ, vượt 5% chương trình.`, 'Cân nhắc trước khi đăng ký thêm học phần học lại.', 'simulator', 'QĐ 1586, Điều 13 khoản 4');
+    }
+
+    // Đăng ký học kỳ hiện tại
+    let inProgressCredits = 0;
+    if (semester && ['1', '2'].includes(String(semester.semesterType))) {
+        const mine = courses.filter((c) => c.semesterId === semester.semesterId);
+        inProgressCredits = mine.filter((c) => c.courseStatus === 'in_progress').reduce((a, c) => a + (Number(c.credits) || 0), 0);
+        const credits = mine.reduce((a, c) => a + (Number(c.credits) || 0), 0);
+        const hasClass = timetables.some((t) => t.semesterId === semester.semesterId);
+        const start = new Date(`${semester.weekStartDate}T00:00:00`);
+        const daysTo = Math.ceil((start - now) / DAY);
+        if (!mine.length && !hasClass && daysTo <= 14) {
+            add(`unregistered:${semester.semesterId}`, daysTo <= 0 ? 'high' : 'medium', 'Chưa thấy học phần nào của học kỳ này',
+                daysTo <= 0 ? `Học kỳ đã vào tuần ${currentWeekNumber(semester.weekStartDate, now)} nhưng ứng dụng chưa có môn học.` : `Còn ${daysTo} ngày là vào học kỳ.`,
+                'Kiểm tra trên QLHT. Đã đăng ký thì nhập thời khóa biểu, chưa đăng ký thì liên hệ Phòng Đào tạo.', 'ocr', 'QĐ 1586, Điều 10 khoản 3d', { type: 'timetable' });
+        } else if (credits > 0 && credits < MIN_CREDITS[rule] && stats.remainingCredits > MIN_CREDITS[rule]) {
+            add(`few-credits:${semester.semesterId}`, 'medium', 'Đăng ký dưới mức tối thiểu', `Mới có ${credits} tín chỉ, mức tối thiểu của học kỳ chính là ${MIN_CREDITS[rule]}.`, 'Xem gợi ý môn để đăng ký bổ sung.', 'planner', rule === 'qd2025' ? 'QĐ 1498, Điều 6 khoản 5' : 'QĐ 1586, Điều 6');
+        } else if (credits > MAX_CREDITS[rule]) {
+            add(`many-credits:${semester.semesterId}`, 'medium', 'Đăng ký quá mức tối đa', `Đang có ${credits} tín chỉ, mức tối đa là ${MAX_CREDITS[rule]}.`, 'Kiểm tra lại số tín chỉ hoặc chuyển bớt môn sang học kỳ sau.', 'planner');
+        }
+    }
+
+    // Vắng học, vắng thi
+    for (const log of attendance) {
+        const total = Number(log.totalPeriods) || (Number(log.credits) || 3) * 15;
+        const max = Math.max(1, Math.floor(total * 0.2));
+        const used = (log.absences || []).reduce((a, x) => a + (Number(x.periods) || 0), 0);
+        if (used > max) add(`absent:${log.attendanceId || log.courseKey}`, 'critical', `Vượt 20% số tiết vắng: ${log.courseName}`, `Đã vắng ${used} tiết, giới hạn ${max} tiết.`, 'Gặp giảng viên ngay để hỏi về điều kiện dự thi.', 'study', '', { tab: 'attendance' });
+        else if (used / max >= 0.7) add(`absent:${log.attendanceId || log.courseKey}`, 'high', `Sắp hết số tiết được vắng: ${log.courseName}`, `Đã vắng ${used}/${max} tiết.`, 'Không vắng thêm. Có lý do chính đáng thì nộp đơn xin phép.', 'study', '', { tab: 'attendance' });
+    }
+    for (const ex of exams.filter((e) => e.status === 'absent')) {
+        add(`exam-absent:${ex.examId}`, 'high', `Vắng thi: ${ex.courseName}`, `Buổi thi ngày ${String(ex.examDate || '').split('-').reverse().join('/')}.`, 'Nộp đơn hoãn thi kèm minh chứng, hỏi lịch thi bổ sung.', 'procedures', '', { id: 'hoan-thi' });
+    }
+
+    // Thời gian đào tạo
+    if (cy) {
+        const elapsed = (now - new Date(cy, 8, 1)) / (365.25 * DAY);
+        const left = MAX_YEARS - elapsed;
+        if (left <= 1.5 && stats.remainingCredits > 0) add('time-limit', left <= 0.5 ? 'critical' : 'high', 'Sắp hết thời gian đào tạo tối đa', `Còn khoảng ${Math.max(0, Math.round(left * 12))} tháng và ${stats.remainingCredits} tín chỉ.`, 'Gặp Phòng Đào tạo để chốt lộ trình hoàn thành.', 'planner', 'QĐ 1586, Điều 2 khoản 5');
+    }
+
+    items.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+    const top = items[0]?.severity;
+    const hasData = courses.length > 0 || timetables.length > 0;
+    const level = !hasData ? 'unknown' : top === 'critical' ? 'critical' : top === 'high' ? 'high' : top === 'medium' ? 'medium' : 'ok';
+    return {
+        level, items, history, stats, rule, warned, inProgressCredits,
+        safe: gpaToStaySafe(stats, inProgressCredits, rule), forecast: graduationForecast(stats, history, now),
+    };
+}
+
+/**
+ * Nhắc tối đa hai lần cho mỗi rủi ro: lần 1 khi phát hiện, lần 2 sau 7 ngày nếu vẫn còn.
+ * Trả bản ghi cần lưu và danh sách cần hiện thông báo.
+ */
+export function planAlerts(items = [], existing = [], now = Date.now(), gapDays = 7) {
+    const old = new Map(existing.map((a) => [a.alertId, a]));
+    const live = new Set();
+    const save = [];
+    const notify = [];
+    for (const it of items.filter((x) => x.severity !== 'info')) {
+        live.add(it.id);
+        const rec = old.get(it.id);
+        if (!rec || rec.resolvedAt) {
+            const fresh = { alertId: it.id, title: it.title, severity: it.severity, stage: 1, firstAt: now, lastAt: now, seen: false, resolvedAt: null };
+            save.push(fresh);
+            notify.push({ ...it, stage: 1 });
+        } else if (rec.stage < 2 && !rec.seen && now - rec.lastAt >= gapDays * DAY) {
+            save.push({ ...rec, title: it.title, severity: it.severity, stage: 2, lastAt: now });
+            notify.push({ ...it, stage: 2 });
+        }
+    }
+    for (const rec of existing) if (!rec.resolvedAt && !live.has(rec.alertId)) save.push({ ...rec, resolvedAt: now });
+    return { save, notify };
+}
+
+export function graduationChecklist(stats, profile = {}) {
+    const g = profile.graduation || {};
+    return [
+        { id: 'credits', auto: true, done: stats.accumulatedCredits >= stats.programCredits, label: `Tích lũy đủ ${stats.programCredits} tín chỉ`, detail: `Đang có ${stats.accumulatedCredits}` },
+        { id: 'cpa', auto: true, done: stats.cpa !== null && stats.cpa >= 2, label: 'Điểm tích lũy từ 2,00', detail: stats.cpa === null ? 'Chưa có điểm' : `Đang là ${fmt(stats.cpa)}` },
+        { id: 'debt', auto: true, done: stats.counts.total > 0 && stats.debtCredits === 0, label: 'Không còn môn chưa đạt', detail: stats.debtCredits ? `Còn ${stats.debtCredits} tín chỉ` : stats.counts.total ? 'Không nợ môn' : 'Chưa có điểm' },
+        { id: 'language', done: Boolean(g.language), label: 'Chuẩn đầu ra ngoại ngữ' },
+        { id: 'digital', done: Boolean(g.digital), label: cohortYear(profile.cohort) >= 2025 ? 'Chuẩn năng lực số' : 'Chuẩn đầu ra tin học' },
+        { id: 'defense', done: Boolean(g.defense), label: 'Chứng chỉ Giáo dục quốc phòng – an ninh' },
+        { id: 'pe', done: Boolean(g.pe), label: 'Hoàn thành Giáo dục thể chất' },
+    ];
+}

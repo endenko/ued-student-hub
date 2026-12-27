@@ -44,9 +44,11 @@ mongo = get_mongo_db
 common = {n + ".py": src(n + ".py") for n in ("utils","regulations","schedule_ocr","ocr_summary")}
 common["db.py"] = database
 web = dict(common)
-for name in ("advising","solver","api_v2","calendar_feed","newsfeed","export_xlsx","roadmap","ke_hoach"):
+for name in ("advising","solver","api_v2","calendar_feed","newsfeed","export_xlsx","roadmap","ke_hoach","hub"):
     web[name + ".py"] = src(name + ".py")
 web["data/ke_hoach_dao_tao.json"] = src("data/ke_hoach_dao_tao.json")
+for name in ("templates/xac-nhan.html","static/data/faq.json","static/data/procedures.json"):
+    web[name] = src(name)
 web["app.py"] = (
     section("import os\n", "@app.route('/')").replace("import ocr_queue\n","").replace("from ocr import engines\n","")
     + src("deploy/aws/routes.py") + "\n"

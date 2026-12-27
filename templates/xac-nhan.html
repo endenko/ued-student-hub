@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Kiểm tra hồ sơ năng lực – Student Hub</title>
+  <link rel="icon" href="/static/favicon.ico" />
+  <link rel="stylesheet" href="/static/css/ued-calculate.css" />
+</head>
+<body>
+  <main class="view-container" style="max-width:720px;">
+    {% if doc %}
+    <section class="hero-blue">
+      <div class="hero-meta">Mã {{ code }}</div>
+      <h1 class="hero-title">Hồ sơ đã được xác nhận</h1>
+    </section>
+    <section class="card stack">
+      <div>
+        <div class="fw-800" style="font-size:18px;">{{ doc.name }}</div>
+        <div class="muted">Mã sinh viên {{ masked }}{% if doc.className %}, lớp {{ doc.className }}{% endif %}{% if doc.faculty %}, {{ doc.faculty }}{% endif %}</div>
+      </div>
+      <div>Người xác nhận: <strong>{{ doc.officer }}</strong>, {{ doc.unit }}, ngày {{ doc.decidedAt[8:10] }}/{{ doc.decidedAt[5:7] }}/{{ doc.decidedAt[:4] }}.</div>
+      <ul style="margin:0;padding-left:20px;">
+        {% for i in items %}
+        <li style="margin-bottom:8px;"><strong>{{ i.title }}</strong><br /><span class="small muted">{{ [i.role, i.org, i.date] | select | join(', ') }}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="small muted" style="margin:0;">Đối chiếu bản CV bạn nhận được với danh sách trên. Mục nào không có trong danh sách là do sinh viên tự khai.</p>
+    </section>
+    {% else %}
+    <section class="card empty-state">
+      <h4>Không tìm thấy mã {{ code }}</h4>
+      <p>Mã có thể bị gõ sai, đã hết hạn hoặc đã bị thu hồi. Hãy hỏi lại sinh viên hoặc Phòng Công tác sinh viên.</p>
+    </section>
+    {% endif %}
+  </main>
+</body>
+</html>

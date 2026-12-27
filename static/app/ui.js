@@ -205,7 +205,7 @@ export function syncServiceWorkerReminders(exams = [], reminders = [], settings 
     };
     const items = [];
     for (const ex of exams) {
-        if (ex.status === 'completed' || !ex.examDate) continue;
+        if (ex.status === 'completed' || ex.status === 'absent' || !ex.examDate) continue;
         const at = new Date(`${ex.examDate}T${ex.startTime || '07:30'}:00`).getTime();
         if (Number.isNaN(at) || at < Date.now()) continue;
         const roomDec = decodeUedRoom(ex.classroom);

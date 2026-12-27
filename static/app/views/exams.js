@@ -78,8 +78,9 @@ export async function renderExams(container, navigate, params = {}) {
                         <div class="field"><label>Hình thức thi</label><input class="input" id="exMethod" value="${esc(item.examMethod || '')}" placeholder="Trắc nghiệm / Tự luận / Thực hành" /></div>
                         <div class="field"><label>Trạng thái</label>
                             <select class="select" id="exStatus">
-                                <option value="upcoming" ${item.status !== 'completed' ? 'selected' : ''}>Sắp thi</option>
+                                <option value="upcoming" ${!['completed', 'absent'].includes(item.status) ? 'selected' : ''}>Sắp thi</option>
                                 <option value="completed" ${item.status === 'completed' ? 'selected' : ''}>Đã hoàn thành</option>
+                                <option value="absent" ${item.status === 'absent' ? 'selected' : ''}>Vắng thi</option>
                             </select>
                         </div>
                         <div class="field" style="grid-column:1/-1;"><label>Ghi chú cá nhân</label><input class="input" id="exNotes" value="${esc(item.notes || '')}" placeholder="Mang theo thẻ SV, máy tính bỏ túi..." /></div>
@@ -188,7 +189,7 @@ export async function renderExams(container, navigate, params = {}) {
         const tasks = remindersAll.filter((r) => !r.isCompleted);
 
         // Unified timeline for hero header
-        const upcomingExams = exams.filter((e) => e.status !== 'completed').map((e) => ({
+        const upcomingExams = exams.filter((e) => e.status !== 'completed' && e.status !== 'absent').map((e) => ({
             kind: 'exam', id: e.examId, title: e.courseName, date: e.examDate, time: e.startTime,
             room: e.classroom, cd: formatCountdown(e.examDate, e.startTime), raw: e,
         }));
@@ -396,7 +397,7 @@ export async function renderExams(container, navigate, params = {}) {
         const done = [];
         exams.forEach((e) => {
             const cd = formatCountdown(e.examDate, e.startTime);
-            if (e.status === 'completed' || cd.past) done.push({ e, cd });
+            if (['completed', 'absent'].includes(e.status) || cd.past) done.push({ e, cd });
             else if (cd.days !== null && cd.days <= 7) soon.push({ e, cd });
             else later.push({ e, cd });
         });
@@ -407,8 +408,8 @@ export async function renderExams(container, navigate, params = {}) {
             return `
                 <div class="exam-card" style="cursor:pointer;" data-ex="${esc(e.examId)}">
                     <div class="exam-badge-box ${boxClass}">
-                        <strong>${e.status === 'completed' ? '✓' : esc(cd.label)}</strong>
-                        <span>${e.status === 'completed' ? 'XONG' : esc(cd.unit || '')}</span>
+                        <strong>${e.status === 'absent' ? '–' : e.status === 'completed' ? '✓' : esc(cd.label)}</strong>
+                        <span>${e.status === 'absent' ? 'VẮNG' : e.status === 'completed' ? 'XONG' : esc(cd.unit || '')}</span>
                     </div>
                     <div style="flex:1;min-width:0;">
                         <div class="xs fw-800" style="color:${boxClass === 'red' ? 'var(--red)' : (boxClass === 'orange' ? '#B46A0D' : 'var(--blue)')};text-transform:uppercase;letter-spacing:0.04em;">${esc(e.examType || 'Cuối kỳ')} · ${esc(e.sessionLabel||'')} ${e.examGroup?' · Nhóm thi '+esc(e.examGroup):''}</div>

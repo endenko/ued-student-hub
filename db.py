@@ -330,9 +330,12 @@ def connect_mongo(uri: str | None = None, db_name: str | None = None, force_reco
         if resolved_uri:
             allow_fallback = os.environ.get("MONGODB_ALLOW_FALLBACK", "0") == "1"
             try:
+                # Atlas luôn dùng TLS; MongoDB tự dựng cùng mạng nội bộ thì theo tham số trong URI.
+                secure = resolved_uri.startswith("mongodb+srv://") or re.search(r"[?&](tls|ssl)=true", resolved_uri, re.I)
+                options = dict(tlsCAFile=certifi.where(),) if secure else {}
                 client = pymongo.MongoClient(
                     resolved_uri,
-                    tlsCAFile=certifi.where(),
+                    **options,
                     serverSelectionTimeoutMS=5000,
                     connectTimeoutMS=5000,
                 )

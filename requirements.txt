@@ -15,3 +15,4 @@ pymongo>=4.6,<5
 dnspython>=2.6,<3
 certifi>=2024.2.2
 # Full build (PaddleOCR det + VietOCR rec, better diacritics, needs ~1.5 GB RAM): see requirements-full.txt
+anthropic>=2,<3  # chỉ dùng khi đặt ANTHROPIC_API_KEY (trợ lý hỏi đáp)

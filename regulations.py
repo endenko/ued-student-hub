@@ -60,6 +60,15 @@ DRL_CAPS = (
     ("can_bo", "Ý thức và kết quả tham gia công tác cán bộ lớp, đoàn thể, hoặc thành tích đặc biệt", 10, "Điều 8"),
 )
 
+# Thông tư 40/2026, Điều 17: có hiệu lực 30/6/2026, thay Thông tư 16/2015.
+DRL_CAPS_TT40 = (
+    ("noi_quy", "Chấp hành pháp luật và nội quy, quy chế", 25, "Điều 17"),
+    ("hoc_tap", "Trách nhiệm, tinh thần, thái độ trong học tập", 20, "Điều 17"),
+    ("hoat_dong", "Hoạt động chính trị, xã hội, văn hóa, văn nghệ, thể thao, phòng chống tội phạm và tệ nạn xã hội", 20, "Điều 17"),
+    ("cong_dan", "Trách nhiệm công dân trong quan hệ cộng đồng", 15, "Điều 17"),
+    ("can_bo", "Công tác cán bộ lớp, đoàn thể, tổ chức khác hoặc thành tích", 20, "Điều 17"),
+)
+
 # QĐ 1586 Điều 8.1.b — quá trình 0,2 và giữa kỳ 0,3 (hoặc ngược lại), thi kết thúc 0,5.
 PRESET_1586 = [
     {"name": "Đánh giá quá trình", "weight": 0.2, "exam": False},
@@ -287,40 +296,37 @@ def component_result(parts: list[dict]) -> dict:
     return {"current": current, "needed": needed, "known_weighted": float(known)}
 
 
-def drl_result(scores: dict, discipline: str = "none") -> dict:
+def drl_result(scores: dict, discipline: str = "none", rubric: str = "tt16") -> dict:
+    if rubric not in ("tt16", "tt40"):
+        raise ValueError("Khung điểm rèn luyện không hợp lệ.")
+    new = rubric == "tt40"
+    source = "Thông tư 40/2026" if new else "Thông tư 16/2015"
     total = 0
     detail = []
-    for key, label, cap, article in DRL_CAPS:
+    for key, label, cap, article in DRL_CAPS_TT40 if new else DRL_CAPS:
         if key not in scores or scores[key] is None or scores[key] == "":
             raise ValueError(f"Thiếu điểm: {label}")
         val = int(scores[key])
         if val < 0 or val > cap:
-            raise ValueError(f"{label} chỉ từ 0 đến {cap} (Thông tư 16/2015 {article})")
+            raise ValueError(f"{label} chỉ từ 0 đến {cap} ({source} {article})")
         total += val
         detail.append({"key": key, "label": label, "cap": cap, "score": val, "article": article})
-    raw = _classify_drl(total)
-    capped = raw
-    note = None
+    raw = _classify_drl(total, rubric)
+    out = {"total": total, "raw_band": raw, "band": raw, "detail": detail, "note": None, "rubric": rubric}
     if discipline == "dinh_chi":
-        return {
-            "total": total, "raw_band": raw, "band": None, "detail": detail,
-            "note": "Điều 10.3 Thông tư 16/2015: đang đình chỉ học tập thì không đánh giá rèn luyện trong thời gian bị đình chỉ.",
-        }
-    if discipline == "buoc_thoi_hoc":
-        return {
-            "total": total, "raw_band": raw, "band": None, "detail": detail,
-            "note": "Điều 10.4 Thông tư 16/2015: bị kỷ luật buộc thôi học thì không đánh giá kết quả rèn luyện.",
-        }
-    if discipline == "khien_trach" and total >= 80:
-        capped = "Khá"
-        note = "Điều 10.1: đang kỷ luật khiển trách, kết quả rèn luyện không được vượt quá loại Khá."
-    elif discipline == "canh_cao" and total >= 65:
-        capped = "Trung bình"
-        note = "Điều 10.2: đang kỷ luật cảnh cáo, kết quả rèn luyện không được vượt quá loại Trung bình."
-    return {"total": total, "raw_band": raw, "band": capped, "detail": detail, "note": note}
+        out.update(band=None, note=f"{source}: đang đình chỉ học tập thì không đánh giá rèn luyện trong thời gian bị đình chỉ.")
+    elif discipline == "buoc_thoi_hoc":
+        out.update(band=None, note=f"{source}: bị kỷ luật buộc thôi học thì không đánh giá kết quả rèn luyện.")
+    elif discipline == "khien_trach" and total >= 80:
+        out.update(band="Khá", note=f"{source}: đang kỷ luật khiển trách, kết quả rèn luyện không được vượt quá loại Khá.")
+    elif discipline == "canh_cao" and total >= (70 if new else 65):
+        out.update(band="Trung bình", note=f"{source}: đang kỷ luật cảnh cáo, kết quả rèn luyện không được vượt quá loại Trung bình.")
+    return out
 
 
-def _classify_drl(total: int) -> str:
+def _classify_drl(total: int, rubric: str = "tt16") -> str:
+    if rubric == "tt40":  # Điều 18 Thông tư 40/2026: không còn loại Kém.
+        return next(name for cut, name in ((90, "Xuất sắc"), (80, "Tốt"), (70, "Khá"), (50, "Trung bình"), (0, "Yếu")) if total >= cut)
     # Điều 9.2 Thông tư 16/2015.
     if total >= 90:
         return "Xuất sắc"

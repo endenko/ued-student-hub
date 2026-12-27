@@ -25,6 +25,7 @@ from werkzeug.utils import secure_filename
 
 import db
 import export_xlsx
+import hub
 import newsfeed
 import ocr_queue
 import regulations
@@ -46,6 +47,7 @@ app.register_blueprint(api_v2)
 limiter = Limiter(key_func=get_remote_address, app=app, default_limits=[], storage_uri="memory://")
 # One bucket for all OCR entry points so none can dodge the cap.
 ocr_limit = limiter.shared_limit(os.environ.get("OCR_RATE_LIMIT", "5 per minute; 30 per hour"), scope="ocr")
+hub.init_app(app, limiter)
 
 # --- CẤU HÌNH (từ biến môi trường, không còn đường dẫn Windows cứng) ---
 UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER', '/tmp/uploads' if os.environ.get('VERCEL') else 'uploads')
@@ -1022,6 +1024,8 @@ ocr_queue.queue.set_runner(_run_ocr_file)
 def _rate_limited(_exc):
     if request.path.startswith('/api/lookup'):
         message = "Bạn tra cứu môn quá nhanh. Đợi một lát rồi gõ tiếp."
+    elif request.path.startswith('/api/hub'):
+        message = "Bạn thao tác quá nhanh. Đợi một lát rồi thử lại nhé."
     else:
         message = "Bạn gửi ảnh OCR quá nhanh. Mỗi máy chỉ được 5 ảnh mỗi phút và 30 ảnh mỗi giờ. Đợi một lát rồi thử lại nhé."
     return jsonify({"success": False, "accepted": False, "error": message}), 429
@@ -1198,7 +1202,7 @@ def api_components():
 def api_drl():
     data = request.get_json(force=True) or {}
     try:
-        return jsonify(regulations.drl_result(data.get("scores") or {}, data.get("discipline") or "none"))
+        return jsonify(regulations.drl_result(data.get("scores") or {}, data.get("discipline") or "none", data.get("rubric") or "tt16"))
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
 
