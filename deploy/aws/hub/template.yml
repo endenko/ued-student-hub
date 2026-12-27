@@ -1,0 +1,191 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: UED Student Hub tren mot may chu EC2 (Ha Noi Local Zone hoac Singapore)
+
+Parameters:
+  Zone:
+    Type: String
+    Default: ap-southeast-1a
+    Description: ap-southeast-1-han-1a de luu du lieu tai Ha Noi (phai bat Local Zone truoc), hoac ap-southeast-1a
+    AllowedPattern: ap-southeast-1[a-z0-9-]*[a-z]
+  BorderGroup:
+    Type: String
+    Default: ap-southeast-1
+    Description: ap-southeast-1-han-1 khi chon Ha Noi
+  InstanceType:
+    Type: String
+    Default: t3.medium
+    Description: Ha Noi chi co dong C7i, M7i, R7i, vi du m7i.large
+  DataVolumeGb:
+    Type: Number
+    Default: 30
+    MinValue: 10
+  Domain:
+    Type: String
+    Description: Ten mien da tro ve ElasticIP, vi du hub.example.edu.vn
+    AllowedPattern: "[a-z0-9.-]+"
+  SecretName:
+    Type: String
+    Default: /ued-hub/env
+    Description: Tham so SecureString trong SSM Parameter Store, tao truoc khi chay template
+    AllowedPattern: "/[A-Za-z0-9/_.-]+"
+  RepoUrl:
+    Type: String
+    Default: https://github.com/endenko/ued-student-hub
+    AllowedPattern: "https://[A-Za-z0-9./_-]+"
+  RepoRef:
+    Type: String
+    Default: main
+    AllowedPattern: "[A-Za-z0-9./_-]+"
+  Image:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Conditions:
+  InLocalZone: !Not [!Equals [!Ref BorderGroup, ap-southeast-1]]
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.40.0.0/16
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: ued-hub}]
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties: {VpcId: !Ref Vpc, CidrBlock: 10.40.1.0/24, AvailabilityZone: !Ref Zone}
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties: {VpcId: !Ref Vpc}
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties: {RouteTableId: !Ref Routes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  SubnetRoutes:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref Subnet, RouteTableId: !Ref Routes}
+
+  # Khong mo cong SSH. Vao may bang SSM Session Manager.
+  WebAccess:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: UED Student Hub HTTP va HTTPS
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: HTTP chuyen sang HTTPS}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS}
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"]
+      Policies:
+        - PolicyName: read-hub-env
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - {Effect: Allow, Action: "ssm:GetParameter", Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${SecretName}"}
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref Role]}
+
+  # O du lieu tach rieng, xoa stack van giu lai.
+  Data:
+    Type: AWS::EC2::Volume
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AvailabilityZone: !Ref Zone
+      Size: !Ref DataVolumeGb
+      VolumeType: gp3
+      Encrypted: true
+      Tags: [{Key: Name, Value: ued-hub-data}, {Key: Backup, Value: ued-hub}]
+
+  Server:
+    Type: AWS::EC2::Instance
+    DependsOn: DefaultRoute
+    Properties:
+      ImageId: !Ref Image
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref Profile
+      SubnetId: !Ref Subnet
+      SecurityGroupIds: [!GetAtt WebAccess.GroupId]
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeSize: 20, VolumeType: gp3, Encrypted: true}
+      Volumes: [{Device: /dev/sdf, VolumeId: !Ref Data}]
+      Tags: [{Key: Name, Value: ued-hub}]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+          exec > >(tee -a /var/log/ued-hub.log) 2>&1
+          # IP tinh gan sau khi may bat, cho co mang roi moi cai.
+          for i in $(seq 60); do curl -fsS -m 5 -o /dev/null https://github.com && break; sleep 5; done
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y docker.io docker-compose-v2 git unattended-upgrades
+          snap install aws-cli --classic
+          serial=$(echo ${Data} | tr -d -)
+          for i in $(seq 60); do disk=$(lsblk -dnpo NAME,SERIAL | awk -v s="$serial" '$2 == s {print $1}'); [ -n "$disk" ] && break; sleep 5; done
+          blkid "$disk" || mkfs.ext4 -L hubdata "$disk"
+          mkdir -p /srv/hub
+          grep -q LABEL=hubdata /etc/fstab || echo 'LABEL=hubdata /srv/hub ext4 defaults,nofail 0 2' >> /etc/fstab
+          mount -a
+          git clone --depth 1 --branch ${RepoRef} ${RepoUrl} /opt/ued-hub
+          cd /opt/ued-hub/deploy/aws/hub
+          umask 077
+          /snap/bin/aws ssm get-parameter --region ${AWS::Region} --name ${SecretName} --with-decryption --query Parameter.Value --output text > .env
+          printf '\nHUB_DOMAIN=%s\nDATA_DIR=/srv/hub\n' ${Domain} >> .env
+          docker compose -f compose.yml up -d --build
+
+  Address:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties: {Domain: vpc, NetworkBorderGroup: !Ref BorderGroup}
+  AddressLink:
+    Type: AWS::EC2::EIPAssociation
+    Properties: {AllocationId: !GetAtt Address.AllocationId, InstanceId: !Ref Server}
+
+  # Ban chup o du lieu moi dem, giu 14 ban. O Ha Noi thi ban chup cung nam tai Ha Noi.
+  BackupRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{Effect: Allow, Principal: {Service: dlm.amazonaws.com}, Action: "sts:AssumeRole"}]
+      ManagedPolicyArns: [!Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSDataLifecycleManagerServiceRole"]
+  Backup:
+    Type: AWS::DLM::LifecyclePolicy
+    Properties:
+      Description: UED Student Hub sao luu moi dem
+      State: ENABLED
+      ExecutionRoleArn: !GetAtt BackupRole.Arn
+      PolicyDetails:
+        ResourceTypes: [VOLUME]
+        ResourceLocations: [!If [InLocalZone, LOCAL_ZONE, CLOUD]]
+        TargetTags: [{Key: Backup, Value: ued-hub}]
+        Schedules:
+          - Name: nightly
+            CreateRule:
+              Interval: 24
+              IntervalUnit: HOURS
+              Times: ["18:30"]
+              Location: !If [InLocalZone, LOCAL_ZONE, CLOUD]
+            RetainRule: {Count: 14}
+            CopyTags: true
+
+Outputs:
+  ElasticIP:
+    Description: Tro ten mien ve dia chi nay
+    Value: !Ref Address
+  InstanceId:
+    Value: !Ref Server

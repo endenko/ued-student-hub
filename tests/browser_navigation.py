@@ -20,7 +20,7 @@ def audit(page):
     page.wait_for_selector("main .hero-blue")
     nav = page.locator(".sidebar [data-route]")
     routes = nav.evaluate_all("nodes => nodes.map(n => n.dataset.route)")
-    assert len(set(routes)) == 16
+    assert len(set(routes)) == 23
     for width in [1366, 320, 390]:
         page.set_viewport_size({"width": width, "height": 800})
         for key in routes:

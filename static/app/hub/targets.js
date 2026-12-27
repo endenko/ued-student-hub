@@ -34,9 +34,9 @@ export async function renderTargets(root, navigate) {
         <div class="stack">${list.map(({ c, exam, left, days }, i) => {
             const cd = exam && formatCountdown(exam.examDate, exam.startTime);
             return `<section class="card target-card" data-i="${i}">
-                <div class="row-between" style="flex-wrap:nowrap;align-items:flex-start;"><div><strong style="font-size:17px;">${esc(c.courseName)}</strong>
+                <div class="row-between" style="align-items:flex-start;"><div><strong style="font-size:17px;">${esc(c.courseName)}</strong>
                     <div class="small muted">${c.credits} tín chỉ${days.length ? `, học ${days.map((d) => `${shortDayLabel(d.weekday)} ${esc(d.startTime)}`).join(', ')}` : ''}${left ? `, còn ${left} buổi` : ''}</div></div>
-                    ${exam ? `<button class="btn btn-sm btn-soft" data-go="exams">${icon('calendar-clock')} Thi ${dateVn(exam.examDate).slice(0, 5)}, ${cd.sub.toLowerCase()}</button>` : '<button class="btn btn-sm btn-outline" data-go="exams">Thêm lịch thi</button>'}</div>
+                    ${exam ? `<button class="btn btn-sm btn-soft" data-go="exams">${icon('calendar-clock')} Thi ${dateVn(exam.examDate).slice(0, 5)}, ${cd.sub.toLowerCase()}</button>` : '<button class="btn btn-sm btn-outline" data-go="exams">Thêm lịch thi cuối kỳ</button>'}</div>
                 <div class="part-grid">${parts(c).map((p, k) => `<div class="field"><label>${esc(p.name)}</label><div class="part"><input class="input tabular" inputmode="decimal" data-s="${k}" aria-label="Điểm ${esc(p.name)}" placeholder="Điểm" value="${p.score ?? ''}"><input class="input tabular" inputmode="numeric" data-w="${k}" aria-label="Trọng số ${esc(p.name)}" value="${p.weight}"><span>%</span></div></div>`).join('')}
                     <div class="field"><label>Thi cuối kỳ</label><div class="part"><select class="select" data-goal aria-label="Mức điểm muốn đạt"></select><input class="input tabular" inputmode="numeric" data-ew aria-label="Trọng số thi" value="${weight(c)}"><span>%</span></div></div></div>
                 <div data-out></div></section>`;
@@ -54,8 +54,13 @@ export async function renderTargets(root, navigate) {
         const goal = goalEl.value || c.targetLetter || 'B';
         goalEl.innerHTML = res.rows.map((r) => `<option ${r.letter === goal ? 'selected' : ''}>${r.letter}</option>`).join('');
         const row = res.rows.find((r) => r.letter === goalEl.value);
-        const hint = res.missing.length ? ` (đang tính ${esc(res.missing.join(' và ').toLowerCase())} là 0, nhập điểm để có kết quả đúng)` : '';
-        out.innerHTML = `<p class="target-line ${row.ok ? '' : 'no'}">${row.ok ? (row.exam === 0 ? `Đã chắc ${row.letter}` : `Cần thi từ <strong>${formatVnNumber(row.exam, 1)}</strong> để được ${row.letter}`) : `Không còn đạt được ${row.letter}, kể cả thi 10 điểm`}${hint}</p>
+        const rest = res.missing.length;
+        const need = `<strong>${formatVnNumber(row.exam, 1)}</strong>`;
+        const line = !row.ok ? `Không còn đạt được ${row.letter}, kể cả ${rest ? 'mọi phần còn lại' : 'thi'} 10 điểm`
+            : row.exam === 0 ? `Đã chắc ${row.letter}`
+                : rest ? `Cần trung bình ${need} ở ${esc([...res.missing, 'bài thi'].join(', ').toLowerCase())} để được ${row.letter}`
+                    : `Cần thi từ ${need} để được ${row.letter}`;
+        out.innerHTML = `<p class="target-line ${row.ok ? '' : 'no'}">${line}</p>
             <div class="target-strip" role="list">${res.rows.map((r) => `<span role="listitem" class="${r.letter === row.letter ? 'on' : ''} ${r.ok ? '' : 'off'}"><b>${r.letter}</b>${r.ok ? formatVnNumber(r.exam, 1) : 'không thể'}</span>`).join('')}</div>`;
         plan.set(c.recordId, row.ok ? row : null);
         return { ps, ew, valid: true, goal: row.letter };

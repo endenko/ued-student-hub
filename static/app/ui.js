@@ -192,8 +192,13 @@ export function semesterFullLabel(sem) {
 }
 
 export function syncServiceWorkerReminders(exams = [], reminders = [], settings = null, classes = [], currentSem = null) {
-    if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
-    if (settings && settings.notificationPreferences && !settings.notificationPreferences.enabled) return;
+    // App điện thoại đặt lịch vào hệ thống nên nhắc được cả khi đã đóng app; web nhờ service worker.
+    const phone = window.UedNotify;
+    if (!phone && !navigator.serviceWorker?.controller) return;
+    if (settings && settings.notificationPreferences && !settings.notificationPreferences.enabled) {
+        phone?.replace([]).catch(() => {});
+        return;
+    }
     const leadMsMap = {
         '7d': 7 * 86400000,
         '3d': 3 * 86400000,
@@ -229,7 +234,7 @@ export function syncServiceWorkerReminders(exams = [], reminders = [], settings 
     if (Array.isArray(classes) && classes.length) {
         const classLeads = (settings?.notificationPreferences?.classLeads) || ['15m'];
         const semClasses = currentSem ? classes.filter((c) => c.semesterId === currentSem.semesterId) : classes;
-        for (let dayOffset = 0; dayOffset <= 1; dayOffset++) {
+        for (let dayOffset = 0; dayOffset <= (phone ? 13 : 1); dayOffset++) {
             const targetDate = new Date();
             targetDate.setDate(targetDate.getDate() + dayOffset);
             const vnDay = vnDayFromDate(targetDate);
@@ -279,6 +284,10 @@ export function syncServiceWorkerReminders(exams = [], reminders = [], settings 
                 });
             }
         });
+    }
+    if (phone) {
+        phone.replace(items.filter((i) => i.at - i.lead > Date.now()).sort((a, b) => (a.at - a.lead) - (b.at - b.lead))).catch((e) => console.warn('[notify]', e));
+        return;
     }
     navigator.serviceWorker.controller.postMessage({ type: 'reminders', items });
 }

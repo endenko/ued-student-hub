@@ -24,6 +24,13 @@ Thumbs.db
 
 # Capacitor / Mobile native outputs
 node_modules/
-android/
+/www/
+android/.gradle/
+android/**/build/
+android/local.properties
+android/app/src/main/assets/
+android/capacitor-cordova-android-plugins/
 ios/
+*.jks
+*.keystore
 .env*

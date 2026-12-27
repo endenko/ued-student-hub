@@ -1,0 +1,45 @@
+# Một máy chủ chạy trọn Student Hub: web, MongoDB, HTTPS. Biến lấy từ .env cùng thư mục.
+name: ued-hub
+services:
+  app:
+    build:
+      context: ../../..
+      dockerfile: deploy/aws/Dockerfile
+    restart: always
+    environment:
+      MONGODB_URI: mongodb://hub:${MONGO_PASSWORD:?}@mongo:27017/?authSource=admin
+      MONGODB_DB_NAME: ued_hub
+      MONGODB_ALLOW_FALLBACK: "0"
+      HUB_REQUIRE_DB: "1"
+      HUB_STAFF_KEY: ${HUB_STAFF_KEY:-}
+      HUB_RETENTION_DAYS: ${HUB_RETENTION_DAYS:-180}
+      OCR_ENABLED: ${OCR_ENABLED:-0}
+      TRUST_PROXY: "1"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+  mongo:
+    image: mongo:8
+    restart: always
+    command: ["--wiredTigerCacheSizeGB", "1"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: hub
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?}
+    volumes:
+      - ${DATA_DIR:-./data}/mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  proxy:
+    image: caddy:2
+    restart: always
+    ports: ["80:80", "443:443"]
+    environment:
+      HUB_DOMAIN: ${HUB_DOMAIN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR:-./data}/caddy:/data
+    depends_on: [app]

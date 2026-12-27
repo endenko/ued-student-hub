@@ -43,11 +43,24 @@ from flask_limiter.errors import RateLimitExceeded
 from flask_limiter.util import get_remote_address
 
 app = Flask(__name__)
+if os.environ.get("TRUST_PROXY") == "1":
+    # Đứng sau đúng một proxy HTTPS; nếu không có dòng này mọi sinh viên dùng chung một giới hạn theo IP.
+    from werkzeug.middleware.proxy_fix import ProxyFix
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.register_blueprint(api_v2)
 limiter = Limiter(key_func=get_remote_address, app=app, default_limits=[], storage_uri="memory://")
 # One bucket for all OCR entry points so none can dodge the cap.
 ocr_limit = limiter.shared_limit(os.environ.get("OCR_RATE_LIMIT", "5 per minute; 30 per hour"), scope="ocr")
 hub.init_app(app, limiter)
+
+
+@app.before_request
+def _ocr_switch():
+    """OCR_ENABLED=0: máy chủ không nhận ảnh bảng điểm. Dùng khi chưa được phép lưu hay xử lý hồ sơ thật."""
+    if request.method == "POST" and os.environ.get("OCR_ENABLED", "1") == "0" and (
+            request.path.startswith("/api/ocr/") or request.path in ("/api/process_ocr", "/api/scan_detail_score")):
+        return jsonify(success=False, error="Máy chủ này đang tắt quét ảnh. Bạn nhập tay hoặc nhập tệp giúp nhé."), 503
+    return None
 
 # --- CẤU HÌNH (từ biến môi trường, không còn đường dẫn Windows cứng) ---
 UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER', '/tmp/uploads' if os.environ.get('VERCEL') else 'uploads')

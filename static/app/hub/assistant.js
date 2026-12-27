@@ -48,7 +48,7 @@ export async function renderAssistant(root, navigate, params = {}) {
         ${m.source ? `<div class="xs muted">Nguồn: ${m.url ? `<a target="_blank" rel="noopener" href="${esc(m.url)}">${esc(m.source)}</a>` : esc(m.source)}</div>` : ''}
         ${m.actions?.length ? `<div class="row" style="gap:6px;">${m.actions.map((a, k) => `<button class="btn btn-sm btn-soft" data-act="${i}:${k}">${esc(a.label)}</button>`).join('')}</div>` : ''}</div>`;
     const draw = () => {
-        log.innerHTML = chat.map(bubble).join('');
+        log.innerHTML = (chat.length ? chat : [{ text: 'Chào bạn. Bạn có thể hỏi về quy chế, thủ tục, lịch học, lịch thi hoặc điểm của mình. Câu nào mình không chắc, bạn gửi thẳng cho phòng phụ trách nhé.' }]).map(bubble).join('');
         root.querySelector('#starters').hidden = chat.length > 0;
         log.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => { const [i, k] = b.dataset.act.split(':'); chat[i].actions[k].run(); }; });
         log.scrollTop = log.scrollHeight;

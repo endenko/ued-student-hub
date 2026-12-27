@@ -6,9 +6,8 @@ import { planAlerts } from './risk-engine.js';
 
 async function push(item) {
     const title = item.stage === 2 ? `Nhắc lần 2: ${item.title}` : item.title;
-    const native = window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.LocalNotifications;
-    if (native) {
-        await native.schedule({ notifications: [{ id: Math.floor(Math.random() * 2e9), title, body: item.action, extra: { url: '#warnings' } }] });
+    if (window.UedNotify) {
+        await window.UedNotify.show({ title, body: item.action, extra: { url: '#warnings' } });
     } else if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
         const reg = await navigator.serviceWorker.ready;
         await reg.showNotification(title, { body: item.action, icon: '/static/ued-logo.png', tag: item.id, data: { url: '/#warnings' } });

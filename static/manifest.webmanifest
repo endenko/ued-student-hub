@@ -1,7 +1,7 @@
 {
-  "name": "UED Calculate – Trợ lý học tập sinh viên UED",
-  "short_name": "UED Calculate",
-  "description": "Học tập thông minh. Quản lý chủ động. Tốt nghiệp đúng hạn. Thời khóa biểu, lịch thi, bảng điểm, GPA/CPA & OCR local-first cho sinh viên UED.",
+  "name": "UED Student Hub",
+  "short_name": "Student Hub",
+  "description": "Học tập thông minh. Quản lý chủ động. Tốt nghiệp đúng hạn. Thời khóa biểu, lịch thi, bảng điểm, GPA/CPA, cảnh báo học vụ, thủ tục, điểm rèn luyện và CV cho sinh viên UED.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -20,8 +20,11 @@
     { "name": "Thời khóa biểu", "short_name": "Lịch học", "url": "/#timetable" },
     { "name": "Lịch thi & Hạn", "short_name": "Lịch thi", "url": "/#exams" },
     { "name": "Bảng điểm", "short_name": "Bảng điểm", "url": "/#grades" },
+    { "name": "Cảnh báo học vụ", "short_name": "Cảnh báo", "url": "/#warnings" },
+    { "name": "Thủ tục sinh viên", "short_name": "Thủ tục", "url": "/#procedures" },
     { "name": "Tự học 40-20", "short_name": "Tự học", "url": "/#study" },
     { "name": "Bản đồ UED", "short_name": "Bản đồ", "url": "/#campus" },
-    { "name": "Xếp tín chỉ", "short_name": "Xếp tín chỉ", "url": "/#planner" }
+    { "name": "Xếp tín chỉ", "short_name": "Xếp tín chỉ", "url": "/#planner" },
+    { "name": "Trợ lý hỏi đáp", "short_name": "Trợ lý", "url": "/#assistant" }
   ]
 }

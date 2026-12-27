@@ -152,7 +152,9 @@ export async function renderSettings(container, navigate) {
 
     container.querySelector('#btnToggleNotif').onclick = async () => {
         const nextEnabled = !settings.notificationPreferences?.enabled;
-        if (nextEnabled && 'Notification' in window && Notification.permission !== 'granted') {
+        if (nextEnabled && window.UedNotify) {
+            if (!await window.UedNotify.allow()) toast('Máy chưa cho phép thông báo. Bật trong Cài đặt của điện thoại.', 'warning');
+        } else if (nextEnabled && 'Notification' in window && Notification.permission !== 'granted') {
             const perm = await Notification.requestPermission();
             if (perm !== 'granted') {
                 toast('Trình duyệt chưa cấp quyền thông báo. Ứng dụng vẫn nhắc bằng biểu ngữ trong app.', 'warning');

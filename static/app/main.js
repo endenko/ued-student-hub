@@ -348,10 +348,12 @@ async function boot() {
     }
 
     // 6. Register Service Worker v3
-    if ('serviceWorker' in navigator) {
+    if (navigator.serviceWorker) {
         navigator.serviceWorker.register('/sw.js', { scope: '/' })
             .then(() => setTimeout(syncRemindersToSW, 1500))
             .catch((e) => console.warn('[SW] register failed:', e));
+    } else if (window.UedNotify) {
+        syncRemindersToSW();
     }
 
     // 7. Sync reminders whenever data changes

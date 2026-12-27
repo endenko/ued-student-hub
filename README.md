@@ -1,5 +1,5 @@
 ---
-title: UED Calculate
+title: UED Student Hub
 emoji: 🎓
 colorFrom: blue
 colorTo: yellow
@@ -8,13 +8,33 @@ app_port: 7860
 pinned: false
 ---
 
-# UED Calculate – Trợ lý học tập thông minh cho sinh viên UED
+# UED Student Hub
 
-> **Học tập thông minh. Quản lý chủ động. Tốt nghiệp đúng hạn.**
+Hệ thống cho sinh viên Trường Đại học Sư phạm – Đại học Đà Nẵng, gồm web app và app Android, phát triển tiếp từ [UEDCalculate](https://github.com/endenko/UEDCalculate) và giữ nguyên giao diện của nó.
 
-**UED Calculate** là ứng dụng Progressive Web App (PWA) **mobile-first, local-first**, được phát triển và nâng cấp toàn diện từ mã nguồn [`endenko/CaculateGradeUED`](https://github.com/endenko/CaculateGradeUED) dành cho sinh viên **Trường Đại học Sư phạm – Đại học Đà Nẵng (UED)**.
+## Năm mô-đun
 
-## Điểm nổi bật
+| Mô-đun | Màn hình | Việc làm được |
+|---|---|---|
+| 1. Cảnh báo học vụ | `#warnings` | Soi điểm, lịch thi, chuyên cần theo ngưỡng của quy chế từng khóa. Nhắc tối đa hai lần cho mỗi rủi ro. Dự kiến học kỳ tốt nghiệp. |
+| 2. Thủ tục sinh viên | `#procedures` | 25 thủ tục có nơi nhận, các bước, hồ sơ, mẫu đơn, nguồn. |
+| 3. Hồ sơ năng lực và rèn luyện | `#portfolio`, `#conduct`, `#conduct-review` | CV có mã QR kiểm tra mục đã được Trường xác nhận. Phiếu rèn luyện hai cột, lớp trưởng chấm cột lớp qua liên kết. |
+| 4. Trợ lý hỏi đáp | `#assistant` | Trả lời theo nội dung có nguồn, chuyển câu khó cho phòng ban, có thể ẩn tên. AI là tùy chọn. |
+| 5. UED Calculate | `#targets` và các màn hình cũ | Điểm thi cần đạt cho từng mức điểm chữ, đặt cạnh lịch học và lịch thi. |
+
+Cán bộ dùng `#staff`: rà soát tệp điểm xuất từ QLHT ngay trên máy mình, xác nhận hồ sơ, trả lời câu hỏi.
+
+### Dữ liệu nằm ở đâu
+
+Điểm, lịch, hoạt động và tệp minh chứng nằm trên máy sinh viên. Máy chủ chỉ nhận phiếu rèn luyện, hồ sơ xin xác nhận và câu hỏi khi sinh viên bấm gửi, rồi tự xóa sau `HUB_RETENTION_DAYS` ngày (mặc định 180). Trợ lý AI không được gửi điểm hay lịch.
+
+### Còn phải chốt với Trường
+
+- Mẫu phiếu rèn luyện theo Thông tư 40/2026. Hiện mẫu này chấm theo năm mục lớn, mẫu B01.QT824-02 vẫn chọn được.
+- Cổng cán bộ dùng một khóa chung (`HUB_STAFF_KEY`), chưa có tài khoản riêng từng người.
+- Cột trong tệp QLHT thật. Trình đọc đang nhận các tên cột thường gặp, bấm "Tải tệp mẫu" để xem.
+
+## Phần kế thừa từ UED Calculate
 
 - **Local-first & Không cần tài khoản**: Mọi dữ liệu học tập (bảng điểm, thời khóa biểu, lịch thi, nhắc nhở, kịch bản mô phỏng) lưu trực tiếp trong **IndexedDB** (`ued_calculate_db`, 11 stores) ngay trên thiết bị. SQLite trên server chỉ phục vụ danh mục học phần & CTĐT UED.
 - **OCR đa loại có bước kiểm tra & xác nhận trước khi lưu**:
@@ -61,7 +81,17 @@ $env:OCR_LIGHT="1"
 .venv\Scripts\python.exe -m pytest -q --ignore=tests/test_queue_gunicorn.py -k "not test_consumer_survives_fork"
 ```
 
+Kiểm tra trên trình duyệt (cần Playwright):
+
+```bash
+HUB_STAFF_KEY=mot-khoa-dai-it-nhat-24-ky-tu PORT=5055 OCR_LIGHT=1 python app.py
+STAFF_KEY=mot-khoa-dai-it-nhat-24-ky-tu node tests/browser_hub.js
+npm run build:www && node tests/browser_app_shell.js
+```
+
 ## Cấu trúc dự án
+
+- `hub.py`: API của Student Hub. `static/app/hub/`: giao diện và bộ máy tính của năm mô-đun. `static/data/`: nội dung thủ tục và hỏi đáp.
 
 - `app.py` — Flask server, OCR queue, legacy routes (`/legacy` giữ giao diện cũ).
 - `api_v2.py` — Blueprint API v2 (`/api/academic/*`, `/api/timetable/*`, `/api/examinations/*`, `/api/reminders/*`, `/api/calendar/ics`).
@@ -78,7 +108,8 @@ $env:OCR_LIGHT="1"
 
 - **Vercel (Python Serverless, RapidOCR ONNX nhẹ)**: `vercel --prod` (dùng `requirements.txt` + `vercel.json` + `.vercelignore`).
 - **Docker / Cloud Run / Hugging Face Spaces (Full PaddleOCR + VietOCR)**: `docker build -t uedcalculate . && docker run -p 7860:7860 uedcalculate`.
-- **Android / iOS (Capacitor, Phase P3)**: Đã sẵn `package.json` & `capacitor.config.json` (xem `docs/obsidian/05-Capacitor-Mobile-Guide.md`).
+- **AWS (một máy EC2, đặt được ở Hà Nội)**: xem `deploy/aws/hub/README.md`.
+- **Android**: GitHub Actions dựng APK ở mỗi pull request, tải trong mục Artifacts. Xem `docs/obsidian/05-Capacitor-Mobile-Guide.md`.
 
 ## Bảo mật & Quyền riêng tư
 

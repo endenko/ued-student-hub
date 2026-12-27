@@ -78,9 +78,9 @@ export async function renderConduct(root, navigate, params = {}) {
             out.textContent = cls ? cls.scores[it.id] : '';
             out.classList.toggle('differs', Boolean(cls) && Number(cls.scores[it.id]) !== scores[it.id]);
         });
-        root.querySelector('#score').textContent = `${a.total}/100, ${a.band}`;
+        root.querySelector('#score').textContent = a.total ? `${a.total}/100, ${a.band}` : 'Chưa chấm điểm';
         root.querySelector('#clsScore').textContent = b ? `Lớp chấm ${b.total}/100, ${b.band}` : 'Lớp chưa chấm';
-        form.querySelector('#result').textContent = `Bạn tự chấm ${a.total}/100, ${a.band}`;
+        form.querySelector('#result').textContent = a.total ? `Bạn tự chấm ${a.total}/100, ${a.band}` : 'Bạn chưa chấm điểm';
     }
     async function save(quiet = false) {
         if (!quiet && !form.reportValidity()) return false;

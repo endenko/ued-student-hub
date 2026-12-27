@@ -1,0 +1,51 @@
+name: Kiểm thử và dựng APK
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: Địa chỉ https của máy chủ mà app sẽ gọi
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: pip install -r requirements.txt pytest
+      # test_queue_gunicorn cần tải mô hình OCR và chạy lâu, giữ để chạy tay như trước.
+      - run: python -m pytest -q --ignore=tests/test_queue_gunicorn.py -k "not test_consumer_survives_fork"
+        env: { OCR_LIGHT: "1" }
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run android
+        env:
+          UED_ORIGIN: ${{ inputs.origin || vars.UED_ORIGIN }}
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ued-student-hub-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
