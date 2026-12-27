@@ -248,7 +248,7 @@ export async function renderDashboard(container, navigate) {
         <section class="grid grid-4" style="margin-bottom:18px;">
             <div class="kpi-card" data-nav="grades">
                 <div class="kpi-label">${icon('award')} CPA tích lũy ${isSummaryOnly ? '(tóm tắt)' : ''}</div>
-                <div class="kpi-val" style="color:var(--blue);">${displayCpa !== null ? formatVnNumber(displayCpa) : '—'}<span class="small muted"> / 4</span></div>
+                <div class="kpi-val" style="color:var(--accent-text);">${displayCpa !== null ? formatVnNumber(displayCpa) : '—'}<span class="small muted"> / 4</span></div>
                 <div class="kpi-sub"><span class="badge badge-yellow">${esc(displayClassif)}</span></div>
             </div>
             <div class="kpi-card" data-nav="roadmap">

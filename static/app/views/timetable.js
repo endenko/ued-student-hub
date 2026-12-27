@@ -334,7 +334,7 @@ export async function renderTimetable(container, navigate, params = {}) {
                     ${hasConflict ? `<div class="error-strip">${icon('alert-triangle')} Buổi học này bị trùng giờ với học phần khác trong cùng tuần!</div>` : ''}
                     <div class="grid grid-2" style="gap:10px;">
                         <div><div class="xs muted">Mã học phần</div><div class="fw-700 tabular">${esc(cl.courseCode || '—')}</div></div>
-                        <div><div class="xs muted">Phòng học</div><div class="fw-700">${esc(cl.classroom || '—')}${cl.classroom ? (() => { const d = decodeUedRoom(cl.classroom); return d.matched ? `<div class="xs" style="color:var(--blue);font-weight:600;">${esc(d.summary)}</div>` : ''; })() : ''}</div></div>
+                        <div><div class="xs muted">Phòng học</div><div class="fw-700">${esc(cl.classroom || '—')}${cl.classroom ? (() => { const d = decodeUedRoom(cl.classroom); return d.matched ? `<div class="xs" style="color:var(--accent-text);font-weight:600;">${esc(d.summary)}</div>` : ''; })() : ''}</div></div>
                         <div><div class="xs muted">Thứ / Giờ học</div><div class="fw-700 tabular">${weekdayLabel(cl.weekday)} · ${esc(cl.startTime)}–${esc(cl.endTime)}</div></div>
                         <div><div class="xs muted">Tiết học</div><div class="fw-700 tabular">${cl.periods?.length ? cl.periods.join(', ') : '—'}</div></div>
                         <div style="grid-column:1/-1;"><div class="xs muted">Tuần học thực tế</div><div class="row" style="gap:4px;margin-top:4px;">${(cl.studyWeeks || []).map((w) => `<span class="badge badge-blue tabular">T${w}</span>`).join('') || '<span class="muted small">Chưa giới hạn tuần</span>'}</div></div>

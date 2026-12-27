@@ -97,7 +97,7 @@ export async function renderCampusMap(container, navigate, params = {}) {
                             <span class="quick-icon ${decodedQuery.isOnline ? 'green' : (decodedQuery.matched ? 'yellow' : 'orange')}">${icon(decodedQuery.isOnline ? 'wifi' : 'map-pin')}</span>
                             <div>
                                 <div class="fw-800" style="font-size:16px;">${esc(decodedQuery.normalized || decodedQuery.raw)}</div>
-                                <div class="small" style="color:var(--blue);font-weight:700;">${esc(decodedQuery.summary)}</div>
+                                <div class="small" style="color:var(--accent-text);font-weight:700;">${esc(decodedQuery.summary)}</div>
                             </div>
                         </div>
                         <div class="row" style="gap:6px;">
@@ -151,7 +151,7 @@ export async function renderCampusMap(container, navigate, params = {}) {
                             style="width:100%;height:380px;border:0;border-radius:14px;" loading="lazy"></iframe>
                         <div class="row-between xs muted" style="margin-top:8px;">
                             <span>OpenStreetMap · 16.06165, 108.15912</span>
-                            <a href="${esc(googleMapsUedUrl())}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-weight:700;">Mở Google Maps ↗</a>
+                            <a href="${esc(googleMapsUedUrl())}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-text);font-weight:700;">Mở Google Maps ↗</a>
                         </div>
                     ` : `
                         <div class="empty-state" style="padding:36px 16px;">

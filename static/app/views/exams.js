@@ -66,7 +66,7 @@ export async function renderExams(container, navigate, params = {}) {
                         </div>
                         <div class="field"><label>Ngày thi *</label><input class="input tabular" type="date" id="exDate" required value="${esc(item.examDate || '')}" /></div>
                         <div class="field"><label>Giờ bắt đầu *</label><input class="input tabular" type="time" id="exTime" required value="${esc(item.startTime || '07:30')}" /></div>
-                        <div class="field"><label>Phòng thi ${item.classroom ? (() => { const d = decodeUedRoom(item.classroom); return d.matched ? `<span style="color:var(--blue);font-weight:600;">(${esc(d.buildingCode)}${d.floor ? ` · Tầng ${d.floor}` : ''})</span>` : ''; })() : ''}</label><div class="row" style="gap:6px;flex-wrap:nowrap;"><input class="input" id="exRoom" value="${esc(item.classroom || '')}" placeholder="D5-104" style="flex:1;" />${existing && item.classroom ? `<button type="button" class="btn btn-soft btn-sm" id="btnExMap" title="Xem trên bản đồ UED">${icon('map-pin')}</button>` : ''}</div></div>
+                        <div class="field"><label>Phòng thi ${item.classroom ? (() => { const d = decodeUedRoom(item.classroom); return d.matched ? `<span style="color:var(--accent-text);font-weight:600;">(${esc(d.buildingCode)}${d.floor ? ` · Tầng ${d.floor}` : ''})</span>` : ''; })() : ''}</label><div class="row" style="gap:6px;flex-wrap:nowrap;"><input class="input" id="exRoom" value="${esc(item.classroom || '')}" placeholder="D5-104" style="flex:1;" />${existing && item.classroom ? `<button type="button" class="btn btn-soft btn-sm" id="btnExMap" title="Xem trên bản đồ UED">${icon('map-pin')}</button>` : ''}</div></div>
                         <div class="field"><label>Nhóm HP</label><input class="input" id="courseGroup" value="${esc(item.courseGroup || '')}" /></div>
                         <div class="field"><label>Nhóm thi</label><input class="input" id="examGroup" value="${esc(item.examGroup || '')}" /></div>
                         <div class="field"><label>Buổi</label><input class="input" id="sessionLabel" value="${esc(item.sessionLabel || '')}" /></div>
@@ -429,7 +429,7 @@ export async function renderExams(container, navigate, params = {}) {
                 <div class="exam-card">
                     <div class="exam-badge-box ${cd.urgency}"><strong>${esc(cd.label)}</strong><span>${esc(cd.unit || '')}</span></div>
                     <div style="flex:1;min-width:0;">
-                        <div class="xs fw-800" style="color:var(--blue);text-transform:uppercase;">Nhắc nhở / Bài tập</div>
+                        <div class="xs fw-800" style="color:var(--accent-text);text-transform:uppercase;">Nhắc nhở / Bài tập</div>
                         <div class="fw-800">${esc(t.title)}</div>
                         <div class="small muted">${esc(t.subject || '')} ${t.dueDate ? `· ${esc(t.dueDate.replace('T', ' ').slice(0, 16))}` : ''}</div>
                     </div>

@@ -443,8 +443,10 @@ def rapid_words(image_path):
         path = _prepare_image(image_path)
         if path != image_path:
             tmp_path = path
+        # Ngưỡng mặc định 0,5 làm rơi dấu "x" nhỏ trong lưới tuần, mất hẳn một tuần học mà không báo.
+        # Đọc với ngưỡng thấp hơn nhưng dưới 0,5 chỉ giữ lại dấu "x".
         with _rapid_lock:
-            r = _get_rapid()(path)
+            r = _get_rapid()(path, text_score=0.2)
         words = []
         if r is not None and r.boxes is not None:
             scores = getattr(r, 'scores', None)
@@ -452,6 +454,8 @@ def rapid_words(image_path):
                 scores = [None] * len(r.txts)
             for box, txt, sc in zip(r.boxes, r.txts, scores):
                 pts = np.asarray(box, dtype=np.float64)
+                if sc is not None and float(sc) < 0.5 and (txt or '').strip() not in ('x', 'X', '×'):
+                    continue
                 if txt and txt.strip():
                     x_min = float(pts[:, 0].min())
                     x_max = float(pts[:, 0].max())

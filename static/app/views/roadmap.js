@@ -82,7 +82,7 @@ export async function renderRoadmap(container, navigate) {
                 <section class="grid grid-4" style="margin-bottom:16px;">
                     <div class="kpi-card">
                         <div class="kpi-label">Tiến độ tốt nghiệp</div>
-                        <div class="kpi-val tabular" style="color:var(--blue);">${road.percent}%</div>
+                        <div class="kpi-val tabular" style="color:var(--accent-text);">${road.percent}%</div>
                         <div class="progress-track" style="margin-top:6px;"><div class="progress-fill" style="width:${road.percent}%;"></div></div>
                     </div>
                     <div class="kpi-card">

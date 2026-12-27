@@ -351,7 +351,7 @@ export async function renderSimulator(container) {
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-label">Kịch bản thực tế (${formatVnNumber(realisticRate)})</div>
-                        <div class="kpi-val tabular" style="color:var(--blue);">${formatVnNumber(realCpa)}</div>
+                        <div class="kpi-val tabular" style="color:var(--accent-text);">${formatVnNumber(realCpa)}</div>
                         <div class="kpi-sub">${esc(graduationRank(realCpa))}</div>
                     </div>
                     <div class="kpi-card" style="background:var(--yellow-soft);border-color:var(--yellow);">

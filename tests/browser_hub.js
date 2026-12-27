@@ -131,10 +131,10 @@ const toast = (page, text) => page.getByText(text, { exact: false }).first().wai
     await sv.locator('#activeModal form .btn-primary').click();
     await toast(sv, 'gửi');
     await go(cb, 'staff?tab=tickets');
-    await cb.getByText('Khi nào mở đăng ký học kỳ hè').waitFor();
-    await cb.fill('[name=text]', 'Phòng Đào tạo sẽ thông báo trong tháng 5.');
-    await cb.fill('[name=officer]', 'Nguyễn Văn Đào Tạo');
-    await cb.click('form .btn-primary');
+    await cb.getByText('Khi nào mở đăng ký học kỳ hè').first().waitFor();
+    await cb.locator('[name=text]').first().fill('Phòng Đào tạo sẽ thông báo trong tháng 5.');
+    await cb.locator('[name=officer]').first().fill('Nguyễn Văn Đào Tạo');
+    await cb.locator('form .btn-primary').first().click();
     await toast(cb, 'Đã gửi trả lời');
     await go(sv, 'dashboard'); await go(sv, 'assistant');
     await sv.click('[data-poll]');

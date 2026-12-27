@@ -309,7 +309,7 @@ export async function renderGrades(container, navigate, params = {}) {
                             <button class="chip ${state.selectedSemesterIds.has(s.semesterId) ? 'active' : ''}" data-pick-sem="${esc(s.semesterId)}">${esc(semesterShortLabel(s))}</button>
                         `).join('')}
                     </div>
-                    <div class="xs muted" style="margin-top:8px;">Kết quả CPA phạm vi tùy chọn (tính theo trọng số tín chỉ): <strong class="tabular" style="color:var(--blue);">${scopedStats.cpa !== null ? formatVnNumber(scopedStats.cpa) : '—'}</strong> trên <strong>${scopedStats.creditsInGpa}</strong> TC</div>
+                    <div class="xs muted" style="margin-top:8px;">Kết quả CPA phạm vi tùy chọn (tính theo trọng số tín chỉ): <strong class="tabular" style="color:var(--accent-text);">${scopedStats.cpa !== null ? formatVnNumber(scopedStats.cpa) : '—'}</strong> trên <strong>${scopedStats.creditsInGpa}</strong> TC</div>
                 ` : ''}
             </section>
 
@@ -323,7 +323,7 @@ export async function renderGrades(container, navigate, params = {}) {
                     <section class="grid grid-4" style="margin-bottom:16px;">
                         <div class="kpi-card">
                             <div class="kpi-label">GPA kỳ gần nhất</div>
-                            <div class="kpi-val tabular" style="color:var(--blue);">${curS?.gpa !== null ? formatVnNumber(curS.gpa) : '—'}</div>
+                            <div class="kpi-val tabular" style="color:var(--accent-text);">${curS?.gpa !== null ? formatVnNumber(curS.gpa) : '—'}</div>
                             <div class="kpi-sub">${esc(curS?.academicYear || '')} HK${esc(curS?.semesterType || '')}</div>
                         </div>
                         <div class="kpi-card">

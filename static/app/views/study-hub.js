@@ -565,7 +565,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         <div class="grid grid-3" style="gap:10px;">
                             <div class="kpi-card">
                                 <div class="kpi-label">Hôm nay</div>
-                                <div class="kpi-val tabular" style="color:var(--blue);">${todayMins}<span class="small muted">p</span></div>
+                                <div class="kpi-val tabular" style="color:var(--accent-text);">${todayMins}<span class="small muted">p</span></div>
                             </div>
                             <div class="kpi-card">
                                 <div class="kpi-label">Chuỗi ngày</div>
@@ -1016,7 +1016,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                 <div class="grid grid-3" style="gap:10px;margin-bottom:14px;">
                     <div class="kpi-card">
                         <div class="kpi-label">Tổng số thẻ</div>
-                        <div class="kpi-val tabular" style="color:var(--blue);">${totalInDeck}</div>
+                        <div class="kpi-val tabular" style="color:var(--accent-text);">${totalInDeck}</div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-label">Đã thuộc</div>

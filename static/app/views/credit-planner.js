@@ -242,7 +242,7 @@ export async function renderCreditPlanner(container, navigate) {
                 </div>
                 <div class="kpi-card">
                     <div class="kpi-label">TC còn lại</div>
-                    <div class="kpi-val tabular" style="color:var(--blue);">${sum.remaining_credits ?? 0}</div>
+                    <div class="kpi-val tabular" style="color:var(--accent-text);">${sum.remaining_credits ?? 0}</div>
                 </div>
                 <div class="kpi-card">
                     <div class="kpi-label">Học lại / Trễ</div>

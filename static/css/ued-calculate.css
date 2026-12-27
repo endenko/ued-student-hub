@@ -3,6 +3,7 @@
    Palette matches Section 2 design tokens & uploaded reference screens.
    ========================================================================== */
 :root {
+  --accent-text: var(--blue);
   --blue: #2455D6;
   --blue-deep: #173E9B;
   --blue-bright: #3975EE;
@@ -34,6 +35,7 @@
 }
 
 [data-theme="dark"] {
+  --accent-text: color-mix(in srgb, var(--blue) 50%, white);
   --bg: #0F172A;
   --card: #1E293B;
   --text: #F1F5F9;
@@ -61,7 +63,7 @@ html, body {
   overflow-x: hidden;
 }
 
-a { color: var(--blue); text-decoration: none; }
+a { color: var(--accent-text); text-decoration: none; }
 button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
 button { cursor: pointer; }
 img { max-width: 100%; display: block; }
@@ -143,7 +145,7 @@ img { max-width: 100%; display: block; }
 .nav-item:hover { background: var(--muted); color: var(--text); }
 .nav-item.active {
   background: var(--blue-light);
-  color: var(--blue);
+  color: var(--accent-text);
   font-weight: 700;
 }
 .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
@@ -417,7 +419,7 @@ img { max-width: 100%; display: block; }
   box-shadow: var(--shadow-sm);
   transition: transform 0.14s, border-color 0.14s, background 0.14s;
 }
-.quick-btn:hover { transform: translateY(-2px); border-color: var(--blue); background: var(--blue-light); color: var(--blue); }
+.quick-btn:hover { transform: translateY(-2px); border-color: var(--blue); background: var(--blue-light); color: var(--accent-text); }
 .quick-icon {
   width: 34px; height: 34px;
   border-radius: 10px;
@@ -425,7 +427,7 @@ img { max-width: 100%; display: block; }
   align-items: center;
   justify-content: center;
   background: var(--blue-light);
-  color: var(--blue);
+  color: var(--accent-text);
 }
 .quick-icon.yellow { background: var(--yellow); color: #182230; }
 .quick-icon.green { background: var(--green-soft); color: var(--green); }
@@ -452,7 +454,7 @@ img { max-width: 100%; display: block; }
 .btn-primary:hover { background: var(--blue-deep); }
 .btn-yellow { background: var(--yellow); color: #182230; }
 .btn-yellow:hover { filter: brightness(0.96); }
-.btn-soft { background: var(--blue-light); color: var(--blue); }
+.btn-soft { background: var(--blue-light); color: var(--accent-text); }
 .btn-soft:hover { filter: brightness(0.96); }
 .btn-outline { background: var(--card); color: var(--text); border-color: var(--border); }
 .btn-outline:hover { background: var(--muted); }
@@ -464,6 +466,7 @@ img { max-width: 100%; display: block; }
 
 /* Badges & Chips */
 .badge {
+  white-space: nowrap; flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -472,7 +475,7 @@ img { max-width: 100%; display: block; }
   font-size: 11.5px;
   font-weight: 700;
 }
-.badge-blue { background: var(--blue-light); color: var(--blue); }
+.badge-blue { background: var(--blue-light); color: var(--accent-text); }
 .badge-yellow { background: var(--yellow); color: #182230; }
 .badge-green { background: var(--green-soft); color: var(--green); }
 .badge-orange { background: var(--orange-soft); color: #B46A0D; }
@@ -513,7 +516,7 @@ img { max-width: 100%; display: block; }
   color: var(--text-2);
   transition: all 0.14s;
 }
-.chip.active { background: var(--blue-light); border-color: var(--blue); color: var(--blue); }
+.chip.active { background: var(--blue-light); border-color: var(--blue); color: var(--accent-text); }
 
 /* Forms */
 .field { display: flex; flex-direction: column; gap: 5px; }
@@ -570,7 +573,7 @@ table.data-table tr.row-danger { background: var(--red-soft); }
   width: 56px; height: 56px;
   border-radius: 18px;
   background: var(--blue-light);
-  color: var(--blue);
+  color: var(--accent-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -740,7 +743,7 @@ table.data-table tr.row-danger { background: var(--red-soft); }
 .exam-badge-box span { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
 .exam-badge-box.red { background: var(--red-soft); color: var(--red); }
 .exam-badge-box.orange { background: var(--orange-soft); color: #B46A0D; }
-.exam-badge-box.blue { background: var(--blue-light); color: var(--blue); }
+.exam-badge-box.blue { background: var(--blue-light); color: var(--accent-text); }
 .exam-badge-box.green { background: var(--green-soft); color: var(--green); }
 .exam-badge-box.muted { background: var(--muted); color: var(--text-2); }
 
@@ -774,7 +777,7 @@ table.data-table tr.row-danger { background: var(--red-soft); }
   width: 22px; height: 22px;
   border-radius: 50%;
   background: #FFFFFF;
-  color: var(--blue);
+  color: var(--accent-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -930,7 +933,7 @@ table.data-table tr.row-danger { background: var(--red-soft); }
   border-radius: 12px;
 }
 .bn-item svg { width: 20px; height: 20px; }
-.bn-item.active { color: var(--blue); }
+.bn-item.active { color: var(--accent-text); }
 
 /* Calendar Month Grid */
 .month-grid {
@@ -1153,7 +1156,7 @@ table.data-table tr.row-danger { background: var(--red-soft); }
 }
 .phase-badge-work {
   background: var(--blue-light);
-  color: var(--blue);
+  color: var(--accent-text);
 }
 .phase-badge-break {
   background: var(--green-soft);
@@ -1342,7 +1345,7 @@ table.data-table tr.row-danger { background: var(--red-soft); }
 }
 .priority-tag.p1 { background: var(--red-soft); color: var(--red); }
 .priority-tag.p2 { background: var(--orange-soft); color: #B46A0D; }
-.priority-tag.p3 { background: var(--blue-light); color: var(--blue); }
+.priority-tag.p3 { background: var(--blue-light); color: var(--accent-text); }
 .priority-tag.p4 { background: var(--yellow-soft); color: #92400E; }
 .priority-tag.p5 { background: var(--green-soft); color: var(--green); }
 
@@ -1377,7 +1380,7 @@ table.data-table tr.row-danger { background: var(--red-soft); }
 .proc-card .badge { margin-top: 4px; }
 .step-list, .plain-list { margin: 0; padding-left: 20px; }
 .step-list li { padding: 8px 0; }
-.step-list li::marker { font-weight: 700; color: var(--blue); }
+.step-list li::marker { font-weight: 700; color: var(--accent-text); }
 .step-list label { display: flex; gap: 10px; cursor: pointer; }
 .step-list input:checked + span { color: var(--text-2); text-decoration: line-through; }
 .plain-list li { padding: 3px 0; }
@@ -1398,7 +1401,7 @@ table.data-table tr.row-danger { background: var(--red-soft); }
 .part > :first-child { flex: 1; min-width: 0; }
 .part > :nth-child(2) { width: 54px; text-align: center; padding-inline: 4px; }
 .target-line { font-size: 18px; margin: 0 0 10px; }
-.target-line strong { font-size: 26px; color: var(--blue); }
+.target-line strong { font-size: 26px; color: var(--accent-text); }
 .target-line.no { color: var(--red); font-weight: 600; }
 .target-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
 .target-strip span { flex: 1 0 62px; text-align: center; padding: 7px 4px; border-radius: 10px; background: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
