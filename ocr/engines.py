@@ -420,7 +420,7 @@ def _get_rapid():
                       "Det.model_type": ModelType.MOBILE}
         params["Global.use_cls"] = False
         # bound detector input -> bounded RAM (fits 512 MB hosts)
-        side = int(os.environ.get('RAPID_LIMIT_SIDE', '960'))
+        side = int(os.environ.get('RAPID_LIMIT_SIDE', '2600'))
         params["Det.limit_type"] = os.environ.get('RAPID_LIMIT_TYPE', 'max')
         params["Det.limit_side_len"] = side
         params["Global.max_side_len"] = side

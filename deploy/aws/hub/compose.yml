@@ -22,7 +22,7 @@ x-app: &app
     HUB_RETENTION_DAYS: ${HUB_RETENTION_DAYS:-180}
     HUB_AI_DAILY: ${HUB_AI_DAILY:-2000}
     RATE_LIMIT_STORAGE: redis://redis:6379/0
-    OCR_ENABLED: ${OCR_ENABLED:-0}
+    OCR_ENABLED: ${OCR_ENABLED:-1}
     OCR_QUEUE_MAX: ${OCR_QUEUE_MAX:-200}
     OCR_AVG_SECONDS: "4"
     TRUST_PROXY: "1"
@@ -61,9 +61,10 @@ services:
     environment:
       <<: *env
       OMP_NUM_THREADS: "2"
-      WARMUP: ${OCR_ENABLED:-0}
+      WARMUP: ${OCR_ENABLED:-1}
     cpus: 2
-    mem_limit: 1500m
+    cpu_shares: 256 # lúc máy bận, các trang khác được ưu tiên trước
+    mem_limit: 800m
     depends_on: *ready
     healthcheck: *alive
 

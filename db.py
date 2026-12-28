@@ -581,6 +581,34 @@ def by_code(code: str) -> dict | None:
 
 
 _CATALOG = {}
+
+
+def match_course(code: str, name: str) -> tuple[str, dict | None, bool]:
+    """Đối chiếu mã đọc từ ảnh với tên cùng dòng. Trả về (mã, môn, tên và mã có khớp nhau không).
+
+    Ảnh mờ hay đọc sai một hai chữ số, và mã sai có thể trùng mã của môn khác. Chỉ sửa mã khi
+    tên trên ảnh khớp rõ với đúng môn mang mã gần giống.
+    """
+    from rapidfuzz import fuzz
+    from utils import normalize
+    q = re.sub(r"^[\d\s-]+", "", normalize(name or ""))
+    own = by_code(code) if code else None
+    if not code or len(q) < 4:
+        return code, own, True
+    alike = fuzz.ratio(q, normalize(own["ten_mon"])) if own else 0
+    if alike >= 72:
+        return code, own, True
+    best = None
+    for other, norm, hit in _codes():
+        off = sum(a != b for a, b in zip(code, other)) if len(other) == len(code) else 9
+        if off > 2:
+            continue
+        near = fuzz.ratio(q, norm)
+        if near >= 82 and near > alike + 15 and (best is None or (near, -off) > best[0]):
+            best = ((near, -off), other, hit)
+    if best:
+        return best[1], best[2], True
+    return code, own, bool(own) and alike >= 45
 _catalog_lock = threading.RLock()
 
 
@@ -740,6 +768,17 @@ def stats() -> dict:
             for k, v in sorted(by_old.items(), key=lambda item: item[0])
         ],
     }
+
+
+@_catalog
+def _codes() -> list[tuple]:
+    from utils import normalize
+    seen = {}
+    for r in get_collection("hoc_phan").find({}, {"_id": 0, "ma_hp": 1, "ten_mon": 1, "tin_chi": 1}):
+        name = clean_course_name(r.get("ten_mon") or "")
+        if r.get("ma_hp"):
+            seen.setdefault((str(r["ma_hp"]), name), {"ten_mon": name, "tin_chi": r.get("tin_chi")})
+    return [(code, normalize(name), hit) for (code, name), hit in seen.items()]
 
 
 def _build_course_index() -> list[dict]:

@@ -13,9 +13,10 @@ Ported from LocalOCR.py (original repo) with these changes:
 Original parsing logic (regex, fuzzy matching, grade conversion) is unchanged.
 """
 import os
+import time
 os.environ.setdefault("MALLOC_ARENA_MAX", "2")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
-os.environ.setdefault("RAPID_LIMIT_SIDE", "960")
+os.environ.setdefault("RAPID_LIMIT_SIDE", "2600")
 
 import re
 from rapidfuzz import fuzz, process
@@ -49,7 +50,7 @@ if os.environ.get("TRUST_PROXY") == "1":
 app.register_blueprint(api_v2)
 limiter = make_limiter(app)
 # One bucket for all OCR entry points so none can dodge the cap.
-ocr_limit = per_student(limiter, os.environ.get("OCR_RATE_LIMIT", "5 per minute; 30 per hour"), "ocr")
+ocr_limit = per_student(limiter, os.environ.get("OCR_RATE_LIMIT", "12 per minute; 60 per hour"), "ocr")
 hub.init_app(app, limiter)
 
 
@@ -369,13 +370,18 @@ def _grades_from_tail(tail):
             decimals.append(val)
     letters = [(m.group(1) + (m.group(2) or "")).upper()
                for m in re.finditer(r"(?<![A-Z])([A-DF])(\+)?(?![A-Z])", tail or "", re.I)]
-    lan = 1
+    lan, conflict = 1, False
     if len(decimals) >= 2:
         score, lan = decimals[1], 2
     elif len(decimals) == 1:
         score = decimals[0]
     else:
         score = None
+    if len(decimals) == 1 and len(letters) >= 2:
+        # Một điểm số mà hai chữ: chữ thừa thường là biểu tượng ở cột cuối đọc nhầm.
+        derived = quy_doi_chuan(score)
+        lan = 1 if letters[0][0] == derived[0] or letters[1][0] != derived[0] else 2
+        letters = [letters[lan - 1]]
     if len(letters) >= 2:
         letter, lan = letters[-1], 2
         if score is not None and quy_doi_chuan(score)[0] != letter[0]:
@@ -384,7 +390,8 @@ def _grades_from_tail(tail):
         letter = letters[0]
         if score is not None:
             derived = quy_doi_chuan(score)
-            if derived[0] != letter[0] or len(derived) > len(letter):
+            conflict = derived[0] != letter[0]  # điểm số và điểm chữ không khớp: một trong hai bị đọc sai
+            if conflict or len(derived) > len(letter):
                 letter = derived
     elif score is not None:
         letter = quy_doi_chuan(score)
@@ -395,6 +402,7 @@ def _grades_from_tail(tail):
         "diem_he_4": letter,
         "lan": lan if letter or score is not None else 1,
         "in_progress": letter is None and score is None,
+        "conflict": conflict,
     }
 
 
@@ -424,26 +432,31 @@ def _row_from_parts(raw_name, tin_chi, grades, line):
         return None
     code_m = re.search(r'\b(\d{8})\b', line)
     credit = int(tin_chi) if str(tin_chi).isdigit() else None
-    ten_mon, pct, _db_credit = auto_correct_universal(
-        raw_name, 'computer', code_m.group(1) if code_m else None, credit=credit)
+    code, agrees = (code_m.group(1) if code_m else None), True
+    if code:
+        code, _hit, agrees = db.match_course(code, raw_name)
+    ten_mon, pct, db_credit = auto_correct_universal(raw_name, 'computer', code if agrees else None, credit=credit)
+    if (code and not agrees) or grades.get("conflict"):
+        pct = "50%"
     if len(ten_mon) < 2:
         return None
     return {
         "raw_name": raw_name,
         "ten_mon": ten_mon,
         "percentage": pct,
-        "tin_chi": credit if credit else 3,
+        "tin_chi": credit if credit is not None else (db_credit or 3),
         "diem_he_4": grades["diem_he_4"],
         "diem_10": grades["diem_10"],
         "lan": grades["lan"],
         "in_progress": grades["in_progress"],
-        "ma_hp": code_m.group(1) if code_m else None,
+        "ma_hp": code,
     }
 
 
 def parse_computer(lines):
     results = []
-    pat_A = re.compile(r"(.+?)\s+(\d{2}[-.\s]\d{4})\s*(\d)\b")
+    pat_A = re.compile(r"(.+?)\s+(\d{2}[-.\s]\d{4})\s*(\d)\b(?![.,]\d)")
+    pat_no_credit = re.compile(r"(\d{8}\s+.+?)\s+(\d{2}[-.\s]\d{4})(?!\d)")
     pat_B = re.compile(r"(.+?)\s+(\d)\s+(\d+[\.,]\d+)")
     pat_score = re.compile(r"^(.+?)\s+([1-9])\s+(\d+[\.,]\d+)\s*([A-DF]\+?)?\s*$", re.I)
     pat_letter = re.compile(r"^(.+?)\s+([1-9])\s+([A-DF]\+?|F)\s*$", re.I)
@@ -465,6 +478,14 @@ def parse_computer(lines):
                 tail = f"{match.group(3)} {tail}"
             row = _row_from_parts(raw_name, tin_chi, _grades_from_tail(tail), line)
             if row:
+                results.append(row)
+            continue
+        blank = pat_no_credit.search(line)
+        if blank:
+            # Chữ số tín chỉ đứng một mình hay bị rơi: lấy theo danh mục và để người dùng kiểm tra.
+            row = _row_from_parts(blank.group(1).strip(), "", _grades_from_tail(line[blank.end():]), line)
+            if row:
+                row["percentage"] = "50%"
                 results.append(row)
             continue
         # Dòng ngắn kiểu "Giải tích 1  3  A" hoặc "Toán  3  8.5  A" — chỉ khi không phải dòng portal.
@@ -872,6 +893,19 @@ def search_subject():
     return jsonify(db.search_subjects(query, khoa=request.args.get('khoa') or None))
 
 
+OCR_FAILED = "Máy chủ chưa đọc được ảnh này. Hãy thử ảnh rõ hơn, hoặc cắt sát bảng rồi quét lại."
+
+
+def _forget(*paths):
+    """Ảnh của sinh viên chỉ nằm trên máy chủ trong lúc đọc."""
+    for path in paths:
+        try:
+            if path:
+                os.remove(path)
+        except OSError:
+            pass
+
+
 def _run_ocr_file(path, mode):
     prepared = None
     try:
@@ -937,6 +971,12 @@ def _run_ocr_file(path, mode):
 
         def _build_transcript_payload(words, lines, engine, detection, auto_detected=False):
             extracted_data = parse_computer(lines)
+            seen_codes = {w["text"] for w in words if re.fullmatch(r"\d{8}", w["text"])}
+            if not seen_codes and not any(re.fullmatch(r"\d{2}-\d{4}", w["text"]) for w in words):
+                # Không có mã môn hay nhóm lớp: bảng tự gõ hoặc viết tay, mỗi dòng bám theo tên môn.
+                by_name = parse_handwriting(reconstruct_lines(list(words), "handwriting"))
+                if sum(r["diem_10"] is not None for r in by_name) >= sum(r["diem_10"] is not None for r in extracted_data):
+                    extracted_data = by_name or extracted_data
             term = extract_term(lines)
             extracted_data = ocr_summary.annotate_transcript_rows(extracted_data, words)
             for row in extracted_data:
@@ -955,6 +995,9 @@ def _run_ocr_file(path, mode):
                 "needs_confirmation": True,
                 "warnings": (["Không xác định được học kỳ/năm học trên ảnh; vui lòng chọn học kỳ trước khi lưu."] if term is None else []),
             }
+            missing = len(seen_codes) - len({r.get("ma_hp") for r in extracted_data if r.get("ma_hp")})
+            if missing > 0:
+                payload["warnings"].append(f"Ảnh có {len(seen_codes)} mã học phần nhưng {missing} dòng không đọc được. Hãy so với ảnh và thêm tay dòng còn thiếu.")
             return _attach_detection(payload, "transcript", detection, auto_detected)
 
         if norm_mode == "auto":
@@ -1028,16 +1071,11 @@ def _run_ocr_file(path, mode):
             return _build_transcript_payload(word_list, lines, engine, detection, auto_detected=False)
     except PhotoPrepareError as exc:
         return {"success": False, "error": str(exc)}
-    except Exception as exc:
-        return {"success": False, "error": str(exc)}
+    except Exception:
+        app.logger.exception("OCR failed (mode %s)", mode)
+        return {"success": False, "error": OCR_FAILED}
     finally:
-        for leftover in (path, prepared):
-            if not leftover:
-                continue
-            try:
-                os.remove(leftover)
-            except OSError:
-                pass
+        _forget(path, prepared)
 
 
 ocr_queue.queue.set_runner(_run_ocr_file)
@@ -1050,7 +1088,7 @@ def _rate_limited(_exc):
     elif request.path.startswith('/api/hub'):
         message = "Bạn thao tác quá nhanh. Đợi một lát rồi thử lại nhé."
     else:
-        message = "Bạn gửi ảnh OCR quá nhanh. Mỗi máy chỉ được 5 ảnh mỗi phút và 30 ảnh mỗi giờ. Đợi một lát rồi thử lại nhé."
+        message = "Bạn gửi ảnh hơi nhanh. Đợi khoảng một phút rồi quét tiếp nhé."
     return jsonify({"success": False, "accepted": False, "error": message}), 429
 
 
@@ -1061,7 +1099,12 @@ def _save_upload():
     if not file:
         return None, (jsonify({"success": False, "error": "File không hợp lệ"}), 400)
     filename = secure_filename(file.filename) or "scan.jpg"
-    path = os.path.join(app.config['UPLOAD_FOLDER'], f"{os.urandom(4).hex()}_{filename}")
+    folder = app.config['UPLOAD_FOLDER']
+    for name in os.listdir(folder):  # ảnh sót lại khi máy chủ tắt giữa chừng
+        old = os.path.join(folder, name)
+        if re.match(r"[0-9a-f]{8}_", name) and time.time() - os.path.getmtime(old) > 3600:
+            _forget(old)
+    path = os.path.join(folder, f"{os.urandom(4).hex()}_{filename}")
     file.save(path)
     return path, None
 
@@ -1075,10 +1118,7 @@ def ocr_job_submit():
     mode = request.form.get('mode', 'computer')
     ticket = ocr_queue.queue.submit(path, mode)
     if not ticket.get("accepted", True):
-        try:
-            os.remove(path)
-        except OSError:
-            pass
+        _forget(path)
         return jsonify(ticket), 429
     return jsonify(ticket)
 
@@ -1097,10 +1137,7 @@ def _dispatch_sync_ocr(mode):
         return err
     ticket = ocr_queue.queue.submit(path, mode)
     if not ticket.get("accepted", True):
-        try:
-            os.remove(path)
-        except OSError:
-            pass
+        _forget(path)
         return jsonify({"success": False, "error": ticket.get("error") or "Hàng đợi OCR đang đầy"}), 429
     info = ocr_queue.queue.wait(ticket["id"], timeout=110)
     if info.get("status") == "done":
@@ -1162,30 +1199,25 @@ def process_ocr():
 
 
 @app.route('/api/scan_detail_score', methods=['POST'])
+@ocr_limit
 def scan_detail_score():
-    if 'file_anh' not in request.files:
-        return jsonify({"success": False, "error": "Chưa chọn file"})
-    file = request.files['file_anh']
-    if file:
-        filename = secure_filename(file.filename)
-        path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-        file.save(path)
-        try:
-            text = engines.tesseract_full_text(path)
-
-            bp_match = re.search(r'bộ phận[^\d]*(\d+[\.,]\d+)', text, re.IGNORECASE)
-            gk_match = re.search(r'giữa kỳ[^\d]*(\d+[\.,]\d+)', text, re.IGNORECASE)
-
-            bp = float(bp_match.group(1).replace(',', '.')) if bp_match else None
-            gk = float(gk_match.group(1).replace(',', '.')) if gk_match else None
-
-            if bp is None and gk is None:
-                return jsonify({"success": False, "error": "Không tìm thấy Điểm Bộ Phận hay Giữa Kỳ!"})
-
-            return jsonify({"success": True, "bp": bp, "gk": gk})
-        except Exception as e:
-            return jsonify({"success": False, "error": str(e)})
-    return jsonify({"success": False, "error": "File không hợp lệ"})
+    path, err = _save_upload()
+    if err:
+        return err
+    try:
+        text = engines.tesseract_full_text(path)
+        bp_match = re.search(r'bộ phận[^\d]*(\d+[\.,]\d+)', text, re.IGNORECASE)
+        gk_match = re.search(r'giữa kỳ[^\d]*(\d+[\.,]\d+)', text, re.IGNORECASE)
+        bp = float(bp_match.group(1).replace(',', '.')) if bp_match else None
+        gk = float(gk_match.group(1).replace(',', '.')) if gk_match else None
+        if bp is None and gk is None:
+            return jsonify({"success": False, "error": "Không tìm thấy Điểm Bộ Phận hay Giữa Kỳ!"})
+        return jsonify({"success": True, "bp": bp, "gk": gk})
+    except Exception:
+        app.logger.exception("scan_detail_score failed")
+        return jsonify({"success": False, "error": OCR_FAILED})
+    finally:
+        _forget(path)
 
 
 @app.route('/api/academics', methods=['POST'])

@@ -4,6 +4,27 @@
  */
 import { esc, icon, renderIcons } from './ui.js';
 
+/** Cạnh dài nhất của ảnh gửi lên. Nhỏ hơn thì chữ trong ảnh chụp màn hình máy tính không còn đọc được. */
+export const SEND_SIDE = 3200;
+
+/** Thu nhỏ ảnh lớn ngay trên máy để gửi nhanh. Ảnh trình duyệt không mở được (HEIC) thì gửi nguyên. */
+export async function shrinkForUpload(file) {
+    if (file.size < 1.5 * 1024 * 1024) return file;
+    try {
+        const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        const scale = Math.min(1, SEND_SIDE / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.92));
+        return blob && blob.size < file.size ? new File([blob], 'anh.jpg', { type: 'image/jpeg' }) : file;
+    } catch {
+        return file;
+    }
+}
+
 export function mountImageEditor(container, file, { onConfirm, onCancel }) {
     const state = {
         img: null,
@@ -21,7 +42,14 @@ export function mountImageEditor(container, file, { onConfirm, onCancel }) {
             <div class="editor-stage">
                 <canvas id="ocrEditCanvas"></canvas>
             </div>
-            <div class="xs muted" style="text-align:center;">Kéo trực tiếp trên ảnh để chọn vùng cần quét OCR (tùy chọn). Để nguyên nếu muốn quét toàn ảnh.</div>
+            <div class="xs muted" style="text-align:center;">Kéo trên ảnh để chọn vùng cần quét, hoặc để nguyên. Ảnh nghiêng nhẹ hay hơi tối thì app tự chỉnh.</div>
+                <div class="row">
+                    <button type="button" class="btn btn-outline btn-sm" id="btnRotLeft">${icon('rotate-ccw')} Xoay trái 90°</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btnRotRight">${icon('rotate-cw')} Xoay phải 90°</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btnResetEdit">${icon('refresh-cw')} Đặt lại</button>
+                </div>
+            <details>
+                <summary class="small fw-700" style="cursor:pointer;">Chỉnh nghiêng, độ sáng, tương phản</summary>
             <div class="grid grid-2" style="gap:10px;">
                 <div class="field">
                     <label>Xoay mịn: <span id="lblRot">0°</span></label>
@@ -40,16 +68,10 @@ export function mountImageEditor(container, file, { onConfirm, onCancel }) {
                     <input type="range" id="rngContrast" min="70" max="200" step="5" value="105" />
                 </div>
             </div>
-            <div class="row-between">
-                <div class="row">
-                    <button type="button" class="btn btn-outline btn-sm" id="btnRotLeft">${icon('rotate-ccw')} Xoay trái 90°</button>
-                    <button type="button" class="btn btn-outline btn-sm" id="btnRotRight">${icon('rotate-cw')} Xoay phải 90°</button>
-                    <button type="button" class="btn btn-outline btn-sm" id="btnResetEdit">${icon('refresh-cw')} Đặt lại</button>
-                </div>
-                <div class="row">
-                    <button type="button" class="btn btn-outline" id="btnCancelEdit">Chọn ảnh khác</button>
-                    <button type="button" class="btn btn-primary" id="btnStartOcr">${icon('scan-text')} Bắt đầu quét OCR</button>
-                </div>
+            </details>
+            <div class="row-between review-save">
+                <button type="button" class="btn btn-outline" id="btnCancelEdit">Ảnh khác</button>
+                <button type="button" class="btn btn-primary" id="btnStartOcr">${icon('scan-text')} Quét ảnh</button>
             </div>
         </div>
     `;
@@ -80,7 +102,7 @@ export function mountImageEditor(container, file, { onConfirm, onCancel }) {
     };
     img.src = url;
 
-    function getTransformedCanvas(targetMax = 1600) {
+    function getTransformedCanvas(targetMax = SEND_SIDE) {
         const iw = state.img.naturalWidth || state.img.width;
         const ih = state.img.naturalHeight || state.img.height;
         const rad = (state.rotateDeg * Math.PI) / 180;
@@ -88,7 +110,7 @@ export function mountImageEditor(container, file, { onConfirm, onCancel }) {
         const cos = Math.abs(Math.cos(rad));
         const rotW = iw * cos + ih * sin;
         const rotH = iw * sin + ih * cos;
-        const scale = Math.min(1, targetMax / Math.max(rotW, rotH)) * (targetMax === 1600 ? 1 : state.zoom);
+        const scale = Math.min(1, targetMax / Math.max(rotW, rotH)) * (targetMax === SEND_SIDE ? 1 : state.zoom);
         const off = document.createElement('canvas');
         off.width = Math.max(1, Math.round(rotW * scale));
         off.height = Math.max(1, Math.round(rotH * scale));
@@ -203,7 +225,7 @@ export function mountImageEditor(container, file, { onConfirm, onCancel }) {
             onConfirm && onConfirm(file, file);
             return;
         }
-        const full = getTransformedCanvas(1600);
+        const full = getTransformedCanvas(SEND_SIDE);
         let exportCanvas = full;
         if (state.crop && state.crop.w > 0.04 && state.crop.h > 0.04) {
             const c = document.createElement('canvas');

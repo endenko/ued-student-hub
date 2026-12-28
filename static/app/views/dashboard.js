@@ -99,7 +99,7 @@ export async function renderDashboard(container, navigate) {
     const checks = [
         { done: Boolean(profile?.major || profile?.faculty), label: 'Cập nhật ngành & khóa học', route: 'settings' },
         { done: Boolean(sem), label: 'Thiết lập học kỳ hiện tại', route: 'semesters' },
-        { done: classesAll.length > 0, label: 'Nhập thời khóa biểu (OCR hoặc tay)', route: 'ocr', param: { type: 'timetable' } },
+        { done: classesAll.length > 0, label: 'Nhập thời khóa biểu (quét ảnh hoặc gõ tay)', route: 'ocr', param: { type: 'timetable' } },
         { done: courses.length > 0 || Boolean(summaryFallback), label: 'Nhập bảng điểm / CPA', route: 'ocr', param: { type: 'transcript' } },
         { done: Boolean(settings?.notificationPreferences?.enabled), label: 'Bật nhắc trước giờ học, giờ thi', route: 'settings' },
     ];
@@ -119,7 +119,7 @@ export async function renderDashboard(container, navigate) {
                     <h1 class="hero-title">Hôm nay</h1>
                     <div class="small" style="opacity:.92;">${todayLine ? `Còn ${todayLine}` : today.length ? 'Đã xong việc của hôm nay' : 'Không có lịch hôm nay'}</div>
                 </div>
-                <button class="hero-pill-btn" data-nav="ocr">${icon('camera')} Quét ảnh OCR</button>
+                <button class="hero-pill-btn" data-nav="ocr">${icon('camera')} Quét ảnh</button>
             </div>
             <div class="day-timeline-bar" aria-label="Tiến độ học hôm nay">
                 ${timelineSegs}

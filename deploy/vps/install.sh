@@ -53,7 +53,7 @@ main() {
       [ -z "${HUB_BIND:-}" ] || echo "HUB_BIND=$HUB_BIND"
       echo "HUB_ADMIN_LOGIN=${HUB_ADMIN_LOGIN:-quantri}"
       echo "HUB_ADMIN_PASSWORD=${HUB_ADMIN_PASSWORD:-$(openssl rand -hex 10)}"
-      echo "OCR_ENABLED=${OCR_ENABLED:-0}"
+      echo "OCR_ENABLED=${OCR_ENABLED:-1}"
       echo "WEB_WORKERS=$((cpus + 1 > 8 ? 8 : cpus + 1))"
       if [ -n "$uri" ]; then
         echo "MONGODB_URI='$uri'"
@@ -66,8 +66,8 @@ main() {
     mv .env.new .env
     umask 022
   fi
-  if grep -q '^OCR_ENABLED=1' .env && [ "$ram" -lt 3500 ]; then
-    echo "Quét ảnh cần máy 4 GB RAM trở lên. Đặt OCR_ENABLED=0 trong $PWD/.env rồi chạy lại."; exit 1
+  if grep -q '^OCR_ENABLED=1' .env && [ "$ram" -lt 1700 ]; then
+    echo "Quét ảnh cần máy 2 GB RAM trở lên. Đặt OCR_ENABLED=0 trong $PWD/.env rồi chạy lại."; exit 1
   fi
 
   # Nhiều máy thuê cài sẵn Apache hoặc Nginx, chiếm mất cổng web.

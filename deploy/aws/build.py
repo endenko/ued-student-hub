@@ -52,7 +52,7 @@ for name in ("templates/xac-nhan.html","static/data/faq.json","static/data/proce
 web["app.py"] = (
     section("import os\n", "@app.route('/')").replace("import ocr_queue\n","").replace("from ocr import engines\n","")
     + src("deploy/aws/routes.py") + "\n"
-    + section("@app.route('/api/stats')","def _run_ocr_file")
+    + section("@app.route('/api/stats')","OCR_FAILED = ")
     + section("@app.errorhandler(RateLimitExceeded)", "def _save_upload")
     + section("@app.route('/api/ocr/timetable'", "@app.route('/legacy')")
     + section("@app.route('/api/process_ocr'", "@app.route('/api/scan_detail_score'")
@@ -70,11 +70,10 @@ for f in ["ocr/engines.py","ocr/prepare.py"]:
     worker[f] = src(f)
 worker["ocr/pipeline.py"] = '''
 import os, re, db, regulations, schedule_ocr, ocr_summary
-os.environ.setdefault("RAPID_LIMIT_SIDE","1440")
 from ocr import engines
 from utils import no_accent_vietnamese, normalize
 from rapidfuzz import fuzz, process
-''' + section("def _x_overlap", "@app.route('/')") + section("def _run_ocr_file","ocr_queue.queue.set_runner").replace(
+''' + section("def _x_overlap", "@app.route('/')") + section("OCR_FAILED = ","ocr_queue.queue.set_runner").replace(
     "        norm_mode = (mode",'''        if mode == "detail":
             text = " ".join(w["text"] for w in engines.computer_words(path))
             scores = {}

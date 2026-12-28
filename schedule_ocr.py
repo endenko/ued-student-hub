@@ -85,6 +85,8 @@ def _explode(words):
     for word in words:
         text = _text(word)
         conf = word.get("conf")
+        if re.fullmatch(r"[xX×]{2,}", text):  # hai dấu x ở hai ô cạnh nhau bị đọc dính
+            text = " ".join(text)
         parts = text.split()
         is_pure_marks = len(parts) > 1 and all(re.fullmatch(r"\d{1,2}|[xX×]", part) for part in parts)
         has_trailing_marks = len(parts) > 1 and any(re.fullmatch(r"[xX×]", p) for p in parts[1:]) and all(
@@ -662,10 +664,21 @@ def attach_catalog(rows):
     fixed = []
     for row in rows:
         item = dict(row)
+        if item.get("phong"):
+            item["phong"] = fix_room(item["phong"])
         code = item.get("ma_hp") or ""
         name = item.get("ten_mon") or ""
-        hit = db.by_code(code) if code else None
-        if hit:
+        agrees = True
+        if code:
+            code, hit, agrees = db.match_course(code, name)
+        else:
+            hit = None
+        if hit and not agrees:
+            # Mã và tên trên ảnh nói hai môn khác nhau: giữ nguyên cả hai để sinh viên chọn.
+            item["match"] = ""
+            item["validation_status"] = "needs_review"
+            item["confidence"] = min(item.get("confidence", 50), 50)
+        elif hit:
             item["ma_hp"] = code
             item["ten_mon"] = hit["ten_mon"]
             if hit.get("tin_chi") and not item.get("tin_chi"):
@@ -693,6 +706,142 @@ def attach_catalog(rows):
             item["confidence"] = min(item.get("confidence", 50), 50)
         fixed.append(item)
     return fixed
+
+
+def fix_room(text):
+    """D5-404 hay bị đọc thành DS-404, B2-207 thành 82-207. Phòng UED: một chữ, một số, gạch, ba số."""
+    m = re.fullmatch(r"([A-Z0-9])\s*([0-9SOIBZ])\s*[-–.]\s*([0-9SOIBZ]{3})", str(text or "").strip().upper())
+    if not m:
+        return text
+    digit = str.maketrans("SOIBZ", "50182")
+    block = {"8": "B", "0": "D", "4": "A", "6": "C"}.get(m[1], m[1])
+    return f"{block}{m[2].translate(digit)}-{m[3].translate(digit)}" if block.isalpha() else text
+
+
+def _separators(red, top, bottom):
+    """Vạch trắng dọc trong dòng tiêu đề: sáng suốt chiều cao, khác chữ số chỉ sáng vài hàng."""
+    import numpy as np
+    strip = np.percentile(red[top:bottom], 25, axis=0).astype(float)
+    width = len(strip)
+    half = max(6, width // 160)
+    padded = np.pad(strip, half, mode="edge")
+    around = np.median(np.lib.stride_tricks.sliding_window_view(padded, 2 * half + 1), axis=1)
+    rise = strip - around
+    level = max(10.0, 0.35 * float(np.percentile(rise, 98.5)))
+    lines = []
+    for x in np.flatnonzero(rise > level):
+        if lines and x - lines[-1][-1] <= 2:
+            lines[-1].append(int(x))
+        else:
+            lines.append([int(x)])
+    return [float(np.average(run, weights=rise[run])) for run in lines], rise
+
+
+def _timetable_columns(image, top, bottom, numbers, centres, reach):
+    """Cột của thời khóa biểu lấy từ vạch kẻ trong dòng tiêu đề, dùng được cho ảnh chụp và ảnh nén.
+
+    Trả về 6 cột mô tả, 15 cột tiết, giảng viên, phòng rồi các cột tuần, kèm việc số tuần có chắc không.
+    """
+    import numpy as np
+    lines, rise = _separators(image[:, :, 2], top, bottom)
+    width = image.shape[1]
+    # Hai mép ngoài của tiêu đề không có vạch trắng riêng, lấy theo màu xanh.
+    band = np.flatnonzero((image[top:bottom, :, 0].astype(int) - image[top:bottom, :, 2] > 38).mean(axis=0) > .5)
+    if len(lines) < 24 or not len(band):
+        return None
+    left, right = float(band[0]), float(band[-1])
+    lines = [x for x in lines if left + 8 < x < right - 8]
+
+    def peak(at):
+        return min(60.0, float(rise[max(0, int(at) - 2):int(at) + 3].max(initial=0)))
+
+    gray = image.min(axis=2)
+
+    def ink_of(x0, x1):
+        """Độ đậm trung bình theo cột ảnh của các dòng môn, từ 0 đến 1."""
+        ink = np.zeros(width)
+        for cy in centres:
+            strip = gray[max(0, int(cy - reach)):int(cy + reach) + 1].astype(float)
+            ink += np.median(strip[:, int(x0):int(x1)]) - np.percentile(strip, 15, axis=0)
+        return np.clip(ink / max(1e-6, float(np.percentile(ink[int(x0):int(x1)], 95))), 0, 1)
+
+    def fit(start, end, count, ink):
+        """Chia đoạn thành `count` ô. Vạch kẻ nằm ở mép ô, chữ số và dấu x nằm giữa ô, chia sai thì hai thứ lẫn nhau."""
+        best = (-1e9, None)
+        # Cột có hai chữ số (từ 10) thường rộng hơn cột một chữ số một chút.
+        for wider in (1, 1.05, 1.1, 1.15, 1.2, 1.3) if count > 9 else (1,):
+            step = (end - start) / (min(count, 9) + max(0, count - 9) * wider)
+            grid = [start + step * (min(k, 9) + max(0, k - 9) * wider) for k in range(count + 1)]
+            inner, middle = grid[1:-1], [(a + b) / 2 for a, b in zip(grid, grid[1:])]
+            value = float(np.mean([peak(x) for x in inner]) - np.mean([peak(x) for x in middle]))
+            if ink is not None:
+                dark = lambda x: ink[max(0, int(x - step * .18)):int(x + step * .18) + 1].mean()
+                value += 60 * float(np.mean([dark(x) for x in middle]) - np.mean([dark(x) for x in inner]))
+            if value > best[0]:
+                near = [min(lines, key=lambda x: abs(x - want)) for want in grid]
+                best = (value, [n if abs(n - want) < step * .15 else want for n, want in zip(near, grid)])
+        return best
+
+    usual = float(np.median(sorted((peak(x) for x in lines), reverse=True)[:24]))
+    strong = [x for x in lines if peak(x) > .55 * usual]
+    periods = (-1e9, None)
+    for start in (x for x in strong if .25 * width < x < .65 * width):
+        for end in (x for x in strong if .1 * width < x - start < .35 * width):
+            value, edges = fit(start, end, 15, None)
+            # Bìa trái và phải của khối tiết cũng phải là vạch thật.
+            value += (peak(start) + peak(end)) / 4
+            if value > periods[0]:
+                periods = (value, edges)
+    if periods[1] is None or periods[0] < .5 * usual:
+        return None
+    periods = periods[1]
+    pitch = (periods[-1] - periods[0]) / 15
+    before = [left]
+    for x in strong:
+        if x - before[-1] > pitch * 1.2 and x < periods[0] - pitch * 1.2:
+            before.append(x)
+    after = []
+    for x in strong:
+        if len(after) < 2 and x - (after[-1] if after else periods[-1]) > pitch * 1.6:
+            after.append(x)
+    if len(before) < 6 or len(after) < 2:
+        return None
+    room_end = after[1]
+
+    ink = ink_of(room_end, right)
+    marks = [(n, x) for n, x in numbers if x > room_end]
+    scored = []
+    for count in range(5, 31):
+        if not .5 < (right - room_end) / count / pitch < 2:
+            continue
+        value, edges = fit(room_end, right, count, ink)
+        named = sum(1 for n, x in marks if n <= count and edges[n-1] < x < edges[n])
+        scored.append((value + 60 * named / max(4, len(marks)), named, edges))
+    if not scored:
+        return None
+    scored.sort(key=lambda t: t[0], reverse=True)
+    value, named, weeks = scored[0]
+    sure = named >= max(4, .7 * len(marks)) or (value > 15 and (len(scored) == 1 or value > 1.25 * scored[1][0]))
+    pairs = lambda edges: list(zip(edges, edges[1:]))
+    return pairs(before[-6:] + [periods[0]]) + pairs(periods) + [(periods[-1], after[0]), (after[0], room_end)] + pairs(weeks), sure
+
+
+def _marked_cells(gray, centres, columns, reach):
+    """Ô nào có dấu x, xét chung cả bảng: ô có dấu tối hơn hẳn nền của chính nó."""
+    import cv2
+    import numpy as np
+    depth = np.zeros((len(centres), len(columns)))
+    for i, cy in enumerate(centres):
+        for j, (a, b) in enumerate(columns):
+            inset = max(2, (b - a) * .2)
+            box = gray[max(0, int(cy - reach)):int(cy + reach) + 1, int(a + inset):int(b - inset) + 1]
+            if box.size:
+                depth[i, j] = np.percentile(box, 80) - np.percentile(box, 6)
+    cap = np.clip(depth, 0, 255).astype(np.uint8)
+    cut, _ = cv2.threshold(cap.reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    on = cap > cut
+    clear = bool(on.any() and (~on).any() and np.percentile(cap[on], 10) - np.percentile(cap[~on], 90) > 12)
+    return on, clear
 
 
 def parse_portal_grid(path, words, mode):
@@ -724,38 +873,45 @@ def parse_portal_grid(path, words, mode):
         return " ".join(_text(w) for w in sorted(line, key=lambda w: w["x"]) if left <= w["x"] < right)
 
     if mode == "timetable":
-        # The final header line has 6 descriptive columns, 15 periods,
-        # lecturer and room, then one cell per week. Cell widths vary.
+        # Dòng tiêu đề cuối: 6 cột mô tả, 15 tiết, giảng viên, phòng, rồi mỗi tuần một ô.
+        cols, sure = None, True
         for y in reversed(bands[-6:]):
             edges = np.flatnonzero(np.diff(np.r_[False, blue[y], False])).reshape(-1, 2)
-            cols = [(int(a), int(b)) for a, b in edges if b-a > 6*scale]
-            if 30 <= len(cols) <= 53 and cols[4][1]-cols[4][0] > width*.15 and cols[21][1]-cols[21][0] > width*.04:
+            runs = [(int(a), int(b)) for a, b in edges if b-a > 6*scale]
+            if 30 <= len(runs) <= 53 and runs[4][1]-runs[4][0] > width*.15 and runs[21][1]-runs[21][0] > width*.04:
+                cols = runs
                 break
-        else:
-            return None
+        centres = [w["y"] for w in anchors]
+        pitch = min((b-a for a, b in zip(centres, centres[1:]) if b-a > 6), default=20*scale)
+        if cols is None:
+            high = int(bands[-1])
+            tall = max(8, int(pitch*.62))
+            numbers = [(int(_text(w)), w["x"]) for w in _explode(words)
+                       if high-1.6*tall < w["y"] <= high+3 and re.fullmatch(r"[1-9]|[12]\d|30", _text(w))]
+            found = _timetable_columns(image, max(0, high-tall), max(1, high-2), numbers, centres, pitch*.3)
+            if not found:
+                return None
+            cols, sure = found
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        date = re.search(r"\b(\d{2})[-/](\d{2})[-/](\d{4})\b", " ".join(map(_text, words)))
+        date = re.search(r"\b(\d{2})[-/. ](\d{2})[-/. ](\d{4})\b", " ".join(map(_text, words)))
         result["week_start"] = _iso_date("-".join(date.groups())) if date else ""
-        for anchor in anchors:
-            cy = round(anchor["y"])
-            line = [w for w in words if abs(w["y"]-cy) < 9*scale]
+        marks, clear = _marked_cells(gray, centres, cols[6:21] + cols[23:], pitch*.3)
+        clear = clear and sure
+        if not clear:
+            result["warnings"].append("Dấu x trong ảnh khá mờ. Hãy kiểm tra kỹ tiết và tuần của từng môn.")
+        for anchor, row_marks in zip(anchors, marks):
+            line = [w for w in words if abs(w["y"]-anchor["y"]) < pitch*.45]
             day = _day(cell(*cols[0]))
-            if not day:
-                continue
-
-            def marked(columns):
-                radius = max(3, round(6*scale))
-                return [i for i, (a, b) in enumerate(columns, 1)
-                        if np.count_nonzero(gray[max(0,cy-radius):cy+radius, a+1:b-1] < 150) >= max(3, 6*scale*scale)]
-
-            periods, weeks = marked(cols[6:21]), marked(cols[23:])
+            on = [i for i, hit in enumerate(row_marks, 1) if hit]
+            periods, weeks = [i for i in on if i <= 15], [i-15 for i in on if i > 15]
+            missing = [name for name, ok in (("thứ", day), ("tiết học", periods), ("tuần học", weeks)) if not ok]
             for start, end, span in period_span(periods) or [("", "", [])]:
                 rows.append(dict(ma_hp=_text(anchor), ten_mon=cell(*cols[4]), thu=day,
                                  nhom=cell(*cols[2]), si_so=cell(*cols[3]), tiet=span, tuan=weeks,
-                                 giang_vien=cell(*cols[21]), phong=cell(*cols[22]),
+                                 giang_vien=cell(*cols[21]), phong=fix_room(cell(*cols[22])),
                                  buoi=("Sáng" if span[0] <= 6 else "Chiều" if span[0] <= 12 else "Tối") if span else cell(*cols[5]),
-                                 start=start, end=end, confidence=75, validation_status="needs_review",
-                                 missing_fields=[] if weeks and span else ["tiết/tuần"]))
+                                 start=start, end=end, confidence=75 if clear and not missing else 55,
+                                 validation_status="needs_review", missing_fields=missing))
     elif mode == "exam":
         # The second blue table lists faculty-arranged courses without dates.
         later = np.flatnonzero(blue[top:].mean(axis=1) > .72)
@@ -767,6 +923,8 @@ def parse_portal_grid(path, words, mode):
         # Use row boundaries, not nearest centres: a wrapped group can be
         # much taller than an adjacent one-line exam.
         lower = bottom
+        ys = [w["y"] for w in anchors if w["y"] < stop]
+        row_pitch = min((b-a for a, b in zip(ys, ys[1:]) if b-a > 6), default=20*scale)
         for anchor in anchors:
             cy = anchor["y"]
             if cy >= stop:
@@ -778,15 +936,18 @@ def parse_portal_grid(path, words, mode):
                         nhom=cell(width*.41,width*.51), tin_chi=int(info[0]),
                         hinh_thuc=info[1] if len(info)>1 else ""))
                 continue
-            line = [w for w in words if abs(w["y"]-cy) < 9*scale]
+            line = [w for w in words if abs(w["y"]-cy) < max(9*scale, row_pitch*.42)]
             def field(a,b):
                 return cell(width*a, width*b)
-            stamp = field(.46,.54)
-            date = re.search(r"(\d{2})[-/. ](\d{2})[-/.](\d{4})", stamp)
-            time = re.search(r"\d{1,2}:\d{2}", stamp)
-            if not date or not time:
-                continue
-            day = "-".join(date.groups())
+            # Chữ sát nhau có thể bị gộp thành một ô, nên tìm cả dòng khi ô ngày thi trống.
+            whole = field(0, 1)
+            date = next(filter(None, (re.search(r"(\d{2})\s?[-/. ]\s?(\d{2})\s?[-/.]\s?(20\d{2})", t) for t in (field(.46,.54), whole))), None)
+            time = next(filter(None, (re.search(r"(\d{1,2})\s?[:.h]\s?([0-5]\d)(?!\d)", t) for t in (field(.46,.54), whole))), None)
+            if not date and not time:
+                result["warnings"].append(f"Môn mã {_text(anchor)} có trên ảnh nhưng chưa đọc được ngày và giờ thi.")
+            day = "-".join(date.groups()) if date else ""
+            clock = f"{int(time[1]):02d}:{time[2]}" if time else ""
+            missing = [n for n, ok in (("ngày thi", day), ("giờ thi", clock)) if not ok]
             upper = max(cy+10*scale, 2*cy-lower)
             groups = [w for w in group_lines if lower <= w["y"] < upper]
             lower = upper
@@ -796,9 +957,10 @@ def parse_portal_grid(path, words, mode):
             elif normalize(method) == "bao cao":
                 method = "Báo cáo"
             rows.append(dict(ma_hp=_text(anchor), ten_mon=field(.206,.40), hinh_thuc=method,
-                             gio=time.group(), ngay=day, iso_date=_iso_date(day), ky_thi=_detect_exam_type(_blob(words)),
-                             buoi="Sáng" if int(time.group().split(":")[0]) < 12 else "Chiều",
-                             nhom="".join(map(_text, groups)), nhom_thi=field(.633,.69), phong=field(.69,.757),
+                             gio=clock, ngay=day, iso_date=_iso_date(day), ky_thi=_detect_exam_type(_blob(words)),
+                             buoi=("Sáng" if clock < "12" else "Chiều") if clock else "",
+                             nhom="".join(map(_text, groups)), nhom_thi=field(.633,.69), phong=fix_room(field(.69,.757)) or _room(whole),
                              hoan=field(.757,.835), ly_do=field(.835,.861), duyet=field(.861,.919),
-                             ngay_duyet=field(.919,1), confidence=70, validation_status="needs_review"))
+                             ngay_duyet=field(.919,1), confidence=50 if missing else 70,
+                             validation_status="needs_review", missing_fields=missing))
     return result if rows else None

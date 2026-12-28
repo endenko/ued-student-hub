@@ -563,6 +563,38 @@ table.data-table tr:last-child td { border-bottom: none; }
 table.data-table tr.row-warn { background: var(--orange-soft); }
 table.data-table tr.row-danger { background: var(--red-soft); }
 
+.input.input-missing { border-color: var(--red); background: var(--red-soft); }
+.review-missing { color: var(--red); font-size: 12px; font-weight: 700; }
+.review-missing:empty, .review-more { display: none; }
+.review-save { padding-top: 10px; border-top: 1px solid var(--border); }
+.scan-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.scan-image summary { cursor: pointer; font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+.scan-image div { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; }
+.scan-image img { display: block; width: 100%; cursor: zoom-in; }
+.scan-image img.zoomed { width: max(250%, 1100px); max-width: none; cursor: zoom-out; }
+/* Điện thoại: mỗi dòng quét được là một thẻ, khỏi kéo ngang bảng 16 cột. */
+@media (max-width: 720px) {
+  .review-wrap { border: 0; overflow: visible; }
+  .review-table, .review-table tbody { display: block; background: none; }
+  .review-table thead { display: none; }
+  .review-table tbody tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px;
+    padding: 12px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--card);
+  }
+  table.review-table td { display: block; padding: 0; border: 0; min-width: 0; }
+  table.review-table td::before { content: attr(data-th); display: block; font-size: 12px; font-weight: 700; color: var(--text-2); margin-bottom: 3px; }
+  table.review-table td .input { width: 100% !important; min-width: 0 !important; padding: 9px 10px !important; }
+  table.review-table td:nth-child(1), table.review-table td:last-child { display: flex; align-items: center; gap: 8px; }
+  table.review-table td:nth-child(1)::before { margin: 0; order: 2; }
+  table.review-table td:nth-child(1) input { width: 22px; height: 22px; }
+  table.review-table td:nth-child(3) { grid-column: 1 / -1; order: -1; }
+  .review-table td:has([data-f="tuan"]) { grid-column: 1 / -1; }
+  table.review-table td:last-child { justify-content: flex-end; align-self: end; }
+  table.review-table tr:not(.open) td.review-extra { display: none; }
+  .review-more { display: inline-flex; }
+  .review-save { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); background: var(--card); padding-bottom: 10px; z-index: 5; }
+}
+
 /* Empty state */
 .empty-state {
   text-align: center;
