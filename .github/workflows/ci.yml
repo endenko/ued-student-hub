@@ -35,7 +35,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Cài bằng bộ cài VPS
         run: |
-          sudo SRC="$PWD" HUB_DOMAIN=localhost HUB_ADMIN_PASSWORD=thu-nghiem-tren-ci bash deploy/vps/install.sh
+          # Máy GitHub giữ sẵn cổng 443 ở 127.0.0.2 cho proxy của họ, nên chỉ mở web ở 127.0.0.1.
+          sudo SRC="$PWD" HUB_BIND=127.0.0.1: HUB_DOMAIN=localhost HUB_ADMIN_PASSWORD=thu-nghiem-tren-ci bash deploy/vps/install.sh
           curl -fsSk --retry 5 --retry-all-errors https://localhost/healthz
       - name: 1000 sinh viên cùng lúc
         run: |

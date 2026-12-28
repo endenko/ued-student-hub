@@ -49,6 +49,8 @@ main() {
     {
       echo "HUB_DOMAIN=$domain"
       echo "DATA_DIR=$DATA"
+      # Chỉ mở web ở một địa chỉ của máy, ví dụ HUB_BIND=127.0.0.1: (có dấu hai chấm). Để trống là mọi địa chỉ.
+      [ -z "${HUB_BIND:-}" ] || echo "HUB_BIND=$HUB_BIND"
       echo "HUB_ADMIN_LOGIN=${HUB_ADMIN_LOGIN:-quantri}"
       echo "HUB_ADMIN_PASSWORD=${HUB_ADMIN_PASSWORD:-$(openssl rand -hex 10)}"
       echo "OCR_ENABLED=${OCR_ENABLED:-0}"
@@ -69,7 +71,9 @@ main() {
   fi
 
   # Nhiều máy thuê cài sẵn Apache hoặc Nginx, chiếm mất cổng web.
-  if [ -z "$(docker compose ps -q proxy)" ] && busy=$(ss -Hltnp '( sport = :80 or sport = :443 )') && [ -n "$busy" ]; then
+  bind=$(sed -n 's/^HUB_BIND=\(.*\):$/\1/p' .env)
+  busy=$(ss -Hltnp '( sport = :80 or sport = :443 )' | awk -v b="$bind" '{a = $4; sub(/:[0-9]+$/, "", a)} b == "" || a == b || a == "0.0.0.0" || a == "*" || a == "[::]"')
+  if [ -z "$(docker compose ps -q proxy)" ] && [ -n "$busy" ]; then
     echo "Cổng 80 hoặc 443 đang bị phần mềm khác dùng. Tắt phần mềm đó rồi chạy lại:"; echo "$busy"; exit 1
   fi
 

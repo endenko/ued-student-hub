@@ -104,7 +104,7 @@ services:
       context: ../../..
       dockerfile: deploy/aws/hub/Dockerfile.proxy
     restart: always
-    ports: ["80:80", "443:443", "443:443/udp"]
+    ports: ["${HUB_BIND:-}80:80", "${HUB_BIND:-}443:443", "${HUB_BIND:-}443:443/udp"]
     environment:
       HUB_DOMAIN: ${HUB_DOMAIN:?}
     ulimits: { nofile: 65536 }
