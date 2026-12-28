@@ -13,6 +13,8 @@ Một máy Ubuntu, một lệnh cài. Cùng phần mềm với `deploy/aws/hub`,
 | 1 nhân | 0 trên 28.814 | 8,3 giây | 4,2 giây |
 | 0,4 nhân (Lightsail 12 hoặc 24 USD khi đã dùng hết phần tăng tốc) | 6,9% | 44 giây | 25 giây |
 
+1000 tài khoản cùng bấm đăng nhập trong một giây trên máy 2 nhân (`tests/load/login.js`): tất cả vào được, một nửa sau 29 giây, người cuối sau 56 giây. Trong lúc đó các trang khác trả lời trong 0,03 giây. Sinh viên giữ đăng nhập 30 ngày nên việc này hiếm khi lặp lại.
+
 Vì vậy cần **2 nhân và 2 GB RAM trở lên**. Quét ảnh cần 4 GB RAM. Nhân của máy thuê có thể yếu hơn máy đo, nên hãy chạy lại bài đo trên máy thật trước khi mở cho cả trường.
 
 Lightsail 12 và 24 USD chạy hết 2 nhân nhờ phần tăng tốc tích lũy, còn mức chạy liên tục chỉ là 20% mỗi nhân. Phần tích lũy đầy đủ tương đương 24 giờ ở mức 20%, ước tính được khoảng 9 giờ liền có 1000 người dùng dồn dập như bài đo (bài đo dùng 1,4 nhân). Gói Compute 42 USD không có giới hạn này.

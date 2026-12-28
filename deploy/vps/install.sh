@@ -68,6 +68,11 @@ main() {
     echo "Quét ảnh cần máy 4 GB RAM trở lên. Đặt OCR_ENABLED=0 trong $PWD/.env rồi chạy lại."; exit 1
   fi
 
+  # Nhiều máy thuê cài sẵn Apache hoặc Nginx, chiếm mất cổng web.
+  if [ -z "$(docker compose ps -q proxy)" ] && busy=$(ss -Hltnp '( sport = :80 or sport = :443 )') && [ -n "$busy" ]; then
+    echo "Cổng 80 hoặc 443 đang bị phần mềm khác dùng. Tắt phần mềm đó rồi chạy lại:"; echo "$busy"; exit 1
+  fi
+
   docker compose up -d --build --remove-orphans --wait --wait-timeout 300 app ocr redis proxy
   docker image prune -f >/dev/null
 

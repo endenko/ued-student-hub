@@ -12,8 +12,8 @@ export const options = {
     insecureSkipTLSVerify: true, setupTimeout: '170s',
     hosts: __ENV.HOST_IP ? { localhost: __ENV.HOST_IP } : {},
     summaryTrendStats: ['med', 'p(95)', 'max'],
-    scenarios: { dang_nhap: { executor: 'per-vu-iterations', vus: USERS, iterations: 1, maxDuration: '90s' } },
-    thresholds: { checks: ['rate>0.99'], dang_nhap: ['p(95)<30000'] },
+    scenarios: { dang_nhap: { executor: 'per-vu-iterations', vus: USERS, iterations: 1, maxDuration: '170s' } },
+    thresholds: { checks: ['rate>0.99'], dang_nhap: ['p(95)<60000'] },
 };
 const call = (path, body, token, device) => ['POST', `${BASE}/api/hub/${path}`, JSON.stringify(body), { timeout: '80s', headers: { 'Content-Type': 'application/json', 'X-Ued-Device': device, ...(token ? { 'X-Hub-Session': token } : {}) } }];
 const send = (...a) => http.request(...call(...a));
@@ -39,7 +39,7 @@ export default function (accounts) {
     const device = `may-dang-nhap-${name}`;
     const start = Date.now();
     let r = send('auth/login', { login: name, password }, '', device);
-    for (let i = 0; r.status === 503 && i < 40; i += 1) { sleep(1 + Math.random() * 2.5); r = send('auth/login', { login: name, password }, '', device); }
+    for (let i = 0; r.status === 503 && i < 30; i += 1) { sleep(3 + Math.random() * 4); r = send('auth/login', { login: name, password }, '', device); }
     login.add(Date.now() - start);
     if (!check(r, { 'đăng nhập được': (x) => x.status === 200 })) return;
     const headers = { 'X-Hub-Session': r.json('token'), 'X-Ued-Device': device };

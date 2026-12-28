@@ -52,7 +52,7 @@ jobs:
           test "$before" -gt 1000 && test "$before" = "$(count 'db.hub_accounts.countDocuments()')"
       - if: failure()
         working-directory: deploy/aws/hub
-        run: sudo docker compose ps -a && sudo docker compose logs --tail 60
+        run: sudo ss -ltnp; sudo docker compose ps -a && sudo docker compose logs --tail 60
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30

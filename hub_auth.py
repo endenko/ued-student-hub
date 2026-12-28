@@ -33,9 +33,13 @@ _hashing = threading.Lock()
 _waiting = threading.BoundedSemaphore(6)
 
 
-def _scrypt(password: str, salt: bytes, work: int) -> bytes:
+def _join_queue() -> None:
     if not _waiting.acquire(blocking=False):
         raise HubError("Nhiều người đang đăng nhập cùng lúc. Đang chờ tới lượt bạn.", 503)
+
+
+def _scrypt(password: str, salt: bytes, work: int) -> bytes:
+    _join_queue()
     try:
         with _hashing:
             return hashlib.scrypt(password.encode(), salt=salt, n=2 ** 14, r=8, p=work, maxmem=2 ** 26)
@@ -169,6 +173,9 @@ def auth_login():
     password = data.get("password")
     if not isinstance(password, str) or not 1 <= len(password) <= 200:
         raise HubError("Nhập mật khẩu.")
+    # Hàng chờ đầy thì báo bận trước khi hỏi cơ sở dữ liệu, để lượt thử lại gần như không tốn gì.
+    _join_queue()
+    _waiting.release()
     _first_admin(login, password)
     accounts = _col("hub_accounts")
     account = accounts.find_one({"login": login}, {"_id": 0})

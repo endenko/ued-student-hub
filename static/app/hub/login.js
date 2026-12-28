@@ -37,12 +37,12 @@ export async function renderLogin(root, navigate, params = {}) {
         try {
             const body = Object.fromEntries(new FormData(e.target));
             let got;
-            // Đông người đăng nhập cùng lúc thì máy chủ báo bận, tự thử lại trong khoảng một phút rưỡi.
+            // Đông người đăng nhập cùng lúc thì máy chủ báo bận, tự thử lại trong khoảng hai phút rưỡi.
             for (let i = 0; !got; i += 1) {
                 try { got = await hubApi('auth/login', { method: 'POST', body }); } catch (ex) {
-                    if (ex.status !== 503 || i >= 40) throw ex;
+                    if (ex.status !== 503 || i >= 30) throw ex;
                     root.querySelector('#lgErr').innerHTML = `<div class="warn-strip">${esc(ex.message)}</div>`;
-                    await new Promise((ok) => { setTimeout(ok, 1000 + Math.random() * 2500); });
+                    await new Promise((ok) => { setTimeout(ok, 3000 + Math.random() * 4000); });
                 }
             }
             saveSession(got);
