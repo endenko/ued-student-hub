@@ -73,7 +73,9 @@ main() {
     echo "Cổng 80 hoặc 443 đang bị phần mềm khác dùng. Tắt phần mềm đó rồi chạy lại:"; echo "$busy"; exit 1
   fi
 
-  docker compose up -d --build --remove-orphans --wait --wait-timeout 300 app ocr redis proxy
+  # Docker đôi khi báo cổng 443 bận dù không phần mềm nào giữ (đã gặp một lần trên GitHub), mở lại là được.
+  up() { docker compose up -d --remove-orphans --wait --wait-timeout 300 "$@" app ocr redis proxy; }
+  up --build || { sleep 10; up; }
   docker image prune -f >/dev/null
 
   # Sao lưu lúc 1:30 sáng giờ Việt Nam, giữ 14 bản.
