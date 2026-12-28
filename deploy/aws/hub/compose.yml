@@ -91,6 +91,14 @@ services:
       timeout: 5s
       retries: 12
 
+  # Chỉ chạy khi deploy/vps/backup.sh gọi.
+  dump:
+    image: mongo:8
+    profiles: [tools]
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://hub:${MONGO_PASSWORD:-}@mongo:27017/?authSource=admin}
+      MONGODB_DB_NAME: ${MONGODB_DB_NAME:-ued_hub}
+
   proxy:
     build:
       context: ../../..

@@ -45,3 +45,4 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
 - Không giới hạn theo IP như một người, vì cả trường đi chung một IP khi dùng Wi-Fi.
 - Băm mật khẩu có hàng chờ riêng, để lúc đông người đăng nhập các trang khác không chậm.
 - Kết quả đo tải và cách chạy lại nằm ở `deploy/aws/hub/README.md`.
+- Cách chạy rẻ nhất: `deploy/vps` (Lightsail hoặc VPS Việt Nam, 2 nhân 2 GB), kèm sao lưu mỗi đêm và khôi phục.

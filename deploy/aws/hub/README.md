@@ -1,5 +1,7 @@
 # Student Hub trên AWS
 
+> Muốn rẻ nhất thì xem [deploy/vps](../../vps/README.md): cùng phần mềm này trên một máy 2 nhân, từ khoảng 12 USD mỗi tháng. Cách dưới đây dành cho lúc cần ổ dữ liệu tách riêng, đặt máy ở Hà Nội hoặc quét nhiều ảnh.
+
 Một máy EC2 chạy web, quét ảnh, Redis, MongoDB và HTTPS bằng Docker Compose. MongoDB có thể chuyển sang Atlas. Ổ dữ liệu tách riêng, mã hóa, chụp lại mỗi đêm và giữ 14 bản. Không mở cổng SSH, vào máy bằng SSM Session Manager.
 
 **Chạy template này là bắt đầu tốn tiền.** Mức tiền tùy loại máy và khu vực, xem AWS Pricing Calculator trước khi tạo.
@@ -36,7 +38,7 @@ Nhật ký cài đặt nằm ở `/var/log/ued-hub.log` trên máy.
 ## Chọn MongoDB
 
 - **MongoDB trên chính máy EC2** (mặc định): đặt `MONGO_PASSWORD`. Dữ liệu ở cùng nơi với máy, kể cả Hà Nội.
-- **MongoDB Atlas**: đặt `MONGODB_URI=mongodb+srv://...` trong `hub.env`, bỏ `MONGO_PASSWORD`. Chọn cụm M10 trở lên ở AWS Singapore và chỉ cho phép địa chỉ `ElasticIP` kết nối. Gói Free giới hạn 100 thao tác mỗi giây nên không đủ cho 1000 người. Atlas không có vùng Việt Nam.
+- **MongoDB Atlas**: đặt `MONGODB_URI=mongodb+srv://...` trong `hub.env`, bỏ `MONGO_PASSWORD`. Đặt cụm ở AWS Singapore và chỉ cho phép địa chỉ `ElasticIP` kết nối. Lúc 1000 người cùng dùng, ứng dụng cần khoảng 150 thao tác mỗi giây: gói Free chỉ cho 100 nên không đủ, gói Flex cho 500 thì đủ, M10 là khi cần khôi phục về từng thời điểm. Atlas không có vùng Việt Nam.
 
 ## Sức chịu tải
 

@@ -33,20 +33,26 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: Dựng và mở máy chủ
-        working-directory: deploy/aws/hub
+      - name: Cài bằng bộ cài VPS
         run: |
-          printf 'MONGO_PASSWORD=%s\nHUB_ADMIN_LOGIN=quantri\nHUB_ADMIN_PASSWORD=thu-nghiem-tren-ci\nCOMPOSE_PROFILES=local-db\nHUB_DOMAIN=localhost\n' "$(openssl rand -hex 16)" > .env
-          docker compose up -d --build --wait --wait-timeout 180 app proxy ocr redis mongo
+          sudo SRC="$PWD" HUB_DOMAIN=localhost HUB_ADMIN_PASSWORD=thu-nghiem-tren-ci bash deploy/vps/install.sh
           curl -fsSk --retry 5 --retry-all-errors https://localhost/healthz
       - name: 1000 sinh viên cùng lúc
         run: |
           ip=$(docker inspect ued-hub-proxy-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
           docker run --rm --network host -v "$PWD/tests/load:/t" grafana/k6:latest run -q --no-color -e BASE=https://localhost -e HOST_IP="$ip" /t/hub.js
           docker run --rm --network host -v "$PWD/tests/load:/t" grafana/k6:latest run -q --no-color -e BASE=https://localhost -e HOST_IP="$ip" -e ADMIN_PASSWORD=thu-nghiem-tren-ci /t/login.js
+      - name: Sao lưu, xóa rồi khôi phục
+        run: |
+          count() { sudo docker compose -f deploy/aws/hub/compose.yml exec -T mongo sh -c 'mongosh --quiet -u hub -p "$MONGO_INITDB_ROOT_PASSWORD" ued_hub --authenticationDatabase admin --eval "$0"' "$1"; }
+          before=$(count 'db.hub_accounts.countDocuments()')
+          sudo bash deploy/vps/backup.sh
+          count 'db.hub_accounts.drop()'
+          sudo bash deploy/vps/backup.sh restore "$(sudo sh -c 'ls /srv/hub/backup/hub-*.gz')"
+          test "$before" -gt 1000 && test "$before" = "$(count 'db.hub_accounts.countDocuments()')"
       - if: failure()
         working-directory: deploy/aws/hub
-        run: docker compose ps -a && docker compose logs --tail 60
+        run: sudo docker compose ps -a && sudo docker compose logs --tail 60
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -121,6 +121,7 @@ npm run build:www && node tests/browser_app_shell.js
 
 - **Vercel (Python Serverless, RapidOCR ONNX nhẹ)**: `vercel --prod` (dùng `requirements.txt` + `vercel.json` + `.vercelignore`).
 - **Docker / Cloud Run / Hugging Face Spaces (Full PaddleOCR + VietOCR)**: `docker build -t uedcalculate . && docker run -p 7860:7860 uedcalculate`.
+- **Rẻ nhất (Lightsail hoặc VPS Việt Nam, một lệnh cài)**: xem `deploy/vps/README.md`.
 - **AWS (một máy EC2, đặt được ở Hà Nội)**: xem `deploy/aws/hub/README.md`.
 - **Android**: GitHub Actions dựng APK ở mỗi pull request, tải trong mục Artifacts. Xem `docs/obsidian/05-Capacitor-Mobile-Guide.md`.
 
