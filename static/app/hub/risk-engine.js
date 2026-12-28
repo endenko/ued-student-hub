@@ -10,6 +10,7 @@ export const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, info: 3 };
 export const MIN_CREDITS = { qd1586: 10, qd2025: 8, qd1473: 14 };
 export const MAX_CREDITS = { qd1586: 25, qd2025: 20, qd1473: 25 };
 export const MAX_YEARS = 8;
+export const STANDARD_YEARS = 4;
 const DAY = 86400000;
 
 export function cohortYear(cohort) {
@@ -28,6 +29,13 @@ const round2 = (v) => Math.floor(v * 100 + 0.5 + 1e-9) / 100;
 const fmt = (v, d = 2) => Number(v).toFixed(d).replace('.', ',');
 const semKey = (c) => c.semesterId || `${c.academicYear || 'Chưa gán'}__hk${c.semesterType || '1'}`;
 
+/** Đã học hết thời gian chuẩn thì không xét ba điều kiện cảnh báo nữa (QĐ 1586, Điều 10 khoản 2d). */
+function pastStandardTime(academicYear, cohort, rule) {
+    const start = Number(String(academicYear || '').slice(0, 4));
+    const cy = cohortYear(cohort);
+    return rule !== 'qd1473' && Boolean(cy) && start >= cy + STANDARD_YEARS;
+}
+
 /** Lịch sử cảnh báo từng học kỳ chính. Học kỳ hè gộp vào học kỳ 2 liền trước như regulations.py. */
 export function warningHistory(courses = [], options = {}) {
     const rule = options.rule || ruleForCohort(options.cohort);
@@ -42,12 +50,13 @@ export function warningHistory(courses = [], options = {}) {
             semesterId: s.semesterId, academicYear: s.academicYear, semesterType: String(s.semesterType),
             gpa: s.gpa, credits: s.credits, failed: s.failedCredits, registered: s.passedCredits + s.failedCredits,
             cpa: snap.cpa, accumulated: snap.accumulatedCredits, standing: yearStanding(snap.accumulatedCredits, rule),
-            isMain: ['1', '2'].includes(String(s.semesterType)), warning: false, reasons: [],
+            isMain: ['1', '2'].includes(String(s.semesterType)), exempt: pastStandardTime(s.academicYear, options.cohort, rule), warning: false, reasons: [],
         };
         return row;
     });
     for (const row of rows) {
         if (!row.isMain) continue;
+        if (row.exempt) { row.warningsSoFar = count; continue; }
         let { gpa, failed, registered } = row;
         const summer = row.semesterType === '2' && rows.find((r) => r.academicYear === row.academicYear && r.semesterType === 'he');
         if (summer) {
@@ -70,6 +79,31 @@ export function warningHistory(courses = [], options = {}) {
         row.warningsSoFar = count;
     }
     return { rule, stats: all, semesters: rows, count };
+}
+
+/**
+ * Đối chiếu với điều kiện buộc thôi học vì cảnh báo. Trả 'met' khi đã chạm điều kiện, 'near' khi chỉ còn một lần nữa.
+ * QĐ 1586 và QĐ 1473: đã bị cảnh báo 2 lần mà học kỳ này vẫn thuộc diện cảnh báo.
+ * QĐ 1498 (khóa 2025 trở đi): đã 3 lần, hoặc hai học kỳ chính liền nhau.
+ */
+export function dismissalCheck(history, warned = history.count) {
+    const mains = history.semesters.filter((s) => s.isMain);
+    const last = mains[mains.length - 1];
+    if (last?.exempt) return null;
+    const { stats, rule } = history;
+    const twice = Boolean(last?.warning && mains[mains.length - 2]?.warning);
+    if (rule === 'qd2025') {
+        if (warned >= 3 || twice) return { state: 'met', why: twice ? 'Hai học kỳ chính liền nhau đều thuộc diện cảnh báo.' : `Đã có ${warned} lần thuộc diện cảnh báo.`, cite: 'QĐ 1498, sửa Điều 10 khoản 3a' };
+        if (last?.warning || warned === 2) return { state: 'near', why: last?.warning ? 'Học kỳ gần nhất thuộc diện cảnh báo. Học kỳ tới bị cảnh báo nữa là đủ điều kiện buộc thôi học của khóa 2025 trở đi.' : 'Đã có 2 lần thuộc diện cảnh báo. Thêm một lần nữa là đủ điều kiện buộc thôi học.', cite: 'QĐ 1498, sửa Điều 10 khoản 3a' };
+        return null;
+    }
+    const cite = rule === 'qd1473' ? 'QĐ 1473, Điều 16' : 'QĐ 1586, Điều 10 khoản 3';
+    // Khoản 3b: tích lũy từ 1,90 và từ 115 tín chỉ thì được thêm một lần, nhưng không quá hai lần liền nhau.
+    const extra = rule === 'qd1586' && stats.cpa >= 1.9 && stats.accumulatedCredits >= 115 && !(twice && mains[mains.length - 3]?.warning);
+    const limit = extra ? 3 : 2;
+    if (last?.warning && warned > limit) return { state: 'met', why: `Đã bị cảnh báo ${warned - 1} lần trước đó và học kỳ gần nhất vẫn thuộc diện cảnh báo.`, cite };
+    if (warned >= limit) return { state: 'near', why: `Đã có ${warned} lần thuộc diện cảnh báo${last?.warning ? ', gồm học kỳ gần nhất' : ''}. Thêm một lần nữa là đủ điều kiện buộc thôi học.`, cite };
+    return null;
 }
 
 /** Điểm trung bình tối thiểu cần đạt ở các môn đang học để điểm tích lũy không dưới ngưỡng. */
@@ -110,7 +144,7 @@ export function assessRisk(input = {}) {
         courses = [], profile = {}, semester = null, timetables = [], exams = [], attendance = [], now = new Date(),
     } = input;
     const rule = ruleForCohort(profile.cohort);
-    const options = { rule, programCredits: profile.programCredits || 130, disciplineCanhCao: profile.disciplineCanhCao };
+    const options = { rule, cohort: profile.cohort, programCredits: profile.programCredits || 130, disciplineCanhCao: profile.disciplineCanhCao };
     const history = warningHistory(courses, options);
     const { stats } = history;
     const items = [];
@@ -118,15 +152,15 @@ export function assessRisk(input = {}) {
 
     const warned = Math.max(history.count, Number(profile.officialWarnings) || 0);
     const last = [...history.semesters].reverse().find((s) => s.isMain);
-    if (warned >= 2) {
-        add('dismissal', 'critical', 'Nguy cơ buộc thôi học', `Đã có ${warned} lần thuộc diện cảnh báo${last?.warning ? ', gồm học kỳ gần nhất' : ''}.`,
-            'Gặp giảng viên đồng hành và Phòng Công tác sinh viên trong tuần này để lập kế hoạch học tập.', 'procedures',
-            rule === 'qd1473' ? 'QĐ 1473, Điều 16' : rule === 'qd2025' ? 'QĐ 1498 sửa Điều 10 khoản 3' : 'QĐ 1586, Điều 10 khoản 3');
+    const dismissal = dismissalCheck(history, warned);
+    if (dismissal) {
+        add('dismissal', 'critical', dismissal.state === 'met' ? 'Có thể thuộc diện xét buộc thôi học' : 'Nguy cơ buộc thôi học', dismissal.why,
+            dismissal.state === 'met' ? 'Gặp Phòng Đào tạo và giảng viên đồng hành ngay để biết kết quả xét học vụ chính thức.' : 'Gặp giảng viên đồng hành và Phòng Công tác sinh viên trong tuần này để lập kế hoạch học tập.', 'procedures', dismissal.cite);
     }
     if (last?.warning) {
-        add(`warning:${last.semesterId}`, warned >= 2 ? 'critical' : 'high', 'Học kỳ gần nhất thuộc diện cảnh báo', `${last.reasons.join('. ')}.`,
+        add(`warning:${last.semesterId}`, dismissal ? 'critical' : 'high', 'Học kỳ gần nhất thuộc diện cảnh báo', `${last.reasons.join('. ')}.`,
             'Xem lại các môn chưa đạt và giảm khối lượng học kỳ tới nếu cần.', 'grades', rule === 'qd1473' ? 'QĐ 1473, Điều 16' : 'QĐ 1586, Điều 10 khoản 2');
-    } else if (stats.cpa !== null && last) {
+    } else if (stats.cpa !== null && last && !last.exempt) {
         const cut = CUM_WARN[last.standing];
         if (stats.cpa < cut + 0.2) add('cpa-near', 'medium', 'Điểm tích lũy sát ngưỡng cảnh báo', `Điểm tích lũy ${fmt(stats.cpa)}, ngưỡng của năm thứ ${last.standing} là ${fmt(cut, 1)}.`, 'Ưu tiên học lại, học cải thiện các môn điểm thấp nhiều tín chỉ.', 'simulator', 'QĐ 1586, Điều 10 khoản 2c');
     }
@@ -202,8 +236,8 @@ export function assessRisk(input = {}) {
     const hasData = courses.length > 0 || timetables.length > 0;
     const level = !hasData ? 'unknown' : top === 'critical' ? 'critical' : top === 'high' ? 'high' : top === 'medium' ? 'medium' : 'ok';
     return {
-        level, items, history, stats, rule, warned, inProgressCredits,
-        safe: gpaToStaySafe(stats, inProgressCredits, rule), forecast: graduationForecast(stats, history, now),
+        level, items, history, stats, rule, warned, dismissal, inProgressCredits,
+        safe: last?.exempt ? null : gpaToStaySafe(stats, inProgressCredits, rule), forecast: graduationForecast(stats, history, now),
     };
 }
 

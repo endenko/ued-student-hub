@@ -132,3 +132,9 @@ body[data-role="guest"] .pt-user .pt-avatar { display: none; }
   .id-card { margin-inline: 8px; }
   .pt-head h1 { font-size: 21px; }
 }
+.pt-sheet .score-box, .pt-sheet .select { width: 84px; }
+.pt-sheet td:first-child { min-width: 200px; }
+.data-table.pt-sheet tbody th { text-align: left; background: var(--blue-light); color: var(--text); text-transform: none; font-size: 13.5px; white-space: normal; }
+.pt-sheet td.differs { background: var(--yellow); color: #182230; font-weight: 700; }
+.ticket-line { margin: 8px 0 0; padding: 9px 11px; border-radius: 12px; background: var(--blue-light); white-space: pre-line; }
+.ticket-line.me { background: var(--muted); }

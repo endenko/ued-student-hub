@@ -5,6 +5,8 @@ import { calculateAcademicStats, formatVnNumber } from '../calc-engine.js';
 import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
 import { dateVn, hubApi, printPaper, webOrigin } from './data.js';
 import { ACTIVITY_TYPES } from './drl-rubric.js';
+import { loadRequests, refresh } from './requests.js';
+import { signedStudent } from './session.js';
 
 const typeOf = (id) => ACTIVITY_TYPES.find((t) => t.id === id) || ACTIVITY_TYPES[0];
 const CV_FIELDS = { headline: ['Vị trí mong muốn', 'Giáo viên Tin học THPT'], email: ['Email', ''], phone: ['Điện thoại', ''], address: ['Nơi ở', ''], skills: ['Kỹ năng', 'Mỗi kỹ năng cách nhau bằng dấu phẩy'] };
@@ -23,10 +25,14 @@ export function confirmedSet(activities, requests) {
 }
 
 export async function renderPortfolio(root, navigate, params = {}) {
-    const [activities, profile, semesters, current, requests, courses] = await Promise.all([getAll('activities'), getProfile(), getAll('semesters'), getCurrentSemester(), getAll('hub_requests'), getAll('student_courses')]);
+    const [activities, profile, semesters, current, requests, courses] = await Promise.all([getAll('activities'), getProfile(), getAll('semesters'), getCurrentSemester(), loadRequests('cv'), getAll('student_courses')]);
     activities.sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const confirmed = confirmedSet(activities, requests);
-    const cvReq = requests.filter((r) => r.kind === 'cv').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const me = signedStudent();
+    const cvReq = requests;
+    // Mục đang chờ cán bộ duyệt thì không gửi trùng.
+    const waitingItems = requests.filter((r) => (r.result?.status || 'pending') === 'pending').flatMap((r) => r.result?.items || r.items || []);
+    const isWaiting = (a) => waitingItems.some((i) => same(a, i));
     const cv = profile.cv || {};
     const stats = calculateAcademicStats(courses, { cohort: profile.cohort, programCredits: profile.programCredits || 130 });
     const redraw = () => renderPortfolio(root, navigate);
@@ -44,9 +50,9 @@ export async function renderPortfolio(root, navigate, params = {}) {
             </div>
             <div class="stack">
                 <div class="card"><div class="card-title"><span>Xác nhận của Trường</span></div>
-                    ${cvReq.map((r, i) => `<div class="file-row row-between"><span>Gửi ngày ${dateVn(r.createdAt)}, ${r.count} mục<br><span class="small muted">${r.result?.status === 'done' ? `${esc(r.result.officer)}, ${esc(r.result.unit)}: xác nhận ${r.result.items.filter((x) => x.decision === 'confirmed').length} mục` : r.result?.status === 'revoked' ? 'Đã bị thu hồi' : 'Đang chờ cán bộ duyệt'}</span>
+                    ${cvReq.map((r, i) => `<div class="file-row row-between"><span>Gửi ngày ${dateVn(r.createdAt)}, ${r.count} mục<br><span class="small muted">${r.result?.status === 'done' ? `${esc(r.result.officer)}, ${esc(r.result.unit)}: xác nhận ${r.result.items.filter((x) => x.decision === 'confirmed').length} mục` : r.result?.status === 'revoked' ? `Đã bị thu hồi${r.result.revoked?.reason ? `: ${esc(r.result.revoked.reason)}` : ''}` : 'Đang chờ cán bộ duyệt'}</span>
                         ${(r.result?.items || []).filter((x) => x.decision === 'rejected').map((x) => `<br><span class="small" style="color:var(--red);">${esc(x.title)}: ${esc(x.reason)}</span>`).join('')}</span>
-                        <span class="row"><button class="btn btn-sm btn-soft" data-poll="${i}">Cập nhật</button>${r.result?.code ? `<a class="btn btn-sm btn-outline" target="_blank" rel="noopener" href="${webOrigin()}/xac-nhan/${r.result.code}">Xem trang kiểm tra</a>` : ''}</span></div>`).join('')}
+                        <span class="row"><button class="btn btn-sm btn-soft" data-poll="${i}">Cập nhật</button>${(r.result?.status || 'pending') === 'pending' ? `<button class="btn btn-sm btn-outline" data-undo="${i}">Rút lại</button>` : ''}${r.result?.code ? `<a class="btn btn-sm btn-outline" target="_blank" rel="noopener" href="${webOrigin()}/xac-nhan/${r.result.code}">Xem trang kiểm tra</a>` : ''}</span></div>`).join('')}
                     <p class="small muted" style="margin:${cvReq.length ? '12px' : '0'} 0 10px;">Cán bộ đối chiếu minh chứng gốc rồi xác nhận từng mục. CV in ra có mã QR để nơi tuyển dụng tự kiểm tra.</p>
                     <button class="btn btn-soft" id="sendCv" ${activities.length ? '' : 'disabled'}>${icon('send')} Gửi xin xác nhận</button></div>
                 <form class="card stack" id="cvForm"><div class="card-title" style="margin:0;"><span>Thông tin trên CV</span></div>
@@ -94,11 +100,11 @@ export async function renderPortfolio(root, navigate, params = {}) {
     root.querySelector('#sendCv').onclick = () => openModal({
         title: 'Gửi xin xác nhận',
         html: `<form id="pick" class="stack"><p class="small muted" style="margin:0;">Họ tên, mã sinh viên và các mục được chọn sẽ gửi lên máy chủ, tự xóa sau 180 ngày. Nhớ mang minh chứng gốc cho cán bộ.</p>
-            <div class="form-grid"><div class="field"><label>Họ và tên *</label><input class="input" name="name" required value="${esc(profile.fullName === 'Sinh viên UED' ? '' : profile.fullName)}"></div>
-            <div class="field"><label>Mã sinh viên *</label><input class="input" name="studentId" required value="${esc(profile.studentId || '')}"></div>
+            <div class="form-grid"><div class="field"><label>Họ và tên *</label><input class="input" name="name" required value="${esc(me.name || (profile.fullName === 'Sinh viên UED' ? '' : profile.fullName))}" ${me.name ? 'readonly' : ''}></div>
+            <div class="field"><label>Mã sinh viên *</label><input class="input" name="studentId" required value="${esc(me.studentId || profile.studentId || '')}" ${me.name ? 'readonly' : ''}></div>
             <div class="field"><label>Lớp sinh hoạt</label><input class="input" name="className" value="${esc(profile.className || '')}"></div>
             <div class="field"><label>Khoa</label><input class="input" name="faculty" value="${esc(profile.faculty || '')}"></div></div>
-            ${activities.map((a, i) => `<label class="check-row"><input type="checkbox" name="i" value="${i}" ${confirmed.has(a.activityId) ? '' : 'checked'}><span>${esc(a.title)}${confirmed.has(a.activityId) ? ' <span class="xs muted">(đã xác nhận)</span>' : ''}</span></label>`).join('')}
+            ${activities.map((a, i) => `<label class="check-row"><input type="checkbox" name="i" value="${i}" ${confirmed.has(a.activityId) || isWaiting(a) ? '' : 'checked'} ${isWaiting(a) ? 'disabled' : ''}><span>${esc(a.title)}${confirmed.has(a.activityId) ? ' <span class="xs muted">(đã xác nhận)</span>' : isWaiting(a) ? ' <span class="xs muted">(đang chờ duyệt)</span>' : ''}</span></label>`).join('')}
             <button class="btn btn-primary">Gửi xin xác nhận</button></form>`,
         onMount: (box) => {
             box.querySelector('#pick').onsubmit = async (e) => {
@@ -111,7 +117,7 @@ export async function renderPortfolio(root, navigate, params = {}) {
                 try {
                     const who = Object.fromEntries(['name', 'studentId', 'className', 'faculty'].map((k) => [k, f.get(k)]));
                     const made = await hubApi('cv', { method: 'POST', body: { ...who, items } });
-                    await putItem('hub_requests', { requestId: `cv:${made.id}`, kind: 'cv', id: made.id, ownerKey: made.ownerKey, count: items.length }, true);
+                    await putItem('hub_requests', { requestId: `cv:${made.id}`, kind: 'cv', id: made.id, ownerKey: made.ownerKey, count: items.length, items }, true);
                     closeModal(); toast('Đã gửi. Bấm Cập nhật để xem kết quả.', 'success'); redraw();
                 } catch (err) { toast(err.message, 'error'); btn.disabled = false; }
             };
@@ -122,10 +128,24 @@ export async function renderPortfolio(root, navigate, params = {}) {
             const r = cvReq[b.dataset.poll];
             b.disabled = true;
             try {
-                const result = await hubApi(`cv/${r.id}`, { key: r.ownerKey });
-                await putItem('hub_requests', { ...r, result }, true);
+                const { result } = await refresh(r);
                 if (result.status === 'pending') { toast('Cán bộ chưa duyệt xong.', 'warning'); b.disabled = false; } else redraw();
             } catch (e) { toast(e.message, 'error'); b.disabled = false; }
+        };
+    });
+
+    root.querySelectorAll('[data-undo]').forEach((b) => {
+        b.onclick = async () => {
+            const r = cvReq[b.dataset.undo];
+            if (!await confirmDialog('Rút lại yêu cầu?', 'Cán bộ sẽ không thấy yêu cầu này nữa. Bạn có thể sửa hoạt động rồi gửi lại.', 'Rút lại')) return;
+            try {
+                // Vừa được duyệt xong thì giữ lại, vì xóa đi là mất luôn mã xác nhận.
+                const { result } = await refresh(r).catch((e) => { if (e.status === 404) return { result: null }; throw e; });
+                if (result && result.status !== 'pending') { toast('Cán bộ vừa duyệt xong yêu cầu này.', 'warning'); redraw(); return; }
+                if (result) await hubApi(`cv/${r.id}`, { method: 'DELETE', key: r.ownerKey });
+                if (!r.remoteOnly) await deleteItem('hub_requests', r.requestId);
+                toast('Đã rút lại.', 'success'); redraw();
+            } catch (e) { toast(e.message, 'error'); }
         };
     });
 

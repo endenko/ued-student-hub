@@ -1,8 +1,10 @@
 /** Mô-đun 4: Trợ lý 24/7. Điểm và lịch trả lời ngay trên máy; quy định trả lời theo kịch bản có nguồn; câu khó chuyển cho AI hoặc phòng ban. */
-import { getAll, getProfile, putItem } from '../db.js';
+import { getProfile, putItem } from '../db.js';
 import { closeModal, esc, icon, openModal, renderIcons, toast } from '../ui.js';
 import { respond } from './assistant-brain.js';
 import { dateVn, hubApi, loadFaq, loadProcedures, loadRisk } from './data.js';
+import { keep, loadRequests, refresh } from './requests.js';
+import { getSession } from './session.js';
 import { CRISIS, buildIndex, fold, search } from './knowledge.js';
 
 const GROUPS = [
@@ -19,7 +21,7 @@ const save = (chat) => { try { localStorage.setItem(STORE, JSON.stringify(chat.f
 let context = {};
 
 export async function renderAssistant(root, navigate, params = {}) {
-    const [faq, procs, status, tickets] = await Promise.all([loadFaq(), loadProcedures(), hubApi('status').catch(() => null), getAll('hub_requests').then((l) => l.filter((r) => r.kind === 'ticket').sort((a, b) => b.createdAt.localeCompare(a.createdAt)))]);
+    const [faq, procs, status, tickets] = await Promise.all([loadFaq(), loadProcedures(), hubApi('status').catch(() => null), loadRequests('ticket')]);
     const index = buildIndex(faq, procs);
     let chat = load();
     root.innerHTML = `
@@ -32,8 +34,7 @@ export async function renderAssistant(root, navigate, params = {}) {
             <aside class="stack"><section class="card"><div class="card-title"><span>Hỏi thẳng phòng ban</span></div>
                 <p class="small muted" style="margin:0 0 10px;">Cán bộ trả lời ngay trong ứng dụng. Bạn có thể ẩn tên.</p>
                 <button class="btn btn-soft" id="newTicket">${icon('mail-question')} Gửi câu hỏi</button>
-                ${tickets.map((t, i) => `<div class="file-row" style="margin-top:10px;"><strong class="small">${esc(t.question.slice(0, 90))}${t.question.length > 90 ? '…' : ''}</strong>
-                    ${t.answer ? `<p class="small" style="margin:6px 0 0;white-space:pre-line;">${esc(t.answer.text)}<br><span class="muted">${esc(t.answer.by)}, ${dateVn(t.answer.at)}</span></p>` : `<div class="row-between"><span class="small muted">Gửi ngày ${dateVn(t.createdAt)}, chưa có trả lời</span><button class="btn btn-sm btn-outline" data-poll="${i}">Kiểm tra</button></div>`}</div>`).join('')}</section>
+                <div id="tickets"></div></section>
                 <section class="card small muted">Quy định lấy từ văn bản và trang của Trường, kiểm tra ngày ${dateVn(faq.checkedAt)}. Điểm và lịch của bạn được đọc ngay trên máy, không gửi đi.</section></aside>
         </div>`;
     const log = root.querySelector('#log');
@@ -127,7 +128,7 @@ export async function renderAssistant(root, navigate, params = {}) {
             title: 'Gửi câu hỏi cho phòng ban',
             html: `<form id="tk" class="stack"><div class="field"><label>Nơi nhận</label><select class="select" name="office">${Object.entries(status?.offices || { khac: 'Nơi khác' }).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></div>
                 <div class="field"><label>Câu hỏi</label><textarea class="textarea" name="question" rows="5" required minlength="10" maxlength="1500">${esc(q)}</textarea></div>
-                <label class="row" style="gap:8px;"><input type="checkbox" name="anonymous" checked> Ẩn họ tên và mã sinh viên</label>
+                <label class="row" style="gap:8px;"><input type="checkbox" name="anonymous" ${getSession()?.account.role === 'student' ? '' : 'checked'}> Ẩn họ tên và mã sinh viên</label>
                 <p class="xs muted" style="margin:0;">Việc liên quan hồ sơ riêng của bạn thì cần để tên để cán bộ tra cứu. Câu hỏi tự xóa khỏi máy chủ sau 180 ngày.</p>
                 <button class="btn btn-primary">Gửi câu hỏi</button></form>`,
             onMount: (box) => {
@@ -146,19 +147,54 @@ export async function renderAssistant(root, navigate, params = {}) {
         }));
     }
     root.querySelector('#newTicket').onclick = () => ticketForm();
-    const poll = async (t) => {
-        const got = await hubApi(`tickets/${t.id}`, { key: t.ownerKey });
-        if (got.answer) await putItem('hub_requests', { ...t, answer: got.answer }, true);
-        return Boolean(got.answer);
-    };
-    root.querySelectorAll('[data-poll]').forEach((b) => {
-        b.onclick = async () => {
-            b.disabled = true;
-            try {
-                if (await poll(tickets[b.dataset.poll])) renderAssistant(root, navigate); else { toast('Phòng chưa trả lời.', 'warning'); b.disabled = false; }
-            } catch (e) { toast(e.message, 'error'); b.disabled = false; }
-        };
-    });
+    /** Mỗi câu hỏi là một mạch: hỏi, trả lời, hỏi tiếp. */
+    function drawTickets() {
+        const box = root.querySelector('#tickets');
+        if (!box) return;
+        const when = (t) => dateVn(t.at);
+        box.innerHTML = tickets.map((t, i) => {
+            const doc = t.result || {};
+            const line = (x) => `<p class="small ticket-line ${x.role === 'student' ? 'me' : ''}">${esc(x.text)}<br><span class="muted">${x.role === 'student' ? 'Bạn hỏi tiếp' : esc(x.by)}, ${when(x)}</span></p>`;
+            const office = status?.offices?.[doc.office];
+            return `<details class="file-row" style="margin-top:10px;" ${i < 2 ? 'open' : ''}><summary><strong class="small">${esc(t.question.slice(0, 90))}${t.question.length > 90 ? '…' : ''}</strong> <span class="badge badge-${t.answer ? 'green' : 'orange'}">${t.answer ? 'Đã trả lời' : 'Đang chờ'}</span></summary>
+                ${office ? `<p class="xs muted" style="margin:4px 0 0;">${doc.moves?.length ? 'Đã chuyển tới' : 'Nơi nhận:'} ${esc(office)}</p>` : ''}
+                ${(doc.turns || []).map(line).join('')}${t.answer ? line({ role: 'staff', ...t.answer }) : ''}
+                ${t.answer ? `<form class="chat-form" data-more="${i}"><textarea class="textarea" name="text" rows="2" required maxlength="1500" placeholder="Chưa rõ thì hỏi tiếp tại đây" aria-label="Hỏi tiếp"></textarea><button class="btn btn-sm btn-soft">Hỏi tiếp</button></form>`
+        : `<div class="row-between"><span class="small muted">Gửi ngày ${dateVn(t.createdAt)}, chưa có trả lời</span><button class="btn btn-sm btn-outline" data-poll="${i}">Kiểm tra</button></div>`}</details>`;
+        }).join('');
+        box.querySelectorAll('[data-poll]').forEach((b) => {
+            b.onclick = async () => {
+                b.disabled = true;
+                try {
+                    const i = b.dataset.poll;
+                    tickets[i] = await refresh(tickets[i]);
+                    if (!tickets[i].answer) toast('Phòng chưa trả lời.', 'warning');
+                    drawTickets();
+                } catch (e) { toast(e.message, 'error'); b.disabled = false; }
+            };
+        });
+        box.querySelectorAll('[data-more]').forEach((f) => {
+            f.onsubmit = async (e) => {
+                e.preventDefault();
+                const i = f.dataset.more;
+                const btn = f.querySelector('button');
+                btn.disabled = true;
+                try {
+                    tickets[i] = await keep(tickets[i], await hubApi(`tickets/${tickets[i].id}`, { method: 'POST', key: tickets[i].ownerKey, body: { text: new FormData(f).get('text') } }));
+                    toast('Đã gửi câu hỏi tiếp.', 'success');
+                    drawTickets();
+                } catch (err) { toast(err.message, 'error'); btn.disabled = false; }
+            };
+        });
+    }
+    drawTickets();
+    // Câu hỏi gửi khi chưa đăng nhập không nằm trong tài khoản, nên hỏi lại từng câu còn chờ.
+    if (!getSession()) {
+        Promise.all(tickets.map(async (t, i) => {
+            if (t.answer || i >= 5) return false;
+            try { tickets[i] = await refresh(t); return Boolean(tickets[i].answer); } catch { return false; }
+        })).then((got) => { if (got.some(Boolean)) drawTickets(); });
+    }
     root.querySelector('#clearChat').onclick = () => { chat = []; context = {}; localStorage.removeItem(STORE); draw(); toast('Đã xóa cuộc trò chuyện.', 'success'); };
     const input = root.querySelector('#msg');
     root.querySelector('#ask').onsubmit = (e) => { e.preventDefault(); const q = input.value.trim(); if (q) { input.value = ''; answer(q); } };

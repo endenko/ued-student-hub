@@ -81,7 +81,7 @@ export async function renderWarnings(root, navigate) {
         ${mains.length ? `<section class="card" style="margin-bottom:18px;">
             <div class="card-title"><span>Từng học kỳ</span></div>
             <div style="overflow-x:auto;"><table class="data-table"><thead><tr><th>Học kỳ</th><th>Điểm học kỳ</th><th>Tích lũy</th><th>Không đạt</th><th>Kết quả rà soát</th></tr></thead><tbody>
-                ${mains.map((s) => `<tr class="${s.warning ? 'row-danger' : ''}"><td style="white-space:nowrap;">HK${s.semesterType} ${esc(s.academicYear)}</td><td class="tabular">${formatVnNumber(s.gpa)}</td><td class="tabular">${formatVnNumber(s.cpa)}</td><td class="tabular">${s.failed}/${s.registered} tín chỉ</td><td>${s.warning ? s.reasons.map(esc).join('<br>') : 'Bình thường'}</td></tr>`).join('')}
+                ${mains.map((s) => `<tr class="${s.warning ? 'row-danger' : ''}"><td style="white-space:nowrap;">HK${s.semesterType} ${esc(s.academicYear)}</td><td class="tabular">${formatVnNumber(s.gpa)}</td><td class="tabular">${formatVnNumber(s.cpa)}</td><td class="tabular">${s.failed}/${s.registered} tín chỉ</td><td>${s.warning ? s.reasons.map(esc).join('<br>') : s.exempt ? 'Không xét, đã qua 4 năm chuẩn' : 'Bình thường'}</td></tr>`).join('')}
             </tbody></table></div>
         </section>` : ''}
 

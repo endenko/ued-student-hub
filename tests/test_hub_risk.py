@@ -47,6 +47,25 @@ class RiskTests(unittest.TestCase):
         self.assertEqual(r["level"], "critical")
         self.assertIn("dismissal", r["ids"])
 
+    def test_cohort_2025_is_out_after_two_warnings_in_a_row(self):
+        bad = lambda n, year, term: [course(n + i, year, term, 2.0) for i in range(5)]
+        good = lambda n, year, term: [course(n + i, year, term, 8.0) for i in range(5)]
+        k25 = {"cohort": "K2025", "programCredits": 130}
+        why = lambda rows, profile: js("import {assessRisk} from './static/app/hub/risk-engine.js';"
+                                       f"const r=assessRisk({json.dumps({'courses': rows, 'profile': profile})});console.log(JSON.stringify(r.dismissal))")
+        one = bad(0, "2025-2026", "1")
+        self.assertEqual(why(one, k25)["state"], "near")
+        self.assertIsNone(why(one, self.P), "khóa 2024 bị một lần thì chưa sát mức")
+        self.assertEqual(why(one + bad(10, "2025-2026", "2"), k25)["state"], "met")
+        self.assertEqual(why(one + bad(10, "2025-2026", "2"), self.P)["state"], "near")
+        self.assertEqual(why(one + bad(10, "2025-2026", "2") + bad(20, "2026-2027", "1"), self.P)["state"], "met")
+        self.assertIsNone(why(one + good(10, "2025-2026", "2"), k25))
+
+    def test_no_warning_after_the_standard_four_years(self):
+        rows = [course(i, "2025-2026", "1", 2.0) for i in range(5)]
+        self.assertEqual(assess(courses=rows, profile={"cohort": "K2021", "programCredits": 130}, now=self.NOW)["warned"], 0)
+        self.assertEqual(assess(courses=rows, profile={"cohort": "K2022", "programCredits": 130}, now=self.NOW)["warned"], 1)
+
     def test_half_failed_is_not_over_half(self):
         half = [course(i, "2025-2026", "1", 9.0 if i < 3 else 2.0) for i in range(6)]
         self.assertFalse(assess(courses=half, profile=self.P, now=self.NOW)["sem"][0][1])
@@ -78,7 +97,7 @@ class ParityTests(unittest.TestCase):
 
     def test_warnings_match_server(self):
         rnd = random.Random(11)
-        for cohort in ("K2024", "K2025", "K2023"):
+        for cohort in ("K2024", "K2025", "K2023", "K2021"):
             for _ in range(4):
                 rows = [course(rnd.randrange(30), year, term, round(rnd.uniform(1, 8), 1), rnd.choice([2, 3, 4]))
                         for year, terms in (("2024-2025", "12"), ("2025-2026", ("1", "2", "he"))) for term in terms for _ in range(4)]
@@ -86,7 +105,7 @@ class ParityTests(unittest.TestCase):
                     c["recordId"] = f"x{i}"
                     c["letterGrade"] = ""
                 mine = assess(courses=rows, profile={"cohort": cohort, "programCredits": 130}, now=RiskTests.NOW)
-                server = regulations.summarize({"rule": mine["rule"], "program_credits": 130, "courses": [
+                server = regulations.summarize({"rule": mine["rule"], "cohort": cohort, "program_credits": 130, "courses": [
                     {"ma_hp": c["courseCode"], "ten_mon": c["courseName"], "tin_chi": c["credits"], "diem_10": c["score10"],
                      "diem_he_4": "", "nam_hoc": c["academicYear"], "hoc_ky": c["semesterType"], "lan": 1} for c in rows]})
                 want = [bool(s["warning"]) for s in server["semesters"]]

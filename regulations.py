@@ -15,6 +15,7 @@ Những chỗ 1498 có thể sửa thì ghi unverified, không bịa số.
 """
 from __future__ import annotations
 
+import re
 from decimal import Decimal, ROUND_HALF_UP
 
 # QĐ 1586/QĐ-ĐHSP (30/9/2021) Điều 8.4 — khóa 2021 trở đi. A+ và A cùng 4,0.
@@ -453,6 +454,13 @@ def summarize(payload: dict) -> dict:
             sem["warning_registered"] = sem["registered"]
             sem["is_main"] = sem["hoc_ky"] in ("1", "2")
 
+    cohort = re.sub(r"\D", "", str(payload.get("cohort") or ""))
+    first_year = int(cohort[:4]) if len(cohort) >= 4 else 2000 + int(cohort) if len(cohort) == 2 else None
+
+    def past_standard(nam_hoc):
+        start = str(nam_hoc or "")[:4]
+        return rule != "qd1473" and bool(first_year) and start.isdigit() and int(start) >= first_year + 4
+
     warnings = 0
     consecutive = 0
     max_consecutive = 0
@@ -461,6 +469,12 @@ def summarize(payload: dict) -> dict:
         if not sem.get("is_main", sem["hoc_ky"] in ("1", "2")):
             sem["warning"] = False
             sem["warning_reasons"] = ["Học kỳ hè không phải học kỳ chính — Thông tư 08/2021 Điều 11 cảnh báo vào cuối học kỳ chính."]
+            consecutive = 0
+            continue
+        if past_standard(sem["nam_hoc"]):
+            sem["warning"] = False
+            sem["warning_reasons"] = ["Đã học hết thời gian chuẩn nên không xét điều kiện cảnh báo (QĐ 1586 Điều 10.2.d)."]
+            sem["warnings_so_far"] = warnings
             consecutive = 0
             continue
         gpa = sem.get("warning_gpa")
@@ -512,6 +526,8 @@ def summarize(payload: dict) -> dict:
     dismissal = None
     if rule == "qd2025" and warnings >= 3:
         dismissal = "Đã đủ 3 học kỳ cảnh báo trên dữ liệu đã nhập. QĐ 1498 viết «đã bị cảnh báo 03 lần». Thông tư 08 vẫn không cho quy chế trường vượt quá 2 lần liên tiếp. Đây là ghi nhận để đối chiếu, không phải kết luận buộc thôi học."
+    elif rule == "qd2025" and max_consecutive >= 2:
+        dismissal = "Hai học kỳ chính liền nhau đều thuộc diện cảnh báo trên dữ liệu đã nhập. QĐ 1498 sửa Điều 10.3.a: bị cảnh báo ở học kỳ liền trước mà học kỳ này vẫn thuộc diện cảnh báo thì thuộc diện buộc thôi học. Đây là ghi nhận để đối chiếu, không phải kết luận."
     elif warnings >= 3:
         dismissal = "Đã bị cảnh báo 2 lần và kỳ này vẫn thuộc diện cảnh báo (lần thứ 3) trên các học kỳ đã nhập — QĐ 1586 Điều 10.3.a hoặc QĐ 1473 Điều 16.2.a. Chỉ tính trên bảng điểm bạn nhập."
 

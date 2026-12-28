@@ -72,3 +72,13 @@ Những chỗ đã xử lý:
 - Xóa stack không xóa ổ dữ liệu. Ổ đó vẫn tính tiền cho tới khi bạn tự xóa.
 
 Đường Lambda, SQS và Atlas trong `deploy/aws/build.py` vẫn dùng được cho nội dung công khai và dữ liệu mẫu.
+
+## Nối API mã sinh viên
+
+Chưa có API thì để trống, hệ thống dùng họ tên và lớp trong tệp QLHT đã nhập. Khi Trường cấp API:
+
+1. Thêm vào `.env` trên máy chủ `STUDENT_API_URL` (địa chỉ https, chỗ điền mã viết là `{id}`) và `STUDENT_API_KEY`. API dùng tiêu đề khác `Authorization` thì ghi tên vào `STUDENT_API_HEADER`.
+2. Tên trường trong câu trả lời khác `name`, `className`, `faculty`, `cohort` thì khai ở `STUDENT_API_FIELDS`, ví dụ `{"name": "data.ho_ten", "className": "data.lop"}`.
+3. Khởi động lại bằng `docker compose up -d`. `/api/hub/status` trả `"studentApi": true` là đã nhận cấu hình.
+
+Từ lúc đó tài khoản sinh viên mới được đối chiếu mã, họ tên lấy theo hệ thống của Trường, và sinh viên chưa có trong tệp vẫn biết lớp để nhắn giảng viên. API hỏng thì hệ thống chạy tiếp bằng dữ liệu đã nhập.

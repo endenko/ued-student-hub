@@ -727,6 +727,7 @@ def api_gpa_series():
             "courses": data.get("courses") or [],
             "program_credits": data.get("program_credits") or 130,
             "rule": data.get("rule") or "qd1586",
+            "cohort": data.get("cohort"),
         })
     except ValueError as exc:
         return jsonify({"success": False, "error": str(exc)}), 400

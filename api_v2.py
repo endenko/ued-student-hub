@@ -206,6 +206,7 @@ def academic_grades_calculate():
             "courses": courses,
             "rule": rule,
             "program_credits": program_credits,
+            "cohort": data.get("cohort"),
             "discipline_canh_cao": bool(data.get("discipline_canh_cao")),
         })
     except ValueError as exc:
@@ -226,6 +227,7 @@ def academic_grades_calculate():
             "courses": scoped_courses,
             "rule": rule,
             "program_credits": program_credits,
+            "cohort": data.get("cohort"),
             "discipline_canh_cao": bool(data.get("discipline_canh_cao")),
         })
         scoped = {

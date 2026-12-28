@@ -1,10 +1,10 @@
 /** Việc của cán bộ: rà soát học vụ theo tệp QLHT, xác nhận hồ sơ, trả lời câu hỏi. */
-import { confirmDialog, esc, icon, renderIcons, toast } from '../ui.js';
+import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, toast } from '../ui.js';
 import { formatVnNumber } from '../calc-engine.js';
 import { downloadCsv } from './conduct.js';
 import { dateVn, hubApi, webOrigin } from './data.js';
 import { ACTIVITY_TYPES } from './drl-rubric.js';
-import { LEVELS } from './portal-ui.js';
+import { LEVELS, whenVn } from './portal-ui.js';
 import { assessRisk, cohortYear } from './risk-engine.js';
 import { readTable, toStudents } from './table-file.js';
 
@@ -86,7 +86,7 @@ function mail(r) {
 export function cvTab(body, list, reload) {
     const rows = [...list].sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1));
     const label = { pending: ['Chờ duyệt', 'orange'], done: ['Đã duyệt', 'green'], revoked: ['Đã thu hồi', 'muted'] };
-    body.innerHTML = rows.map((r, i) => `<form class="card stack" data-i="${i}" style="margin-bottom:14px;"><div class="row-between"><div><strong>${esc(r.name)}</strong> <span class="muted tabular">${esc(r.studentId)}</span><div class="small muted">${esc([r.className, r.faculty].filter(Boolean).join(', '))} gửi ngày ${dateVn(r.createdAt)}</div></div><span class="badge badge-${label[r.status][1]}">${label[r.status][0]}</span></div>
+    body.innerHTML = rows.map((r, i) => `<form class="card stack" data-i="${i}" style="margin-bottom:14px;"><div class="row-between"><div><strong>${esc(r.name)}</strong> <span class="muted tabular">${esc(r.studentId)}</span><div class="small muted">${esc([r.className, r.faculty].filter(Boolean).join(', '))} gửi ngày ${dateVn(r.createdAt)}</div>${r.verified ? '' : '<div class="small muted">Gửi khi chưa đăng nhập: đối chiếu thẻ sinh viên trước khi xác nhận.</div>'}${r.revoked ? `<div class="small muted">${esc(r.revoked.by)} thu hồi lúc ${whenVn(r.revoked.at)}: ${esc(r.revoked.reason)}</div>` : ''}</div><span class="badge badge-${label[r.status][1]}">${label[r.status][0]}</span></div>
         ${r.items.map((it, k) => `<div class="file-row"><strong>${esc(it.title)}</strong><div class="small muted">${esc([ACTIVITY_TYPES.find((t) => t.id === it.type)?.label, it.role, it.org, it.date].filter(Boolean).join(', '))}</div>
             <div class="row" style="margin-top:6px;"><label class="row" style="gap:5px;"><input type="radio" name="d${k}" value="confirmed" required ${it.decision === 'confirmed' ? 'checked' : ''}> Xác nhận</label><label class="row" style="gap:5px;"><input type="radio" name="d${k}" value="rejected" ${it.decision === 'rejected' ? 'checked' : ''}> Từ chối</label><input class="input" name="r${k}" style="flex:1;min-width:160px;" maxlength="200" placeholder="Lý do nếu từ chối" aria-label="Lý do" value="${esc(it.reason || '')}"></div></div>`).join('')}
         <div class="row-between"><span class="small">${r.code ? `<a target="_blank" rel="noopener" href="${webOrigin()}/xac-nhan/${esc(r.code)}">Trang kiểm tra ${esc(r.code)}</a>` : ''}</span><span class="row">${r.code ? '<button type="button" class="btn btn-danger" data-revoke>Thu hồi</button>' : ''}<button class="btn btn-primary">${r.status === 'pending' ? 'Lưu kết quả duyệt' : 'Duyệt lại, cấp mã mới'}</button></span></div></form>`).join('')
@@ -100,22 +100,44 @@ export function cvTab(body, list, reload) {
             try { await hubApi(`staff/cv/${r.id}`, { method: 'POST', body: { seen: r.decidedAt || '', decisions } }); toast('Đã lưu kết quả duyệt.', 'success'); reload(); } catch (ex) { toast(ex.message, 'error'); }
         };
         form.querySelector('[data-revoke]')?.addEventListener('click', async () => {
-            try { await hubApi(`staff/cv/${r.id}/revoke`, { method: 'POST', body: {} }); toast('Đã thu hồi. Mã trên CV không còn hiệu lực.', 'success'); reload(); } catch (ex) { toast(ex.message, 'error'); }
+            const reason = await askReason('Thu hồi xác nhận?', 'Mã trên CV của sinh viên hết hiệu lực ngay. Sinh viên thấy lý do bạn ghi.', 'Thu hồi');
+            if (!reason) return;
+            try { await hubApi(`staff/cv/${r.id}/revoke`, { method: 'POST', body: { reason } }); toast('Đã thu hồi. Mã trên CV không còn hiệu lực.', 'success'); reload(); } catch (ex) { toast(ex.message, 'error'); }
         });
     });
 }
 
 export function ticketTab(body, list, reload) {
     const rows = [...list].sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1));
-    const offices = { 'dao-tao': 'Phòng Đào tạo', ctsv: 'Phòng Công tác sinh viên', 'tai-chinh': 'Phòng Kế hoạch – Tài chính', 'khao-thi': 'Phòng Khảo thí', khoa: 'Khoa', khac: 'Chưa rõ nơi nhận' };
-    body.innerHTML = rows.map((r, i) => `<form class="card stack" data-i="${i}" style="margin-bottom:14px;"><div class="row-between"><span class="small muted">${offices[r.office]}, ngày ${dateVn(r.createdAt)}, ${r.anonymous ? 'ẩn danh' : esc([r.name, r.studentId].filter(Boolean).join(' '))}</span><span class="badge badge-${r.status === 'open' ? 'orange' : 'green'}">${r.status === 'open' ? 'Chưa trả lời' : 'Đã trả lời'}</span></div>
-        <p style="margin:0;white-space:pre-line;font-size:16px;">${esc(r.question)}</p><div class="field"><label>Trả lời</label><textarea class="textarea" name="text" rows="3" required maxlength="4000">${esc(r.answer?.text || '')}</textarea></div>
-        <div class="row-between"><span class="small muted">${r.answer ? `${esc(r.answer.by)} trả lời ngày ${dateVn(r.answer.at)}` : ''}</span><button class="btn btn-primary">Gửi trả lời</button></div></form>`).join('')
+    const offices = { 'dao-tao': 'Phòng Đào tạo', ctsv: 'Phòng Công tác sinh viên', 'tai-chinh': 'Phòng Kế hoạch – Tài chính', 'khao-thi': 'Phòng Khảo thí', khoa: 'Khoa quản lý sinh viên', khac: 'Chưa rõ nơi nhận' };
+    const past = (x) => `<div class="file-row"><p class="small" style="margin:0;white-space:pre-line;">${esc(x.text)}</p><span class="xs muted">${x.role === 'student' ? 'Sinh viên hỏi tiếp' : esc(x.by)}, ${whenVn(x.at)}</span></div>`;
+    body.innerHTML = rows.map((r, i) => `<section class="card stack" style="margin-bottom:14px;"><div class="row-between"><span class="small muted">${offices[r.office]}, ngày ${dateVn(r.createdAt)}, ${r.anonymous ? 'ẩn danh' : `${esc([r.name, r.studentId].filter(Boolean).join(' '))}${r.verified ? '' : ' (tự khai)'}`}</span><span class="badge badge-${r.status === 'open' ? 'orange' : 'green'}">${r.status === 'open' ? 'Chưa trả lời' : 'Đã trả lời'}</span></div>
+        <p style="margin:0;white-space:pre-line;font-size:16px;">${esc(r.question)}</p>${(r.turns || []).map(past).join('')}
+        ${(r.moves || []).map((m) => `<p class="xs muted" style="margin:0;">${esc(m.by)} chuyển từ ${offices[m.from]} lúc ${whenVn(m.at)}${m.note ? `: ${esc(m.note)}` : ''}</p>`).join('')}
+        <form class="stack" data-answer="${i}"><div class="field"><label for="tk${i}">Trả lời</label><textarea class="textarea" id="tk${i}" name="text" rows="3" required maxlength="4000">${esc(r.answer?.text || '')}</textarea></div>
+        <div class="row-between"><span class="small muted">${r.answer ? `${esc(r.answer.by)} trả lời lúc ${whenVn(r.answer.at)}` : ''}</span><button class="btn btn-primary">${r.answer ? 'Sửa câu trả lời' : 'Gửi trả lời'}</button></div></form>
+        ${r.status === 'open' ? `<details><summary>Không thuộc đơn vị này? Chuyển đi</summary><form class="pt-filters" data-move="${i}" style="margin-top:10px;"><select class="select" name="office" aria-label="Chuyển tới">${Object.entries(offices).filter(([k]) => k !== r.office && k !== 'khac').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><input class="input" name="note" maxlength="200" placeholder="Ghi chú cho nơi nhận" aria-label="Ghi chú"><button class="btn btn-soft">Chuyển</button></form></details>` : ''}</section>`).join('')
         || '<div class="card empty-state"><h4>Chưa có câu hỏi nào</h4><p>Câu hỏi sinh viên gửi từ trợ lý sẽ hiện ở đây.</p></div>';
-    body.querySelectorAll('form').forEach((form) => {
+    const send = (form, path, payload, done) => {
         form.onsubmit = async (e) => {
             e.preventDefault();
-            try { await hubApi(`staff/tickets/${rows[form.dataset.i].id}`, { method: 'POST', body: { text: new FormData(form).get('text') } }); toast('Đã gửi trả lời.', 'success'); reload(); } catch (ex) { toast(ex.message, 'error'); }
+            const btn = form.querySelector('.btn');
+            btn.disabled = true;
+            try { await hubApi(path, { method: 'POST', body: payload(new FormData(form)) }); toast(done, 'success'); reload(); } catch (ex) { toast(ex.message, 'error'); btn.disabled = false; }
         };
+    };
+    body.querySelectorAll('[data-answer]').forEach((f) => { const r = rows[f.dataset.answer]; send(f, `staff/tickets/${r.id}`, (d) => ({ text: d.get('text'), seen: r.mark }), 'Đã gửi trả lời.'); });
+    body.querySelectorAll('[data-move]').forEach((f) => send(f, `staff/tickets/${rows[f.dataset.move].id}/move`, (d) => Object.fromEntries(d), 'Đã chuyển câu hỏi.'));
+}
+
+/** Hỏi lý do trước khi làm một việc cần giải thích. Trả '' khi người dùng đóng hộp. */
+function askReason(title, text, action) {
+    return new Promise((resolve) => {
+        const modal = openModal({
+            title,
+            html: `<form class="stack"><p class="muted" style="margin:0;">${esc(text)}</p><div class="field"><label for="why">Lý do</label><input class="input" id="why" name="why" required maxlength="200"></div><button class="btn btn-danger" style="align-self:flex-end;">${esc(action)}</button></form>`,
+            onMount: (box) => { box.querySelector('form').onsubmit = (e) => { e.preventDefault(); resolve(e.target.elements.why.value.trim()); closeModal(); }; },
+        });
+        modal.addEventListener('modalclose', () => resolve(''));
     });
 }

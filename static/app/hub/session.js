@@ -15,6 +15,9 @@ export function saveSession(session) {
     window.dispatchEvent(new CustomEvent('hub:session'));
 }
 
+/** Họ tên và mã sinh viên của tài khoản đang đăng nhập, rỗng khi chưa đăng nhập. Máy chủ luôn dùng hai giá trị này. */
+export const signedStudent = () => { const a = getSession()?.account; return a?.role === 'student' ? { name: a.name, studentId: a.studentId } : {}; };
+
 /** Nhóm giao diện: sinh viên (kể cả chưa đăng nhập), giảng viên, nhà trường. */
 export function portalOf(session = getSession()) {
     const role = session?.account.role;

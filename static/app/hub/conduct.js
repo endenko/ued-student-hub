@@ -4,12 +4,14 @@ import { calculateAcademicStats } from '../calc-engine.js';
 import { confirmDialog, esc, icon, renderIcons, semesterFullLabel, toast } from '../ui.js';
 import { dateVn, hubApi, printPaper, shareLink, webOrigin } from './data.js';
 import { conductPaper } from './drl-paper.js';
-import { DISCIPLINES, RUBRICS, defaultRubric, rubricItems, scoreForm, suggestB01 } from './drl-rubric.js';
+import { bandOf, DISCIPLINES, RUBRICS, defaultRubric, rubricItems, scoreForm, suggestB01 } from './drl-rubric.js';
+import { loadMine } from './requests.js';
+import { signedStudent } from './session.js';
 
 const identity = { name: 'Họ và tên', id: 'Mã sinh viên', dob: 'Ngày sinh', cls: 'Lớp sinh hoạt', faculty: 'Khoa' };
 const FILE_TYPES = 'image/jpeg,image/png,image/webp,image/gif,application/pdf';
 
-function scoreInput(it, name, value, rubric, readonly = false) {
+export function scoreInput(it, name, value, rubric, readonly = false) {
     if (rubric === 'b01' && it.id === 'p0_5') {
         return `<select class="select" name="${name}" aria-label="${esc(it.label)}" ${readonly ? 'disabled' : ''}>${['Dưới 2,0 hoặc chưa rõ: 0', '2,0 đến 3,19: 2', 'Từ 3,2: 4'].map((o, n) => `<option value="${n * 2}" ${Number(value) === n * 2 ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
     }
@@ -24,20 +26,23 @@ export async function renderConduct(root, navigate, params = {}) {
     const rubric = RUBRICS[params.rubric] ? params.rubric : draft.rubric || (draft.values ? 'b01' : defaultRubric(sem.academicYear));
     // Phiếu từ bản trước lưu điểm B01 chung với thông tin cá nhân trong `values`.
     const mine = { ...(rubric === 'b01' ? draft.values : draft.values40) };
-    const data = { name: profile.fullName, id: profile.studentId, faculty: profile.faculty, ...draft.values };
+    const me = signedStudent();
+    const data = { name: profile.fullName, id: profile.studentId, cls: profile.className, faculty: profile.faculty, ...draft.values, ...(me.name && { name: me.name, id: me.studentId }) };
     const files = draft.files || [];
     let cls = draft.cls?.[rubric] || null;
     let remote = draft.remote?.[rubric] || null;
     const label = semesterFullLabel(sem);
+    const termText = semesterFullLabel(sem).replace(' · ', ', ');
     const items = rubricItems(rubric);
 
     root.innerHTML = `<section class="hero-blue"><div class="hero-meta">Phiếu điểm rèn luyện, ${esc(label)}</div>
         <h1 class="hero-title" id="score"></h1><div class="small" id="clsScore" style="margin-top:6px;"></div></section>
+        <div id="finalBox"></div>
         <form id="conduct" class="stack">
         <div class="card form-grid">
             <label>Học kỳ<select class="select" id="term">${semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === sem.semesterId ? 'selected' : ''}>${esc(semesterFullLabel(s))}</option>`).join('')}</select></label>
             <label>Mẫu phiếu<select class="select" id="rubric">${Object.values(RUBRICS).map((r) => `<option value="${r.id}" ${r.id === rubric ? 'selected' : ''}>${r.name}</option>`).join('')}</select></label>
-            ${Object.entries(identity).map(([k, l]) => `<label>${l}<input class="input" name="${k}" value="${esc(data[k] || '')}"></label>`).join('')}
+            ${Object.entries(identity).map(([k, l]) => `<label>${l}<input class="input" name="${k}" value="${esc(data[k] || '')}" ${me.name && ['name', 'id'].includes(k) ? 'readonly' : ''}></label>`).join('')}
             <label>Kỷ luật<select class="select" name="discipline">${DISCIPLINES.map((x, i) => `<option value="${i}" ${Number(data.discipline) === i ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
         </div>
         <div class="warn-strip">${icon('info')}<span>${rubric === 'tt40'
@@ -135,18 +140,69 @@ export async function renderConduct(root, navigate, params = {}) {
         toast(Object.keys(tips).length ? `Đã điền ${Object.keys(tips).length} ý từ điểm học kỳ và ${inTerm.length} hoạt động. Bạn xem lại từng ý nhé.` : 'Học kỳ này chưa có điểm hoặc hoạt động nào để gợi ý.', 'success');
     });
 
+    let mineOnServer = [];
+    const sheetTerm = (s) => semesterFullLabel(s).replace(' · ', ', ');
+    const total = (f) => ({ sum: Object.values(f.scores).reduce((a, b) => a + b, 0), discipline: f.discipline });
+    const locked = () => remote?.status === 'approved' && Boolean(remote.final);
+
+    /** Kết quả giảng viên duyệt, lý do trả lại, và điểm cả năm khi đã đủ các học kỳ. */
+    async function finalBox() {
+        const box = root.querySelector('#finalBox');
+        let html = '';
+        if (locked()) {
+            const { sum, discipline } = total(remote.final);
+            html = `<div class="ok-strip" style="margin-bottom:14px;">${icon('check-circle-2')}<span><strong>Kết quả đã duyệt: ${sum}/100, ${bandOf(rubric, sum, discipline)}.</strong> ${esc(remote.final.by)} duyệt ngày ${dateVn(remote.final.at)}.${remote.final.note ? ` ${esc(remote.final.note)}` : ''} Muốn sửa thì nhờ giảng viên mở lại phiếu.</span></div>`;
+        } else if (remote?.status === 'returned' && remote.returned) {
+            html = `<div class="warn-strip" style="margin-bottom:14px;">${icon('info')}<span>${esc(remote.returned.by)} trả lại phiếu cho lớp ngày ${dateVn(remote.returned.at)}: ${esc(remote.returned.note)}. Lớp trưởng mở lại liên kết để chấm lại.</span></div>`;
+        }
+        const year = [];
+        for (const s of semesters.filter((x) => x.academicYear === sem.academicYear)) {
+            const saved = s.semesterId === sem.semesterId ? { [rubric]: remote } : (await getById('app_settings', `conduct:${s.semesterId}`))?.remote;
+            const got = [...mineOnServer.filter((d) => d.term === sheetTerm(s)), ...Object.values(saved || {})].find((r) => r?.status === 'approved' && r.final);
+            if (got) year.push({ s, ...total(got.final) });
+        }
+        if (year.length > 1) {
+            const mean = Math.round(year.reduce((n, y) => n + y.sum, 0) / year.length * 100) / 100;
+            html += `<div class="card" style="margin-bottom:14px;"><strong>Năm học ${esc(sem.academicYear)}: ${String(mean).replace('.', ',')}/100, ${bandOf(rubric, mean)}</strong><p class="small muted" style="margin:4px 0 0;">Trung bình cộng ${year.map((y) => `${semesterFullLabel(y.s).split(' · ')[0].toLowerCase()} ${y.sum}`).join(' và ')}. Xếp loại năm chưa xét kỷ luật.</p></div>`;
+        }
+        if (box) { box.innerHTML = html; renderIcons(box); }
+    }
+
+    /** Ghép bản trên máy chủ vào phiếu: cột lớp, kết quả duyệt, lý do trả lại. */
+    async function take(got) {
+        remote = { ...remote, id: got.id, at: remote?.at || got.createdAt, status: got.status, final: got.final || null, returned: got.returned || null };
+        if (got.review) cls = got.review;
+        await save(true);
+        calculate(); reviewBox(); await finalBox();
+    }
+
+    /** Mở trang là lấy kết quả mới; đăng nhập trên máy khác thì tìm lại phiếu của học kỳ này. */
+    async function sync() {
+        const mine = await loadMine();
+        mineOnServer = mine?.drl || [];
+        const found = mine?.drl.find((d) => d.term === termText && d.rubric === rubric);
+        const got = found || (remote?.ownerKey ? await hubApi(`drl/${remote.id}`, { key: remote.ownerKey }).catch(() => null) : null);
+        if (!got || !root.contains(form)) return;
+        if (remote?.id && remote.id !== got.id) remote = null;
+        if (!remote || got.status !== remote.status || (got.review && got.review.at !== cls?.at)) await take(got);
+        else await finalBox();
+    }
+
     function reviewBox() {
         const box = form.querySelector('#reviewBox');
+        if (locked()) {
+            box.innerHTML = `<p style="margin:0;">${cls ? `<strong>${esc(cls.reviewer || 'Lớp trưởng')}</strong> đã chấm ngày ${dateVn(cls.at)}. ` : ''}Giảng viên đã duyệt nên phiếu này đã khóa.</p><div class="row" style="margin-top:10px;"><button type="button" class="btn btn-soft" data-check>Kiểm tra lại</button></div>`;
+        } else
         if (cls) {
             box.innerHTML = `<p style="margin:0 0 10px;"><strong>${esc(cls.reviewer || 'Lớp trưởng')}</strong> đã chấm${cls.at ? ` ngày ${dateVn(cls.at)}` : ''}. Ô khác điểm bạn tự chấm được tô vàng.${cls.note ? `<br>Ghi chú: ${esc(cls.note)}` : ''}</p>
-                <div class="row">${remote ? '<button type="button" class="btn btn-soft" data-check>Kiểm tra lại</button>' : ''}<button type="button" class="btn btn-outline" data-manual>Sửa cột lớp</button><button type="button" class="btn btn-danger" data-clear>Bỏ cột lớp</button></div>`;
+                <div class="row">${remote ? '<button type="button" class="btn btn-soft" data-check>Kiểm tra lại</button>' : '<button type="button" class="btn btn-soft" data-send>Gửi lên hệ thống</button>'}${remote?.reviewKey && remote.status !== 'reviewed' ? '<button type="button" class="btn btn-soft" data-share>Gửi lại liên kết</button>' : ''}<button type="button" class="btn btn-outline" data-manual>Sửa cột lớp</button><button type="button" class="btn btn-danger" data-clear>Bỏ cột lớp</button></div>`;
         } else if (remote) {
             box.innerHTML = `<p style="margin:0 0 10px;">Đã tạo liên kết ngày ${dateVn(remote.at)}, đang chờ lớp trưởng chấm. Bạn sửa phiếu sau lúc đó thì gửi liên kết mới.</p>
-                <div class="row"><button type="button" class="btn btn-primary" data-check>Lấy điểm lớp chấm</button><button type="button" class="btn btn-soft" data-share>Gửi lại liên kết</button><button type="button" class="btn btn-outline" data-cancel>Hủy liên kết</button></div>`;
+                <div class="row"><button type="button" class="btn btn-primary" data-check>Lấy điểm lớp chấm</button>${remote.reviewKey ? '<button type="button" class="btn btn-soft" data-share>Gửi lại liên kết</button>' : ''}<button type="button" class="btn btn-outline" data-cancel>Hủy liên kết</button></div>`;
         } else {
             box.innerHTML = `<p style="margin:0 0 10px;">Gửi liên kết để lớp trưởng chấm trên máy của họ, hoặc đưa máy cho lớp trưởng nhập ngay tại đây. Để trống thì bản in chừa cột cho viết tay.</p>
                 <div class="row"><button type="button" class="btn btn-primary" data-send>${icon('send')} Gửi cho lớp trưởng</button><button type="button" class="btn btn-soft" data-manual>Nhập tại đây</button></div>
-                <p class="xs muted" style="margin:10px 0 0;">Gửi liên kết sẽ đưa họ tên, mã sinh viên và điểm trên phiếu lên máy chủ, tự xóa sau 180 ngày. Tệp minh chứng không được gửi.</p>`;
+                <p class="xs muted" style="margin:10px 0 0;">Gửi liên kết sẽ đưa họ tên, mã sinh viên và điểm trên phiếu lên máy chủ, tự xóa sau 180 ngày. Phiếu giảng viên đã duyệt được giữ 400 ngày để tính điểm năm học. Tệp minh chứng không được gửi.</p>`;
         }
         renderIcons(box);
         const on = (sel, fn) => box.querySelector(sel)?.addEventListener('click', async (e) => {
@@ -158,24 +214,24 @@ export async function renderConduct(root, navigate, params = {}) {
         on('[data-send]', async () => {
             if (!form.reportValidity()) return;
             const { scores, info } = split();
-            const made = await hubApi('drl', { method: 'POST', body: { rubric, term: label.replace(' · ', ', '), name: info.name, studentId: info.id, className: info.cls, faculty: info.faculty, discipline: Number(info.discipline), scores, evidence: files.map((f) => f.name) } });
-            remote = { ...made, at: new Date().toISOString() };
+            const made = await hubApi('drl', { method: 'POST', body: { rubric, term: termText, name: info.name, studentId: info.id, className: info.cls, faculty: info.faculty, discipline: Number(info.discipline), scores, evidence: files.map((f) => f.name) } });
+            remote = { ...made, at: new Date().toISOString(), status: 'sent' };
             await save(true);
-            reviewBox();
+            reviewBox(); await finalBox();
             await send();
         });
         on('[data-share]', send);
         on('[data-check]', async () => {
             const got = await hubApi(`drl/${remote.id}`, { key: remote.ownerKey });
-            if (!got.review) { toast('Lớp trưởng chưa chấm xong.', 'warning'); return; }
-            cls = got.review;
-            await save(true);
-            calculate(); reviewBox();
-            toast('Đã lấy điểm lớp chấm.', 'success');
+            await take(got);
+            if (got.status === 'approved') toast('Giảng viên đã duyệt phiếu.', 'success');
+            else if (got.status === 'returned') toast('Giảng viên trả lại phiếu cho lớp chấm lại.', 'warning');
+            else if (!got.review) toast('Lớp trưởng chưa chấm xong.', 'warning');
+            else toast('Đã lấy điểm lớp chấm. Đang chờ giảng viên duyệt.', 'success');
         });
         on('[data-cancel]', async () => {
             await hubApi(`drl/${remote.id}`, { method: 'DELETE', key: remote.ownerKey }).catch((e) => { if (e.status !== 404) throw e; });
-            remote = null; await save(true); reviewBox();
+            remote = null; await save(true); reviewBox(); await finalBox();
         });
         on('[data-clear]', async () => {
             if (!await confirmDialog('Bỏ cột lớp chấm?', 'Điểm lớp trưởng đã chấm trên phiếu này sẽ bị xóa khỏi máy.')) return;
@@ -198,6 +254,8 @@ export async function renderConduct(root, navigate, params = {}) {
 
     evidence();
     reviewBox();
+    finalBox();
+    sync().catch(() => {});
     renderIcons(root);
     form.addEventListener('input', calculate);
     form.onsubmit = async (e) => { e.preventDefault(); if (await save()) toast('Đã lưu phiếu và minh chứng trên máy.', 'success'); };
@@ -218,22 +276,24 @@ export async function renderConduct(root, navigate, params = {}) {
 export async function renderConductReview(root, navigate, params = {}) {
     if (!params.id || !params.k) return classList(root, navigate);
     const sheet = await hubApi(`drl/${encodeURIComponent(params.id)}`, { key: params.k });
-    const start = sheet.review?.scores || sheet.student;
+    const start = sheet.final?.scores || sheet.review?.scores || sheet.student;
     const mine = scoreForm(sheet.rubric, sheet.student, sheet.discipline);
     root.innerHTML = `<section class="hero-blue"><div class="hero-meta">Chấm cột lớp, ${esc(sheet.term)}</div><h1 class="hero-title">${esc(sheet.name)}</h1>
         <div class="small" style="margin-top:6px;">${esc([sheet.studentId, sheet.className, sheet.faculty].filter(Boolean).join(', '))}. Tự chấm ${mine.total}/100, ${mine.band}</div></section>
         <form id="review" class="stack">
-        ${sheet.review ? `<div class="ok-strip">${icon('check-circle-2')}<span>Phiếu này đã chấm ngày ${dateVn(sheet.review.at)}. Gửi lại sẽ thay bản cũ.</span></div>` : ''}
+        ${sheet.status === 'approved' ? `<div class="ok-strip">${icon('check-circle-2')}<span>Giảng viên ${esc(sheet.final.by)} đã duyệt phiếu này ngày ${dateVn(sheet.final.at)}, điểm đã khóa.</span></div>`
+        : sheet.status === 'returned' ? `<div class="warn-strip">${icon('info')}<span>${esc(sheet.returned.by)} trả lại để chấm lại: ${esc(sheet.returned.note)}</span></div>`
+        : sheet.review ? `<div class="ok-strip">${icon('check-circle-2')}<span>Phiếu này đã chấm ngày ${dateVn(sheet.review.at)}. Gửi lại sẽ thay bản cũ.</span></div>` : ''}
         <div class="card"><strong>Minh chứng sinh viên khai</strong><p style="margin:6px 0 0;">${sheet.evidence.length ? sheet.evidence.map(esc).join('<br>') : 'Không khai minh chứng nào.'}</p><p class="xs muted" style="margin:6px 0 0;">Đối chiếu bản gốc khi họp lớp.</p></div>
         ${RUBRICS[sheet.rubric].groups.map((g, i) => `<section class="card stack"><div class="score-head"><strong>${esc(g.title)}</strong><span class="xs muted">Lớp chấm</span><span class="xs muted">Tự chấm</span></div>
-            ${g.items.map((it) => `<div class="score-row3"><span>${esc(it.label)} <span class="muted small">(tối đa ${it.max})</span></span>${scoreInput(it, it.id, start[it.id], sheet.rubric)}<output class="tabular">${sheet.student[it.id]}</output></div>`).join('')}
+            ${g.items.map((it) => `<div class="score-row3"><span>${esc(it.label)} <span class="muted small">(tối đa ${it.max})</span></span>${scoreInput(it, it.id, start[it.id], sheet.rubric, sheet.status === 'approved')}<output class="tabular">${sheet.student[it.id]}</output></div>`).join('')}
             <div class="score-row3 fw-800"><span>Cộng</span><output id="r${i}" class="tabular"></output><output class="tabular">${mine.groups[i]}</output></div></section>`).join('')}
         <div class="card form-grid"><label>Họ tên người chấm<input class="input" name="reviewer" required maxlength="80" value="${esc(sheet.review?.reviewer || '')}"></label>
             <label>Ghi chú cho sinh viên<input class="input" name="note" maxlength="500" value="${esc(sheet.review?.note || '')}"></label></div>
-        <div class="card row-between"><strong id="total"></strong><button class="btn btn-primary">Gửi điểm lớp chấm</button></div></form>`;
+        <div class="card row-between"><strong id="total"></strong><button class="btn btn-primary" ${sheet.status === 'approved' ? 'disabled' : ''}>Gửi điểm lớp chấm</button></div></form>`;
     const form = root.querySelector('#review');
     const items = rubricItems(sheet.rubric);
-    const read = () => { const d = new FormData(form); return Object.fromEntries(items.map((it) => [it.id, Number(d.get(it.id)) || 0])); };
+    const read = () => Object.fromEntries(items.map((it) => [it.id, Number(form.elements[it.id].value) || 0]));
     const calc = () => { const s = scoreForm(sheet.rubric, read(), sheet.discipline); s.groups.forEach((v, i) => { form.querySelector(`#r${i}`).textContent = v; }); form.querySelector('#total').textContent = `Lớp chấm ${s.total}/100, ${s.band}`; return s; };
     form.oninput = calc;
     calc();

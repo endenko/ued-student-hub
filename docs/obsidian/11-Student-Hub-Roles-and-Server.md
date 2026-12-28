@@ -20,6 +20,9 @@ aliases:
 | Đăng nhập, tài khoản, quyền | `hub_auth.py` | `hub/session.js`, `hub/login.js` |
 | Lớp, tư vấn, thông báo, thủ tục, báo cáo | `hub_people.py` | `hub/advisor.js`, `hub/school.js`, `hub/support.js` |
 | Phiếu rèn luyện, CV, câu hỏi, trợ lý AI | `hub.py` | `hub/conduct.js`, `hub/portfolio.js`, `hub/assistant.js`, `hub/staff.js` |
+| Duyệt và tổng hợp điểm rèn luyện | `hub_conduct.py` | `hub/advisor.js` (giảng viên), `hub/school.js` (CTSV), `hub/conduct.js` (sinh viên, lớp trưởng) |
+| Tra mã sinh viên, chỗ nối API của Trường | `student_directory.py` | không có |
+| Yêu cầu của sinh viên trên nhiều máy | `GET /api/hub/mine` | `hub/requests.js` |
 | Kho dữ liệu, chỉ mục, kiểm tra đầu vào | `hub_core.py` | `hub/data.js` |
 | Bảng điểm: lỗi nhập, học cải thiện, đường tới mục tiêu | không có, tính ở trình duyệt | `hub/grade-insights.js`, `views/grades.js`, `views/simulator.js` |
 | Dán bảng điểm từ QLHT, Excel | không có | `hub/transcript-import.js`, `hub/table-file.js`, `views/grade-forms.js` |
@@ -39,12 +42,23 @@ aliases:
 | Trao đổi tư vấn | của mình, trừ ghi chú riêng | lớp mình | không | đọc tất cả |
 | Câu hỏi | của mình | không | đơn vị mình | tất cả |
 | Xác nhận CV | không | không | chỉ Phòng CTSV | có |
-| Trạng thái thủ tục | xem | xem | sửa | sửa |
+| Điểm rèn luyện | của mình | duyệt lớp mình | xem tổng hợp, chỉ Phòng CTSV | tất cả |
+| Trạng thái thủ tục | xem | xem | sửa phần đơn vị mình | sửa |
 | Nhập dữ liệu, tài khoản, nhật ký | không | không | không | có |
 
 Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút chỉ để gọn. `tests/test_hub_roles.py` thử từng vai trò vào từng đường dẫn quản trị.
 
+## Các bước công việc
+
+- **Rèn luyện**: `sent` → `reviewed` (lớp chấm) → `approved` (giảng viên duyệt, khóa điểm). Giảng viên trả lại thì `returned`, lớp chấm lại. Mở lại phiếu đã duyệt phải có lý do và được ghi nhật ký. Mỗi sinh viên một phiếu được duyệt mỗi học kỳ. Duyệt nhiều phiếu bỏ qua phiếu gửi khi chưa đăng nhập.
+- **Câu hỏi**: `open` → `answered`, hỏi tiếp thì về `open`. Chuyển phòng giữ nguyên lúc bắt đầu chờ. Quá hạn là hơn 3 ngày làm việc. Cán bộ gửi kèm `seen` để không ghi đè câu trả lời của nhau.
+- **Lịch hẹn**: `proposed` → `accepted` hoặc `declined` → `done`, `missed` hoặc `cancelled`. Qua giờ mà chưa ghi kết quả thì tính là chờ giảng viên. Hai lịch của một giảng viên cách nhau ít nhất 30 phút.
+- **Dữ liệu lớp**: nhập lại cùng học kỳ (`asOf`) giữ mốc so sánh. Sinh viên đổi lớp thì cuộc tư vấn đang mở và phiếu chưa duyệt đi theo. Lớp chưa có giảng viên hiện ở báo cáo và sinh viên được chỉ sang phòng ban.
+
 ## Quyết định cần nhớ
+
+- Yêu cầu tải về từ tài khoản không ghi xuống máy, để máy dùng chung không giữ lại sau khi đăng xuất.
+- Luồng giữa ba vai trò thử bằng `tests/browser_workflow.js`, máy chủ thử bằng `tests/test_hub_workflow.py`.
 
 - Trợ lý trả lời câu hỏi về điểm ngay trên máy. Chỉ gửi AI khi sinh viên tự bấm, và chỉ gửi đúng câu đã gõ. Tin nhắn về khủng hoảng tâm lý không được lưu.
 - Gợi ý học cải thiện dừng trước 5% chương trình khi mục tiêu là Giỏi hoặc Xuất sắc, vì vượt mức đó thì bị hạ một mức bằng.

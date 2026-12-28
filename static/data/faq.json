@@ -9,7 +9,7 @@
     "điểm thấp có sao không",
     "bao nhiêu điểm thì bị cảnh cáo"
    ],
-   "answer": "Khóa 2021 trở đi bị cảnh báo khi rơi vào một trong các trường hợp:\n- Tín chỉ không đạt trong học kỳ vượt 50% số đã đăng ký.\n- Điểm trung bình học kỳ dưới 0,8 ở học kỳ đầu khóa, dưới 1,0 ở các học kỳ sau.\n- Điểm tích lũy dưới 1,2 (năm nhất), 1,4 (năm hai), 1,6 (năm ba), 1,8 (các năm sau).",
+   "answer": "Khóa 2021 trở đi bị cảnh báo khi rơi vào một trong các trường hợp:\n- Tín chỉ không đạt trong học kỳ vượt 50% số đã đăng ký.\n- Điểm trung bình học kỳ dưới 0,8 ở học kỳ đầu khóa, dưới 1,0 ở các học kỳ sau.\n- Điểm tích lũy dưới 1,2 (năm nhất), 1,4 (năm hai), 1,6 (năm ba), 1,8 (các năm sau).\nQua thời gian đào tạo chuẩn (4 năm) thì không xét cảnh báo nữa, chỉ còn tính thời gian tối đa.",
    "topic": "hoc-vu",
    "source": "QĐ 1586/QĐ-ĐHSP, Điều 10 khoản 2",
    "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
@@ -22,9 +22,9 @@
     "đuổi học",
     "nguy cơ thôi học"
    ],
-   "answer": "Khóa 2021–2024: đã bị cảnh báo 2 lần và học kỳ này vẫn thuộc diện cảnh báo. Ngoài ra còn có các trường hợp không đăng ký học trong một học kỳ chính khi không nghỉ tạm thời, hết hạn nghỉ mà không làm thủ tục học lại, hoặc quá thời gian đào tạo tối đa 8 năm. Khóa 2025 theo câu sửa của QĐ 1498. Quyết định cuối cùng thuộc về Trường.",
+   "answer": "Khóa 2021–2024: đã bị cảnh báo 2 lần và học kỳ này vẫn thuộc diện cảnh báo.\nKhóa 2025 trở đi: đã bị cảnh báo 3 lần, hoặc học kỳ liền trước bị cảnh báo mà học kỳ này vẫn thuộc diện cảnh báo.\nNgoài ra còn có các trường hợp không đăng ký học trong một học kỳ chính khi không nghỉ tạm thời, hết hạn nghỉ mà không làm thủ tục học lại, hoặc quá thời gian đào tạo tối đa 8 năm. Quyết định cuối cùng thuộc về Trường.",
    "topic": "hoc-vu",
-   "source": "QĐ 1586/QĐ-ĐHSP, Điều 10 khoản 3",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 10 khoản 3; QĐ 1498",
    "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
    "route": "warnings"
   },

@@ -18,16 +18,17 @@ OFFICES = {"dao-tao": "Phòng Đào tạo", "ctsv": "Phòng Công tác sinh viê
            "khao-thi": "Phòng Khảo thí", "khoa": "Khoa quản lý sinh viên", "khac": "Nơi khác"}
 # Chỉ mục riêng của từng kho, ngoài id và ngày hết hạn. Phần tử thứ hai là tùy chọn của create_index.
 _INDEXES = {
-    "hub_drl": [([("className", 1), ("createdAt", -1)], {})],
-    "hub_cv": [([("status", 1), ("createdAt", 1)], {}), ([("code", 1)], {"sparse": True})],
-    "hub_tickets": [([("status", 1), ("createdAt", 1)], {})],
-    "hub_accounts": [([("login", 1)], {"unique": True}), ([("role", 1), ("name", 1)], {})],
+    "hub_drl": [([("className", 1), ("createdAt", -1)], {}), ([("term", 1), ("className", 1)], {}), ([("accountId", 1)], {"sparse": True}), ([("studentId", 1)], {})],
+    "hub_cv": [([("status", 1), ("createdAt", 1)], {}), ([("code", 1)], {"sparse": True}), ([("accountId", 1)], {"sparse": True})],
+    "hub_tickets": [([("status", 1), ("createdAt", 1)], {}), ([("accountId", 1)], {"sparse": True})],
+    "hub_accounts": [([("login", 1)], {"unique": True}), ([("role", 1), ("name", 1)], {}), ([("studentId", 1)], {"sparse": True})],
     "hub_sessions": [([("accountId", 1)], {})],
     "hub_students": [([("className", 1)], {}), ([("level", 1)], {})],
     "hub_cases": [([("className", 1), ("updatedAt", -1)], {}), ([("studentId", 1)], {})],
     "hub_notices": [([("createdAt", -1)], {})],
     "hub_audit": [([("createdAt", -1)], {})],
 }
+VN = timezone(timedelta(hours=7))
 _indexed = set()
 
 
@@ -79,6 +80,21 @@ def _iso():
     return _now().isoformat(timespec="seconds")
 
 
+def vn_today() -> str:
+    return _now().astimezone(VN).date().isoformat()
+
+
+def working_days(start_iso, end=None) -> int:
+    """Số ngày làm việc đã trôi qua, tính theo giờ Việt Nam và bỏ thứ bảy, chủ nhật."""
+    day = datetime.fromisoformat(start_iso).astimezone(VN).date()
+    last = (end or _now()).astimezone(VN).date()
+    count = 0
+    while day < last:
+        day += timedelta(days=1)
+        count += day.weekday() < 5
+    return count
+
+
 def _digest(token) -> str:
     return hashlib.sha256(str(token).encode()).hexdigest()
 
@@ -112,6 +128,12 @@ def _load(col_name, item_id, *roles):
     doc = _col(col_name).find_one({"id": str(item_id)}, {"_id": 0})
     given = _digest(request.headers.get("X-Hub-Key", ""))
     if doc:
+        if "owner" in roles and doc.get("accountId"):
+            # Sinh viên đăng nhập trên máy khác vẫn mở được yêu cầu của chính mình.
+            from hub_auth import current
+            account = current()
+            if account and not account.get("mustChange") and account["id"] == doc["accountId"]:
+                return doc, "owner"
         for role in roles:
             if hmac.compare_digest(given, doc.get(role + "Hash") or "-"):
                 return doc, role
@@ -119,6 +141,9 @@ def _load(col_name, item_id, *roles):
 
 
 def _public(doc) -> dict:
-    return {k: v for k, v in doc.items() if k != "_id" and k != "expiresAt" and not k.endswith("Hash")}
+    out = {k: v for k, v in doc.items() if k not in ("_id", "expiresAt", "accountId") and not k.endswith("Hash")}
+    if "accountId" in doc:
+        out["verified"] = bool(doc["accountId"])
+    return out
 
 

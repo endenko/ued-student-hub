@@ -84,7 +84,11 @@ class HubTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/hub/cv/" + made["id"], headers={"X-Hub-Key": made["ownerKey"]}).json["code"], code)
         again = self.post(url, body, headers=self.staff).json["code"]
         self.assertEqual(self.client.get("/xac-nhan/" + code).status_code, 404)
-        self.post(url + "/revoke", {}, headers=self.staff)
+        self.assertEqual(self.post(url + "/revoke", {}, headers=self.staff).status_code, 400, "thu hồi phải có lý do")
+        self.assertEqual(self.post(url + "/revoke", {"reason": "Giấy khen không đúng"}, headers=self.staff).status_code, 200)
+        self.assertEqual(self.post(url + "/revoke", {"reason": "Lần hai"}, headers=self.staff).status_code, 409)
+        seen = self.client.get("/api/hub/cv/" + made["id"], headers={"X-Hub-Key": made["ownerKey"]}).json
+        self.assertEqual(seen["revoked"]["reason"], "Giấy khen không đúng")
         self.assertEqual(self.client.get("/xac-nhan/" + again).status_code, 404)
 
     def test_edited_record_no_longer_verifies(self):

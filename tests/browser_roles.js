@@ -60,6 +60,8 @@ const enter = async (p, role, who) => { await p.goto(`${BASE}/#login`); await p.
         await school.click('#up');
         await school.getByRole('button', { name: 'Lưu', exact: true }).click();
         await school.getByText('Đã lưu 80 sinh viên').waitFor();
+        await school.getByText('4 lớp chưa có giảng viên phụ trách').waitFor();
+        await school.keyboard.press('Escape');
     }
     await shot(school, 'truong-du-lieu');
     await go(school, 'school?tab=accounts');
@@ -152,7 +154,7 @@ const enter = async (p, role, who) => { await p.goto(`${BASE}/#login`); await p.
     assert.match(await school.innerText('main'), /Nhập dữ liệu học vụ/);
 
     // Mọi trang vừa màn hình điện thoại, và chế độ tối
-    for (const [page, base, tabs] of [[gv, 'advisor', ['home', 'class', 'cases', 'conduct', 'notices']], [school, 'school', ['home', 'data', 'process', 'tickets', 'cv', 'notices', 'accounts', 'audit']]]) {
+    for (const [page, base, tabs] of [[gv, 'advisor', ['home', 'class', 'cases', 'conduct', 'notices']], [school, 'school', ['home', 'data', 'process', 'tickets', 'cv', 'conduct', 'notices', 'accounts', 'audit']]]) {
         await page.setViewportSize(PHONE);
         for (const tab of tabs) { await go(page, `${base}?tab=${tab}`); await noSideScroll(page, `${base} ${tab}`); if (tab === 'home') await shot(page, `${base}-dien-thoai`); }
         await page.click('#mobileMenu');

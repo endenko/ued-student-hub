@@ -123,7 +123,11 @@ class RoleTests(unittest.TestCase):
 
     def test_procedure_state_is_public_but_only_staff_change_it(self):
         self.assertEqual(self.call("POST", "procedures/hoan-thi", self.hoa, {"state": "paused"}).status_code, 403)
-        staff = sign_in("staff", "CV", unit="dao-tao")
+        other = sign_in("staff", "CV", unit="dao-tao")
+        self.assertEqual(self.call("POST", "procedures/hoan-thi", other, {"state": "paused"}).status_code, 403, "thủ tục của phòng khác")
+        staff = sign_in("staff", "CV", unit="khao-thi")
+        self.assertIn("hoan-thi", self.call("GET", "procedures", staff).json["editable"])
+        self.assertEqual(self.call("POST", "procedures/khong-co", staff, {"state": "paused"}).status_code, 404)
         self.assertEqual(self.call("POST", "procedures/hoan-thi", staff, {"state": "paused", "deadline": "hôm nay"}).status_code, 400)
         self.assertEqual(self.call("POST", "procedures/hoan-thi", staff, {"state": "paused", "note": "Nghỉ Tết"}).status_code, 200)
         self.assertEqual(self.call("GET", "procedures", {}).json["states"]["hoan-thi"]["note"], "Nghỉ Tết")

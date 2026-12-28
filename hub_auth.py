@@ -18,6 +18,7 @@ import pymongo
 from flask import g, jsonify, request
 from flask_limiter.util import get_remote_address
 
+import student_directory
 from hub_core import OFFICES, HubError, _body, _col, _digest, _iso, _new, _now, _text, hub
 
 ROLES = {"student": "Sinh viên", "lecturer": "Giảng viên", "staff": "Chuyên viên", "admin": "Quản trị Nhà trường"}
@@ -120,10 +121,24 @@ def create_account(data: dict) -> tuple[dict, str]:
     if role not in ROLES:
         raise HubError("Chọn vai trò của tài khoản.")
     login = _text(data, "login", "tên đăng nhập", 60, True).lower()
-    doc = {"id": secrets.token_urlsafe(9), "login": login, "name": _text(data, "name", "họ và tên", 80, True), "role": role,
+    student_id, known = "", None
+    if role == "student":
+        student_id = student_directory.student_key(_text(data, "studentId", "mã sinh viên", 20) or login)
+        if _col("hub_accounts").find_one({"role": "student", "studentId": student_id}, {"_id": 0, "id": 1}):
+            raise HubError(f"Mã sinh viên {student_id} đã có tài khoản.", 409)
+        if student_directory.enabled():
+            try:
+                known = student_directory.lookup(student_id)
+            except student_directory.DirectoryDown:
+                known = {}
+            if known is None:
+                raise HubError(f"Hệ thống của Trường không có mã sinh viên {student_id}.")
+    # Có API của Trường thì họ tên lấy theo API, cán bộ không phải gõ.
+    doc = {"id": secrets.token_urlsafe(9), "login": login,
+           "name": (known or {}).get("name") or _text(data, "name", "họ và tên", 80, True), "role": role,
            "active": True, "mustChange": True, "createdAt": _iso()}
     if role == "student":
-        doc["studentId"] = _text(data, "studentId", "mã sinh viên", 20) or login
+        doc["studentId"] = student_id
     if role == "lecturer":
         doc["classes"] = _classes(data)
     if role == "staff":
@@ -142,6 +157,12 @@ def _classes(data) -> list:
     if not isinstance(raw, list) or len(raw) > 60:
         raise HubError("Danh sách lớp không hợp lệ.")
     return sorted({class_key(c) for c in raw if class_key(c)})
+
+
+def classes_without_students(classes) -> list:
+    """Lớp gõ sai tên thì giảng viên không thấy ai, nên báo lại cho người phân lớp."""
+    students = _col("hub_students")
+    return [c for c in classes if not students.find_one({"className": c}, {"_id": 0, "id": 1})]
 
 
 def _unit(data) -> str:
@@ -211,7 +232,7 @@ def auth_password():
         raise HubError("Mật khẩu hiện tại không đúng.", 403)
     if not isinstance(new, str) or not MIN_PASSWORD <= len(new) <= 200:
         raise HubError(f"Mật khẩu mới cần ít nhất {MIN_PASSWORD} ký tự.")
-    if new == old or new.lower() in (account["login"], account.get("studentId")):
+    if new == old or new.lower() in (account["login"], str(account.get("studentId")).lower()):
         raise HubError("Chọn mật khẩu khác mật khẩu cũ và khác tên đăng nhập.")
     _col("hub_accounts").update_one({"id": account["id"]}, {"$set": {"password": hash_password(new), "mustChange": False}})
     # Đăng xuất mọi máy khác rồi cấp phiên mới cho máy này.
@@ -251,7 +272,8 @@ def accounts_create():
             failed.append({"login": str(item.get("login") or "")[:60], "error": exc.message})
     if made:
         audit(admin, "Tạo tài khoản", ", ".join(m["login"] for m in made[:5]) + (f" và {len(made) - 5} tài khoản khác" if len(made) > 5 else ""))
-    return jsonify(created=made, failed=failed), 201 if made else 400
+    unknown = classes_without_students(sorted({c for m in made for c in m.get("classes", [])}))
+    return jsonify(created=made, failed=failed, unknownClasses=unknown), 201 if made else 400
 
 
 @hub.post("/api/hub/admin/accounts/<account_id>")
@@ -268,6 +290,9 @@ def accounts_update(account_id):
             raise HubError("Bạn không thể tự khóa tài khoản của mình.")
         change["active"] = data["active"] is True
         did.append("Mở lại tài khoản" if change["active"] else "Khóa tài khoản")
+    if data.get("name"):
+        change["name"] = _text(data, "name", "họ và tên", 80, True)
+        did.append("Đổi họ tên")
     if "classes" in data and account["role"] == "lecturer":
         change["classes"] = _classes(data)
         did.append("Phân lớp")
@@ -284,7 +309,8 @@ def accounts_update(account_id):
     if password or change.get("active") is False:
         _col("hub_sessions").delete_many({"accountId": account_id})
     audit(admin, ", ".join(did), account["login"])
-    return jsonify(account=public_account({**account, **change}), password=password)
+    return jsonify(account=public_account({**account, **change}), password=password,
+                   unknownClasses=classes_without_students(change.get("classes", [])))
 
 
 def log_in_limits(app, limiter) -> None:

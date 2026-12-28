@@ -1,12 +1,13 @@
 /** Mô-đun 2: Hướng dẫn thủ tục sinh viên. */
 import { getAll, putItem } from '../db.js';
 import { esc, icon, renderIcons } from '../ui.js';
+import { localIso } from './agenda.js';
 import { dateVn, hubApi, loadFaq, loadProcedures } from './data.js';
 import { buildIndex, search } from './knowledge.js';
 
 // Mất mạng thì bỏ qua, nội dung thủ tục vẫn đọc được. Chờ tối đa 2 giây để không giữ trang.
 const currentStates = () => Promise.race([hubApi('procedures').then((r) => r.states).catch(() => ({})), new Promise((ok) => { setTimeout(ok, 2000, {}); })]);
-const stateBadge = (s) => (!s ? '' : `${s.state === 'paused' ? '<span class="badge badge-red">Tạm ngừng nhận</span>' : s.state === 'online' ? '<span class="badge badge-blue">Nhận trực tuyến</span>' : ''}${s.deadline ? ` <span class="badge badge-orange">Hạn ${dateVn(s.deadline)}</span>` : ''}`);
+const stateBadge = (s) => (!s ? '' : `${s.state === 'paused' ? '<span class="badge badge-red">Tạm ngừng nhận</span>' : s.state === 'online' ? '<span class="badge badge-blue">Nhận trực tuyến</span>' : ''}${!s.deadline ? '' : s.deadline < localIso() ? ` <span class="badge badge-red">Đã hết hạn ngày ${dateVn(s.deadline)}</span>` : ` <span class="badge badge-orange">Hạn ${dateVn(s.deadline)}</span>`}`);
 
 export async function renderProcedures(root, navigate, params = {}) {
     const [data, faq, progress, states] = await Promise.all([loadProcedures(), loadFaq(), getAll('procedure_progress'), currentStates()]);

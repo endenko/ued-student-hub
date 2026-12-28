@@ -133,12 +133,12 @@ const toast = (page, text) => page.getByText(text, { exact: false }).first().wai
     await toast(sv, 'gửi');
     await go(cb, 'school?tab=tickets');
     await cb.getByText('Khi nào mở đăng ký học kỳ hè').first().waitFor();
-    const ask = cb.locator('form', { hasText: 'Khi nào mở đăng ký học kỳ hè' }).first();
+    const ask = cb.locator('section', { hasText: 'Khi nào mở đăng ký học kỳ hè' }).first();
     await ask.locator('[name=text]').fill('Phòng Đào tạo sẽ thông báo trong tháng 5.');
     await ask.locator('.btn-primary').click();
     await toast(cb, 'Đã gửi trả lời');
     await go(sv, 'dashboard'); await go(sv, 'assistant');
-    await sv.click('[data-poll]');
+    // Trang tự hỏi lại câu đang chờ, không cần bấm Kiểm tra.
     await sv.getByText('thông báo trong tháng 5').waitFor();
 
     // Cán bộ rà soát tệp điểm
