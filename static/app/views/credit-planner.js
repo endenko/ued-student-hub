@@ -1,501 +1,333 @@
 /**
- * UED Calculate — Smart Credit Planner & Course Recommender (`#planner`)
- * Reuses real UED CTĐT curriculum (roadmap.py) + regulations via POST /api/academic/planner/recommend.
- * Supports credit-load presets (15 / 18 / 22 TC), summer semester packing, moving courses across semesters,
- * local-first saving in IndexedDB v5 (`credit_plans`), and 1-click apply to current semester transcript.
+ * Xếp tín chỉ các học kỳ còn lại theo CTĐT (`#planner`).
+ * Kế hoạch nằm trên máy (IndexedDB `credit_plans`) và tự lưu sau mỗi thay đổi.
  */
-import { getAll, getById, getCurrentSemester, getProfile, putItem, uid } from '../db.js';
-import { openModal, closeModal, esc, icon, renderIcons, semesterShortLabel, toast } from '../ui.js';
+import { ensureSemesterExists, getAll, getById, getCurrentSemester, getProfile, putItem, uid } from '../db.js';
+import { creditLimits, loadLevel, matchProgram, nextTerm, termNumber } from '../hub/study-path.js';
+import { openModal, closeModal, confirmDialog, esc, icon, renderIcons, semesterShortLabel, toast } from '../ui.js';
 
-function loadStatusMeta(credits, isSummer = false) {
-    if (isSummer) {
-        if (credits > 9) return { cls: 'over', label: 'Vượt chuẩn hè (9 TC)' };
-        if (credits >= 7) return { cls: 'heavy', label: 'Hè khá nặng' };
-        if (credits >= 3) return { cls: 'ideal', label: 'Hè hợp lý' };
-        return { cls: 'low', label: 'Hè nhẹ' };
-    }
-    if (credits > 24) return { cls: 'over', label: 'Vượt trần 24 TC!' };
-    if (credits >= 22) return { cls: 'heavy', label: 'Tăng tốc / Nặng' };
-    if (credits >= 14) return { cls: 'ideal', label: 'Cân đối' };
-    return { cls: 'low', label: 'Nhẹ (<14 TC)' };
-}
-
-function priorityClass(p) {
-    return `p${Math.max(1, Math.min(5, Number(p) || 3))}`;
-}
+const keyOf = (c) => String(c.ma_hp || c.ten_mon || '').trim().toLowerCase();
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const sumCredits = (list) => (list || []).reduce((s, c) => s + (Number(c.tin_chi) || 0), 0);
 
 export async function renderCreditPlanner(container, navigate) {
-    const [profile, courses, curSem, savedPlan] = await Promise.all([
-        getProfile(),
-        getAll('student_courses'),
-        getCurrentSemester(),
-        getById('credit_plans', 'main'),
-    ]);
-
+    const [profile, courses, curSem, savedPlan] = await Promise.all([getProfile(), getAll('student_courses'), getCurrentSemester(), getById('credit_plans', 'main')]);
     let programs = [];
-    let offlineMode = false;
+    let offline = false;
     try {
         const res = await fetch('/api/programs');
         if (res.ok) programs = await res.json();
-    } catch (_e) {
-        offlineMode = true;
-    }
+    } catch { offline = true; }
 
+    const limits = creditLimits(profile?.cohort);
+    const term = nextTerm(curSem);
+    const matched = matchProgram(profile, programs);
     const state = {
-        tab: 'schedule', // schedule | recommend
-        nganh: savedPlan?.nganh || profile?.programId || (programs[0]?.nganh || ''),
-        targetCredits: Number(savedPlan?.targetCredits) || 18,
-        includeSummer: Boolean(savedPlan?.includeSummer),
+        tab: 'schedule', open: 0, loading: false, undo: null,
+        nganh: savedPlan?.nganh || matched,
+        guessed: !savedPlan?.nganh && !profile?.programId && Boolean(matched),
+        target: Math.max(limits.min, Math.min(limits.max, Number(savedPlan?.targetCredits) || 18)),
+        summer: Boolean(savedPlan?.includeSummer),
         semesters: Array.isArray(savedPlan?.semesters) ? savedPlan.semesters : [],
-        recommendations: null,
-        summary: null,
-        loading: false,
+        edited: Boolean(savedPlan?.edited), stale: false, recs: null, summary: null, hasPlan: true,
     };
 
-    function recalcSem(sem) {
-        sem.credits = (sem.courses || []).reduce((s, c) => s + (Number(c.tin_chi) || 0), 0);
-        sem.load_status = loadStatusMeta(sem.credits, sem.is_summer).cls;
+    const save = () => putItem('credit_plans', {
+        planId: 'main', nganh: state.nganh, targetCredits: state.target, includeSummer: state.summer,
+        semesters: state.semesters, edited: state.edited, updatedAt: new Date().toISOString(),
+    });
+    /** Mọi thay đổi tay đi qua đây: nhớ bản trước để hoàn tác, tính lại tín chỉ, tự lưu. */
+    async function edit(change) {
+        const before = { semesters: clone(state.semesters), edited: state.edited };
+        if (change() === false) return;
+        state.undo = before;
+        state.edited = true;
+        state.semesters.forEach((s) => { s.credits = sumCredits(s.courses); });
+        await save();
+        paint();
     }
 
-    function buildOfflineFallback() {
-        const failed = courses.filter((c) => c.courseStatus === 'failed' || String(c.letterGrade || '').toUpperCase() === 'F')
-            .map((c) => ({
-                ma_hp: c.courseCode || '',
-                ten_mon: c.courseName,
-                tin_chi: Number(c.credits) || 3,
-                priority: 1,
-                tag: 'Học lại',
-                reason: 'Môn chưa đạt (F) — phân tích ngoại tuyến.',
-            }));
-        const boost = courses.filter((c) => ['D', 'D+', 'C'].includes(String(c.letterGrade || '').toUpperCase()))
-            .map((c) => ({
-                ma_hp: c.courseCode || '',
-                ten_mon: c.courseName,
-                tin_chi: Number(c.credits) || 3,
-                priority: 4,
-                tag: 'Cải thiện',
-                reason: `Điểm hiện tại ${c.letterGrade} — cân nhắc học cải thiện.`,
-            }));
-        state.recommendations = {
-            retake_failed: failed,
-            overdue_required: [],
-            upcoming_required: [],
-            gpa_boost_candidates: boost,
-            electives_needed: [],
+    function offlineAdvice() {
+        const rec = (c, priority, tag, reason) => ({ ma_hp: c.courseCode || '', ten_mon: c.courseName, tin_chi: Number(c.credits) || 3, priority, tag, reason });
+        const letter = (c) => String(c.letterGrade || '').toUpperCase();
+        const failed = courses.filter((c) => c.courseStatus === 'failed' || letter(c) === 'F').map((c) => rec(c, 1, 'Học lại', 'Môn chưa đạt, cần học lại.'));
+        state.recs = {
+            retake_failed: failed, overdue_required: [], upcoming_required: [], electives_needed: [],
+            gpa_boost_candidates: courses.filter((c) => ['D', 'D+', 'C'].includes(letter(c))).map((c) => rec(c, 4, 'Cải thiện', `Điểm hiện tại ${c.letterGrade}, có thể học cải thiện.`)),
         };
         state.summary = {
             completed_credits: courses.filter((c) => c.courseStatus === 'completed').reduce((s, c) => s + (Number(c.credits) || 0), 0),
-            remaining_credits: 0,
-            failed_count: failed.length,
-            overdue_count: 0,
-            elective_remaining_credits: 0,
-            estimated_semesters: state.semesters.length,
+            failed_count: failed.length, overdue_count: 0, elective_remaining_credits: 0,
         };
     }
 
-    async function fetchPlan(overwriteSchedule = true) {
+    async function fetchPlan(rearrange) {
         if (state.loading) return false;
         state.loading = true;
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 25000);
         paint();
         try {
             const res = await fetch('/api/academic/planner/recommend', {
-                method: 'POST', signal: controller.signal,
-                headers: { 'Content-Type': 'application/json' },
+                method: 'POST', signal: AbortSignal.timeout(25000), headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    nganh: state.nganh,
-                    cohort: profile?.cohort || 'K2024',
-                    target_credits: state.targetCredits,
-                    include_summer: state.includeSummer,
+                    nganh: state.nganh, cohort: profile?.cohort || 'K2024', target_credits: state.target, include_summer: state.summer,
+                    next_semester_type: term?.type, next_academic_year: term?.academicYear, current_semester_no: termNumber(profile?.cohort, term),
                     courses: courses.map((c) => ({
-                        ma_hp: c.courseCode,
-                        ten_mon: c.courseName,
-                        tin_chi: c.credits,
-                        diem_10: c.score10,
-                        diem_he_4: c.letterGrade,
-                        in_progress: c.courseStatus === 'in_progress',
-                        courseStatus: c.courseStatus,
-                        lan: c.attemptNumber || 1,
-                        pass_only: c.passOnly,
+                        ma_hp: c.courseCode, ten_mon: c.courseName, tin_chi: c.credits, diem_10: c.score10, diem_he_4: c.letterGrade,
+                        in_progress: c.courseStatus === 'in_progress', courseStatus: c.courseStatus, lan: c.attemptNumber || 1, pass_only: c.passOnly,
                     })),
                 }),
             });
-            if (!res.ok) throw new Error('Không thể tải gợi ý từ máy chủ.');
             const json = await res.json();
-            if (!json.success) throw new Error(json.error || 'Lỗi tính kế hoạch tín chỉ.');
-            offlineMode = false;
-            state.recommendations = json.recommendations;
-            state.summary = json.summary;
-            if (overwriteSchedule) {
-                state.semesters = (json.auto_schedule || []).map((b) => ({
-                    ...b,
-                    courses: [...(b.courses || [])],
-                }));
+            if (!res.ok || !json.success) throw Error();
+            offline = false;
+            Object.assign(state, { recs: json.recommendations, summary: json.summary, hasPlan: json.has_plan });
+            if (rearrange) {
+                if (state.semesters.length) state.undo = { semesters: clone(state.semesters), edited: state.edited };
+                Object.assign(state, { semesters: json.auto_schedule || [], edited: false, stale: false, open: 0 });
+                await save();
             }
-        } catch (_err) {
-            offlineMode = true;
-            buildOfflineFallback();
+        } catch {
+            offline = true;
+            offlineAdvice();
         }
-        clearTimeout(timeout);
         state.loading = false;
         paint();
-        return !offlineMode;
+        return !offline;
     }
 
-    async function persistPlan() {
-        await putItem('credit_plans', {
-            planId: 'main',
-            nganh: state.nganh,
-            targetCredits: state.targetCredits,
-            includeSummer: state.includeSummer,
-            semesters: state.semesters,
-            updatedAt: new Date().toISOString(),
-        });
-        toast('Đã lưu kế hoạch xếp tín chỉ trên thiết bị!', 'success');
+    /** Đổi mức tín chỉ hoặc học kỳ hè: không ghi đè kế hoạch đã sửa tay. */
+    async function optionsChanged() {
+        if (state.edited) { state.stale = true; await save(); paint(); } else await fetchPlan(true);
     }
 
-    function addCourseToSemester(item, targetIdx = 0) {
-        if (!state.semesters.length) {
-            state.semesters.push({ id: uid('ps'), label: 'Kỳ tới', is_summer: false, cap: state.targetCredits, courses: [], credits: 0 });
-        }
-        const safeIdx = Math.max(0, Math.min(state.semesters.length - 1, targetIdx));
-        const sem = state.semesters[safeIdx];
-        const key = (item.ma_hp || item.ten_mon || '').trim().toLowerCase();
-        if (sem.courses.some((c) => (c.ma_hp || c.ten_mon || '').trim().toLowerCase() === key)) {
-            toast(`"${item.ten_mon}" đã có trong ${sem.label}!`, 'warning');
-            return;
-        }
-        sem.courses.push({ ...item });
-        recalcSem(sem);
-        toast(`Đã xếp "${item.ten_mon}" vào ${sem.label}!`, 'success');
-        paint();
+    const recGroups = () => {
+        const r = state.recs || {};
+        return [
+            { title: 'Học lại sớm', items: r.retake_failed || [], empty: 'Bạn không có môn trượt.' },
+            { title: 'Bắt buộc, đã trễ so với CTĐT', items: r.overdue_required || [], empty: 'Bạn không trễ học phần bắt buộc nào.' },
+            { title: 'Bắt buộc kế tiếp', items: r.upcoming_required || [], empty: state.nganh ? 'Bạn đã học đủ học phần bắt buộc.' : 'Chọn ngành để nhận gợi ý theo CTĐT.' },
+            { title: 'Học cải thiện để kéo CPA', items: r.gpa_boost_candidates || [], empty: 'Bạn chưa có môn điểm D, D+ hoặc C.' },
+            { title: `Tự chọn, còn thiếu ${state.summary?.elective_remaining_credits || 0} TC`, items: r.electives_needed || [], empty: 'Không còn học phần tự chọn cần gợi ý.' },
+        ];
+    };
+
+    function semesterCard(sem, si) {
+        const list = sem.courses || [];
+        const [level, warn] = loadLevel(sem.credits, sem.is_summer, limits);
+        const last = state.semesters.length - 1;
+        return `
+            <details class="card plan-sem" data-sem="${si}" ${state.open === si ? 'open' : ''}>
+                <summary>
+                    <span class="plan-sem-name">${esc(sem.label)}</span>
+                    <span class="small muted tabular">${list.length} môn</span>
+                    ${warn ? `<span class="badge ${level === 'over' ? 'badge-red' : level === 'heavy' ? 'badge-orange' : 'badge-muted'}">${esc(warn)}</span>` : ''}
+                    <strong class="tabular plan-sem-cr">${sem.credits} TC</strong>${icon('chevron-down')}
+                </summary>
+                <ul class="plan-list">${list.map((c, ci) => `
+                    <li>
+                        <button class="plan-course" data-course="${si}|${ci}"><strong>${esc(c.ten_mon)}</strong><span class="xs muted tabular">${[esc(c.ma_hp || ''), `${Number(c.tin_chi) || 0} TC`].filter(Boolean).join(', ')}</span></button>
+                        ${[1, 2, 4].includes(c.priority) ? `<span class="priority-tag p${c.priority}">${esc(c.tag)}</span>` : ''}
+                        <span class="plan-move">
+                            <button class="btn btn-outline btn-icon btn-sm" data-mv="${si}|${ci}|-1" ${si ? '' : 'disabled'} aria-label="Chuyển ${esc(c.ten_mon)} về kỳ trước">${icon('chevron-up')}</button>
+                            <button class="btn btn-outline btn-icon btn-sm" data-mv="${si}|${ci}|1" ${si === last ? 'disabled' : ''} aria-label="Chuyển ${esc(c.ten_mon)} sang kỳ sau">${icon('chevron-down')}</button>
+                        </span>
+                    </li>`).join('') || '<li class="small muted">Kỳ này chưa có môn nào.</li>'}</ul>
+                <div class="row plan-sem-tools">
+                    <button class="btn btn-soft btn-sm" data-copy="${si}" ${list.length ? '' : 'disabled'}>${icon('copy')} Sao chép danh sách đăng ký</button>
+                    <button class="btn btn-outline btn-sm" data-add="${si}">${icon('plus')} Thêm môn</button>
+                    <button class="btn btn-outline btn-sm" data-del="${si}">Xóa kỳ</button>
+                </div>
+            </details>`;
     }
 
     function paint() {
         const sum = state.summary || {};
-        const recs = state.recommendations || {};
-        const totalPlannedCr = state.semesters.reduce((s, b) => s + (Number(b.credits) || 0), 0);
-
-        const recGroups = [
-            { title: '1. Môn trượt cần học lại sớm', items: recs.retake_failed || [], empty: 'Không có môn trượt (F). Rất tốt!' },
-            { title: '2. Bắt buộc trễ lộ trình', items: recs.overdue_required || [], empty: 'Bạn không bị trễ học phần bắt buộc nào.' },
-            { title: '3. Môn nên cải thiện kéo CPA', items: recs.gpa_boost_candidates || [], empty: 'Chưa có môn điểm D/D+/C cần ưu tiên cải thiện.' },
-            { title: '4. Học phần bắt buộc kế tiếp theo CTĐT', items: (recs.upcoming_required || []).slice(0, 14), empty: state.nganh ? 'Đã hoàn thành hoặc xếp đủ môn bắt buộc.' : 'Hãy chọn ngành đào tạo UED để nhận gợi ý CTĐT.' },
-            { title: `5. Học phần tự chọn gợi ý (còn thiếu ${sum.elective_remaining_credits || 0} TC)`, items: (recs.electives_needed || []).slice(0, 12), empty: 'Không còn học phần tự chọn cần gợi ý.' },
-        ];
+        const studying = courses.filter((c) => c.courseStatus === 'in_progress' && (!curSem || c.semesterId === curSem.semesterId)).reduce((n, c) => n + (Number(c.credits) || 0), 0);
+        const need = Math.max(0, (Number(profile?.programCredits) || 130) - (sum.completed_credits || 0) - studying);
+        const last = state.semesters[state.semesters.length - 1];
+        const top = Math.max(limits.max, ...state.semesters.map((s) => s.credits || 0));
+        const first = state.semesters[0];
+        const planned = sumCredits(state.semesters.flatMap((s) => s.courses || []));
 
         container.innerHTML = `
             <section class="hero-blue">
-                <div class="hero-top-row">
-                    <div>
-                        <div class="hero-meta">Xếp tín chỉ cân bằng &amp; gợi ý môn theo CTĐT UED (${programs.length || 68} ngành)</div>
-                        <h1 class="hero-title">Sắp xếp tín chỉ &amp; Gợi ý môn</h1>
-                    </div>
-                    <div class="row">
-                        <span class="badge badge-yellow tabular">${totalPlannedCr} TC đang xếp</span>
-                        ${sum.estimated_semesters ? `<span class="badge badge-green tabular">~${sum.estimated_semesters} kỳ còn lại</span>` : ''}
-                    </div>
-                </div>
-                <div class="small" style="opacity:0.92;margin-top:6px;">Tự ưu tiên môn trượt (F) → bắt buộc trễ → đúng lộ trình CTĐT → gợi ý cải thiện kéo CPA &amp; tự chọn.</div>
+                <div class="hero-meta">${esc(state.nganh || 'Chưa chọn chương trình đào tạo')}</div>
+                <h1 class="hero-title">${!last ? 'Xếp tín chỉ' : state.hasPlan ? `Học xong vào ${esc(last.label)}` : `Còn cần ${need} tín chỉ`}</h1>
+                <div class="small" style="opacity:.92;margin-top:4px;">${last ? `Đã đạt ${sum.completed_credits ?? 0} TC, đang học ${studying} TC${state.hasPlan ? `, còn cần ${need} TC để đủ ${Number(profile?.programCredits) || 130}` : ''}. Kế hoạch đang xếp ${planned} TC trong ${state.semesters.length} kỳ.` : 'Chọn ngành để ứng dụng chia các môn còn lại vào từng học kỳ.'}</div>
+                ${state.semesters.length ? `<div class="plan-bars" role="list">${state.semesters.map((s, i) => `
+                    <button role="listitem" class="plan-bar ${state.open === i ? 'on' : ''}" data-bar="${i}" aria-label="${esc(s.label)}: ${s.credits} tín chỉ"><b class="tabular">${s.credits}</b><i style="height:${Math.max(4, Math.round((s.credits / top) * 54))}px"></i><span>${esc(s.label).replace(/^(HK \S+|Kỳ) /, '$1<br>')}</span></button>`).join('')}</div>` : ''}
             </section>
 
-            <!-- Controls -->
-            <section class="card stack" style="margin-bottom:16px;">
-                <div class="form-grid" style="align-items:end;">
-                    <div class="field">
-                        <label>Chương trình đào tạo (ngành học)</label>
-                        <select class="select" id="plProgramSel">
-                            <option value="">— Chỉ xếp môn trượt &amp; cải thiện —</option>
-                            ${programs.map((p) => `<option value="${esc(p.nganh)}" ${p.nganh === state.nganh ? 'selected' : ''}>${esc(p.nganh)} (${esc(p.khoa)})</option>`).join('')}
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label>Mục tiêu tín chỉ / kỳ chính: <strong class="tabular" id="plTargetLbl">${state.targetCredits} TC</strong></label>
-                        <input type="range" id="plTargetRange" min="12" max="24" step="1" value="${state.targetCredits}" />
-                        <div class="row" style="gap:6px;margin-top:4px;">
-                            ${[[15, 'Nhẹ (15)'], [18, 'Chuẩn (18)'], [22, 'Tăng tốc (22)']].map(([v, lbl]) => `
-                                <button type="button" class="chip ${state.targetCredits === v ? 'active' : ''}" data-pl-preset="${v}">${lbl}</button>
-                            `).join('')}
-                        </div>
-                    </div>
+            <details class="card plan-options" ${state.nganh && !state.guessed ? '' : 'open'}>
+                <summary><strong>Ngành và mức tín chỉ</strong><span class="small muted">${state.target} TC mỗi kỳ${state.summer ? ', có học hè' : ''}</span>${icon('chevron-down')}</summary>
+                ${state.guessed ? `<div class="warn-strip small">${icon('info')}<span>Đã chọn theo ngành trong hồ sơ của bạn. Hãy kiểm tra lại đúng khóa.</span></div>` : ''}
+                <div class="form-grid">
+                    <div class="field"><label for="plProgram">Chương trình đào tạo</label>
+                        <select class="select" id="plProgram"><option value="">Chưa chọn, chỉ gợi ý học lại và cải thiện</option>${programs.map((p) => `<option ${p.nganh === state.nganh ? 'selected' : ''} value="${esc(p.nganh)}">${esc(p.nganh)}</option>`).join('')}</select></div>
+                    <div class="field"><label for="plTarget">Mức mong muốn mỗi kỳ chính: <strong class="tabular" id="plTargetLbl">${state.target} TC</strong></label>
+                        <input type="range" id="plTarget" min="${limits.min}" max="${limits.max}" value="${state.target}">
+                        <span class="xs muted">Khóa của bạn được đăng ký ${limits.min} đến ${limits.max} TC mỗi học kỳ chính (${esc(limits.source)}). ${esc(limits.note)}</span></div>
                 </div>
-                <div class="row-between" style="flex-wrap:wrap;gap:10px;padding-top:6px;border-top:1px solid var(--border);">
-                    <label class="row small fw-600" style="cursor:pointer;">
-                        <input type="checkbox" id="chkPlSummer" ${state.includeSummer ? 'checked' : ''} />
-                        Xếp thêm Học kỳ Hè (tối đa 9 TC/kỳ hè)
-                    </label>
-                    <div class="row" style="gap:8px;">
-                        <button type="button" class="btn btn-primary btn-sm" id="btnAutoArrange">${icon('sparkles')} Tự động sắp xếp</button>
-                        <button type="button" class="btn btn-soft btn-sm" id="btnSavePlan">${icon('save')} Lưu kế hoạch</button>
-                        <button type="button" class="btn btn-success btn-sm" id="btnApplyNextSem">${icon('check')} Đưa Kỳ tới vào Bảng điểm</button>
-                    </div>
-                </div>
-                ${offlineMode ? `<div class="warn-strip xs">${icon('wifi-off')} Đang ngoại tuyến — hiển thị kế hoạch đã lưu và phân tích môn trượt/cải thiện từ dữ liệu trên máy.</div>` : ''}
-            </section>
+                <label class="plan-check small"><input type="checkbox" id="plSummer" ${state.summer ? 'checked' : ''}> Xếp thêm học kỳ hè, tối đa 9 TC${limits.summer ? ` (trường cho phép ${limits.summer} TC)` : ''}</label>
+            </details>
 
-            <!-- Summary KPIs -->
-            <section class="grid grid-4" style="margin-bottom:16px;">
-                <div class="kpi-card">
-                    <div class="kpi-label">TC đã tích lũy</div>
-                    <div class="kpi-val tabular" style="color:var(--green);">${sum.completed_credits ?? 0}</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-label">TC còn lại</div>
-                    <div class="kpi-val tabular" style="color:var(--accent-text);">${sum.remaining_credits ?? 0}</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-label">Học lại / Trễ</div>
-                    <div class="kpi-val tabular" style="color:${(sum.failed_count || 0) + (sum.overdue_count || 0) > 0 ? 'var(--red)' : 'var(--text)'};">${(sum.failed_count || 0) + (sum.overdue_count || 0)}</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-label">Tự chọn cần thêm</div>
-                    <div class="kpi-val tabular">${sum.elective_remaining_credits ?? 0}<span class="small muted"> TC</span></div>
-                </div>
-            </section>
+            ${offline ? `<div class="warn-strip small">${icon('wifi-off')}<span>Đang ngoại tuyến. Bạn vẫn sửa được kế hoạch đã lưu trên máy.</span></div>` : ''}
+            ${state.stale ? `<div class="warn-strip small plan-stale">${icon('info')}<span>Bạn đã sửa tay kế hoạch này nên mức mới chưa được áp dụng.</span><button class="btn btn-sm btn-soft" data-rearrange>Xếp lại</button></div>` : ''}
+            ${!state.hasPlan && state.nganh && !offline ? `<div class="warn-strip small">${icon('info')}<span>CTĐT khóa này chưa ghi học kỳ và chưa tách môn tự chọn, nên kế hoạch có thể dư môn. Thứ tự môn dựa theo khóa trước cùng ngành. Hãy gỡ môn bạn không học.</span></div>` : ''}
 
-            <div class="segmented" style="margin-bottom:14px;">
-                <button class="seg-btn ${state.tab === 'schedule' ? 'active' : ''}" data-ptab="schedule">${icon('calendar-range')} Bảng xếp tín chỉ (${state.semesters.length} kỳ)</button>
-                <button class="seg-btn ${state.tab === 'recommend' ? 'active' : ''}" data-ptab="recommend">${icon('lightbulb')} Gợi ý môn học</button>
+            <div class="row-between plan-head">
+                <div class="segmented">
+                    <button class="seg-btn ${state.tab === 'schedule' ? 'active' : ''}" data-ptab="schedule">Kế hoạch</button>
+                    <button class="seg-btn ${state.tab === 'recommend' ? 'active' : ''}" data-ptab="recommend">Gợi ý môn</button>
+                </div>
+                <div class="row">
+                    ${state.undo ? `<button class="btn btn-outline btn-sm" id="plUndo">${icon('undo-2')} Hoàn tác</button>` : ''}
+                    <button class="btn btn-soft btn-sm" data-rearrange>${icon('refresh-cw')} Xếp lại</button>
+                </div>
             </div>
-
-            ${state.loading ? `<div class="card empty-state"><p>Đang phân tích CTĐT và tối ưu sắp xếp tín chỉ...</p></div>` : ''}
-
-            ${!state.loading && state.tab === 'schedule' ? `
-                <div class="row-between" style="margin-bottom:10px;">
-                    <span class="xs muted">Dùng nút ← / → để chuyển môn giữa các kỳ và cân bằng tải tín chỉ.</span>
-                    <button type="button" class="btn btn-outline btn-sm" id="btnAddSemSlot">${icon('plus')} Thêm kỳ mới</button>
-                </div>
-                ${state.semesters.length ? `
-                    <div class="grid grid-2" style="gap:14px;">
-                        ${state.semesters.map((sem, si) => {
-                            const cr = Number(sem.credits) || 0;
-                            const cap = sem.is_summer ? 9 : state.targetCredits;
-                            const meta = loadStatusMeta(cr, sem.is_summer);
-                            const pct = Math.min(100, Math.round((cr / Math.max(1, sem.is_summer ? 9 : 24)) * 100));
-                            return `
-                                <div class="planner-sem-card">
-                                    <div class="row-between">
-                                        <div>
-                                            <div class="row">
-                                                <button class="btn btn-outline btn-sm" data-slot="${si}" data-step="-1" ${!si?'disabled':''}>↑</button>
-                                                <button class="btn btn-outline btn-sm" data-slot="${si}" data-step="1" ${si===state.semesters.length-1?'disabled':''}>↓</button>
-                                                <button class="btn btn-soft btn-sm" data-slot="${si}" data-step="0">Đổi tên</button>
-                                                <button class="btn btn-danger btn-sm" data-slot="${si}" data-step="delete">Xóa kỳ</button>
-                                            </div>
-                                            <div class="fw-800">${esc(sem.label)} ${sem.is_summer ? '<span class="badge badge-yellow" style="font-size:10px;">Hè</span>' : ''}</div>
-                                            <div class="xs muted tabular">${(sem.courses || []).length} học phần · Mục tiêu ≤ ${cap} TC</div>
-                                        </div>
-                                        <div class="row" style="gap:6px;">
-                                            <span class="badge ${meta.cls === 'over' ? 'badge-red' : (meta.cls === 'heavy' ? 'badge-orange' : (meta.cls === 'ideal' ? 'badge-green' : 'badge-muted'))} tabular">${cr} TC · ${meta.label}</span>
-                                        </div>
-                                    </div>
-                                    <div class="load-meter"><div class="load-fill ${meta.cls}" style="width:${pct}%;"></div></div>
-                                    <div class="stack" style="gap:6px;">
-                                        ${(sem.courses || []).map((c, ci) => `
-                                            <div class="planner-course-row">
-                                                <div style="min-width:0;flex:1;">
-                                                    <div class="row" style="gap:6px;">
-                                                        <span class="priority-tag ${priorityClass(c.priority)}">${esc(c.tag || 'Môn')}</span>
-                                                        <button class="btn btn-soft btn-sm" style="white-space:normal;text-align:left" data-edit-course="${si}|${ci}">${esc(c.ten_mon)} ✎</button>
-                                                    </div>
-                                                    <div class="xs muted tabular">${c.ma_hp ? `${esc(c.ma_hp)} · ` : ''}${c.tin_chi} TC</div>
-                                                </div>
-                                                <div class="row" style="gap:3px;flex-shrink:0;">
-                                                    <button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;" data-mv="${si}|${ci}|-1" ${si === 0 ? 'disabled' : ''} title="Chuyển về kỳ trước">←</button>
-                                                    <button type="button" class="btn btn-outline btn-sm" style="padding:2px 6px;" data-mv="${si}|${ci}|1" ${si === state.semesters.length - 1 ? 'disabled' : ''} title="Chuyển sang kỳ sau">→</button>
-                                                    <button type="button" class="btn btn-danger btn-sm" style="padding:2px 6px;" data-rm="${si}|${ci}" title="Gỡ khỏi kỳ">×</button>
-                                                </div>
-                                            </div>
-                                        `).join('') || `<div class="xs muted" style="padding:8px 0;">Chưa có môn nào trong kỳ này.</div>`}
-                                    </div>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                ` : `
-                    <div class="card empty-state">
-                        <div class="empty-icon">${icon('sliders-horizontal')}</div>
-                        <h4>Chưa có kế hoạch sắp xếp tín chỉ</h4>
-                        <p>Chọn ngành học của bạn rồi nhấn <strong>Tự động sắp xếp</strong> để hệ thống chia đều tín chỉ các kỳ còn lại.</p>
-                    </div>
-                `}
-            ` : ''}
-
-            ${!state.loading && state.tab === 'recommend' ? `
+            ${state.loading ? '<div class="card empty-state"><p>Đang xếp môn vào các học kỳ.</p></div>' : state.tab === 'schedule' ? `
                 <div class="stack">
-                    ${recGroups.map((g, gi) => `
-                        <div class="card">
-                            <div class="card-title"><span>${esc(g.title)} (${g.items.length})</span></div>
-                            ${g.items.length ? `
-                                <div class="stack" style="gap:8px;">
-                                    ${g.items.map((it, ii) => `
-                                        <div class="planner-course-row">
-                                            <div style="min-width:0;flex:1;">
-                                                <div class="row" style="gap:6px;">
-                                                    <span class="priority-tag ${priorityClass(it.priority)}">${esc(it.tag || 'Gợi ý')}</span>
-                                                    <strong class="small">${esc(it.ten_mon)}</strong>
-                                                    <span class="xs muted tabular">${it.tin_chi} TC</span>
-                                                </div>
-                                                <div class="xs muted">${esc(it.reason || '')}</div>
-                                            </div>
-                                            <button type="button" class="btn btn-soft btn-sm" data-rec-add="${gi}|${ii}" style="flex-shrink:0;">+ Xếp Kỳ tới</button>
-                                        </div>
-                                    `).join('')}
-                                </div>
-                            ` : `<p class="xs muted" style="margin:0;">${esc(g.empty)}</p>`}
-                        </div>
-                    `).join('')}
-                </div>
-            ` : ''}
-        `;
-        if (state.loading) {
-            container.querySelectorAll('input, select, button').forEach(el => { el.disabled = true; });
-        }
+                    ${state.semesters.map(semesterCard).join('') || `<div class="card empty-state"><div class="empty-icon">${icon('sliders-horizontal')}</div><h4>Chưa có kế hoạch</h4><p>Chọn ngành ở trên, hoặc thêm một học kỳ rồi tự xếp môn.</p></div>`}
+                    <div class="row">
+                        <button class="btn btn-outline btn-sm" id="plAddSem">${icon('plus')} Thêm học kỳ</button>
+                        ${first?.courses?.length && term ? `<button class="btn btn-outline btn-sm" id="plApply">${icon('graduation-cap')} Đưa ${esc(first.label)} vào bảng điểm</button>` : ''}
+                    </div>
+                    <p class="xs muted" style="margin:0;">Kế hoạch tự lưu trên máy. Trước khi đăng ký, hãy xem học phần nào thật sự được mở trong thông báo của trường.</p>
+                </div>` : `
+                <div class="stack">${recGroups().map((g, gi) => `
+                    <details class="card plan-sem" ${gi < 3 && g.items.length ? 'open' : ''}>
+                        <summary><span class="plan-sem-name">${esc(g.title)}</span><strong class="tabular plan-sem-cr">${g.items.length} môn</strong>${icon('chevron-down')}</summary>
+                        <ul class="plan-list">${g.items.map((it, ii) => {
+                            const at = state.semesters.find((s) => (s.courses || []).some((c) => keyOf(c) === keyOf(it)));
+                            return `<li><div class="plan-course"><strong>${esc(it.ten_mon)}</strong><span class="xs muted">${Number(it.tin_chi)} TC. ${esc(it.reason || '')}</span></div>${at ? `<span class="badge badge-blue">${esc(at.label)}</span>` : `<button class="btn btn-soft btn-sm" data-rec="${gi}|${ii}">Thêm</button>`}</li>`;
+                        }).join('') || `<li class="small muted">${esc(g.empty)}</li>`}</ul>
+                    </details>`).join('')}</div>`}`;
+        if (state.loading) container.querySelectorAll('input, select, button').forEach((el) => { el.disabled = true; });
         renderIcons(container);
+        wire(first);
+    }
 
-        container.querySelector('#plProgramSel').onchange = async (e) => {
-            state.nganh = e.target.value;
-            if (state.nganh) {
-                profile.programId = state.nganh;
-                await putItem('student_profile', profile, true);
-            }
+    function wire(first) {
+        const on = (sel, fn, ev = 'onclick') => container.querySelectorAll(sel).forEach((el) => { el[ev] = () => fn(el); });
+        const nums = (s) => s.split('|').map(Number);
+        on('#plProgram', async (el) => {
+            if (state.edited && !(await confirmDialog('Đổi ngành', 'Đổi ngành sẽ xếp lại toàn bộ kế hoạch bạn đã sửa.', 'Đổi và xếp lại'))) { el.value = state.nganh; return; }
+            state.nganh = el.value;
+            state.guessed = false;
+            profile.programId = el.value;
+            await putItem('student_profile', profile, true);
             await fetchPlan(true);
-        };
-        const rng = container.querySelector('#plTargetRange');
-        rng.oninput = () => {
-            state.targetCredits = Number(rng.value) || 18;
-            container.querySelector('#plTargetLbl').textContent = `${state.targetCredits} TC`;
-        };
-        rng.onchange = () => fetchPlan(true);
-        container.querySelectorAll('[data-pl-preset]').forEach((b) => {
-            b.onclick = () => {
-                state.targetCredits = Number(b.dataset.plPreset);
-                fetchPlan(true);
-            };
+        }, 'onchange');
+        const range = container.querySelector('#plTarget');
+        range.oninput = () => { state.target = Number(range.value); container.querySelector('#plTargetLbl').textContent = `${state.target} TC`; };
+        range.onchange = optionsChanged;
+        on('#plSummer', (el) => { state.summer = el.checked; optionsChanged(); }, 'onchange');
+        on('[data-rearrange]', async () => {
+            if (state.edited && !(await confirmDialog('Xếp lại kế hoạch', 'Các chỉnh sửa tay sẽ được thay bằng kế hoạch mới. Bạn vẫn bấm Hoàn tác được.', 'Xếp lại'))) return;
+            toast(await fetchPlan(true) ? 'Đã xếp lại kế hoạch.' : 'Không kết nối được máy chủ, kế hoạch giữ nguyên.', offline ? 'warning' : 'success');
         });
-        container.querySelector('#chkPlSummer').onchange = (e) => {
-            state.includeSummer = e.target.checked;
-            fetchPlan(true);
-        };
-        container.querySelector('#btnAutoArrange').onclick = async () => {
-            if (await fetchPlan(true)) toast('Đã tự động sắp xếp tín chỉ cân bằng!', 'success');
-            else toast('Không xếp được tín chỉ. Kế hoạch hiện tại được giữ nguyên.', 'warning');
-        };
-        container.querySelector('#btnSavePlan').onclick = () => persistPlan();
-        container.querySelector('#btnApplyNextSem').onclick = async () => {
-            const first = state.semesters[0];
-            if (!first || !(first.courses || []).length || !curSem) {
-                toast('Chưa có học phần nào trong Kỳ tới để đưa vào Bảng điểm.', 'warning');
-                return;
-            }
-            const fresh = await getAll('student_courses');
-            let added = 0;
-            for (const c of first.courses) {
-                const dup = fresh.some((x) =>
-                    x.semesterId === curSem.semesterId
-                    && ((c.ma_hp && x.courseCode === c.ma_hp) || (x.courseName || '').toLowerCase() === (c.ten_mon || '').toLowerCase())
-                );
-                if (dup) continue;
-                await putItem('student_courses', {
-                    recordId: uid('sc'),
-                    semesterId: curSem.semesterId,
-                    academicYear: curSem.academicYear,
-                    semesterType: curSem.semesterType,
-                    courseCode: c.ma_hp || '',
-                    courseName: c.ten_mon,
-                    credits: Number(c.tin_chi) || 3,
-                    score10: null,
-                    letterGrade: '',
-                    gradePoint: null,
-                    courseStatus: 'in_progress',
-                    attemptNumber: 1,
-                    source: 'credit_planner',
-                });
-                added += 1;
-            }
-            toast(`Đã thêm ${added} môn từ "${first.label}" vào ${semesterShortLabel(curSem)}!`, 'success');
-            if (added > 0) navigate('grades');
-        };
-        container.querySelectorAll('[data-ptab]').forEach((b) => {
-            b.onclick = () => { state.tab = b.dataset.ptab; paint(); };
-        });
-        const addSlot = container.querySelector('#btnAddSemSlot');
-        if (addSlot) {
-            addSlot.onclick = () => {
-                state.semesters.push({
-                    id: uid('ps'),
-                    label: `Kỳ +${state.semesters.length + 1}`,
-                    is_summer: false,
-                    cap: state.targetCredits,
-                    courses: [],
-                    credits: 0,
-                });
-                paint();
-            };
-        }
-        container.querySelectorAll('[data-slot]').forEach(btn => btn.onclick = () => {
-            const i = +btn.dataset.slot, step = btn.dataset.step, slots = state.semesters;
-            if (step === 'delete') {
-                if (!confirm(`Xóa ${slots[i].label} cùng ${slots[i].courses.length} môn khỏi kế hoạch? Bảng điểm được giữ nguyên.`)) return;
-                slots.splice(i,1);
-            } else if (step === '0') {
-                const name = prompt('Tên học kỳ', slots[i].label)?.trim();
-                if (!name) return;
-                slots[i].label = name;
-            } else {
-                const j = i + Number(step);
-                [slots[i],slots[j]] = [slots[j],slots[i]];
-            }
+        on('#plUndo', async () => { Object.assign(state, state.undo, { undo: null }); await save(); paint(); });
+        on('[data-ptab]', (el) => { state.tab = el.dataset.ptab; paint(); });
+        on('[data-bar]', (el) => {
+            state.tab = 'schedule';
+            state.open = Number(el.dataset.bar);
             paint();
+            container.querySelector(`[data-sem="${state.open}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         });
-        container.querySelectorAll('[data-edit-course]').forEach(btn => btn.onclick = () => {
-            const [i,j] = btn.dataset.editCourse.split('|').map(Number);
-            const sem = state.semesters[i], c = sem.courses[j];
-            openModal({title:'Sửa học phần trong kế hoạch', html:`<form class="stack" id="planEdit">
-                <label>Mã HP<input class="input" name="code" value="${esc(c.ma_hp||'')}"></label>
-                <label>Tên môn<input class="input" required name="subject" value="${esc(c.ten_mon)}"></label>
-                <label>Tín chỉ<input class="input" required name="credits" type="number" min="0" max="60" value="${Number(c.tin_chi)}"></label>
-                <button class="btn btn-primary">Cập nhật</button></form>`,onMount(root){
-                root.querySelector('#planEdit').onsubmit = e => {
+        on('details[data-sem]', (el) => {
+            if (el.open) {
+                state.open = Number(el.dataset.sem);
+                container.querySelectorAll('details[data-sem]').forEach((d) => { if (d !== el) d.open = false; });
+            } else if (state.open === Number(el.dataset.sem)) state.open = -1;
+            container.querySelectorAll('[data-bar]').forEach((b) => b.classList.toggle('on', Number(b.dataset.bar) === state.open));
+        }, 'ontoggle');
+        on('[data-mv]', (el) => edit(() => {
+            const [si, ci, dir] = nums(el.dataset.mv);
+            const [c] = state.semesters[si].courses.splice(ci, 1);
+            state.semesters[si + dir].courses.push(c);
+            toast(`Đã chuyển ${c.ten_mon} sang ${state.semesters[si + dir].label}.`, 'success');
+        }));
+        on('[data-course]', (el) => courseForm(...nums(el.dataset.course)));
+        on('[data-add]', (el) => courseForm(Number(el.dataset.add), -1));
+        on('[data-copy]', async (el) => {
+            const s = state.semesters[Number(el.dataset.copy)];
+            const text = [`Đăng ký ${s.label} (${s.credits} TC)`, ...s.courses.map((c) => [c.ma_hp, c.ten_mon, `${c.tin_chi} TC`].filter(Boolean).join('\t'))].join('\n');
+            try { await navigator.clipboard.writeText(text); toast('Đã sao chép. Dán vào ghi chú để mở khi đăng ký.', 'success'); } catch { openModal({ title: `Danh sách ${s.label}`, html: `<textarea class="textarea" rows="10" readonly>${esc(text)}</textarea>` }); }
+        });
+        on('[data-del]', (el) => {
+            const s = state.semesters[Number(el.dataset.del)];
+            edit(() => { state.semesters.splice(Number(el.dataset.del), 1); state.open = 0; toast(`Đã xóa ${s.label}. Bấm Hoàn tác nếu xóa nhầm.`, 'success'); });
+        });
+        on('#plAddSem', () => edit(() => {
+            const prev = [...state.semesters].reverse().find((s) => !s.is_summer && s.academic_year);
+            const t = prev ? nextTerm({ academicYear: prev.academic_year, semesterType: prev.semester_type }) : term;
+            state.semesters.push({ id: uid('ps'), label: t ? `HK ${t.type} ${t.academicYear.slice(2, 4)}–${t.academicYear.slice(7)}` : `Kỳ +${state.semesters.length + 1}`, academic_year: t?.academicYear, semester_type: t?.type, is_summer: false, courses: [], credits: 0 });
+            state.open = state.semesters.length - 1;
+        }));
+        on('[data-rec]', (el) => {
+            const [gi, ii] = nums(el.dataset.rec);
+            const item = recGroups()[gi].items[ii];
+            edit(() => {
+                if (!state.semesters.length) state.semesters.push({ id: uid('ps'), label: term ? `HK ${term.type} ${term.academicYear.slice(2, 4)}–${term.academicYear.slice(7)}` : 'Kỳ tới', academic_year: term?.academicYear, semester_type: term?.type, is_summer: false, courses: [], credits: 0 });
+                state.semesters[0].courses.push({ ...item });
+                toast(`Đã thêm ${item.ten_mon} vào ${state.semesters[0].label}.`, 'success');
+            });
+        });
+        on('#plApply', () => applyToTranscript(first));
+    }
+
+    function courseForm(si, ci) {
+        const sem = state.semesters[si];
+        const c = ci >= 0 ? sem.courses[ci] : { ma_hp: '', ten_mon: '', tin_chi: 3 };
+        openModal({
+            title: ci >= 0 ? 'Học phần trong kế hoạch' : `Thêm môn vào ${sem.label}`,
+            html: `<form class="stack" id="planEdit">
+                ${c.reason ? `<p class="small muted" style="margin:0;">${esc(c.reason)}</p>` : ''}
+                <div class="field"><label for="peName">Tên môn</label><input class="input" id="peName" required value="${esc(c.ten_mon)}"></div>
+                <div class="form-grid"><div class="field"><label for="peCode">Mã học phần</label><input class="input" id="peCode" value="${esc(c.ma_hp || '')}"></div>
+                <div class="field"><label for="peCr">Tín chỉ</label><input class="input" id="peCr" required type="number" min="0" max="20" value="${Number(c.tin_chi)}"></div></div>
+                <div class="field"><label for="peSem">Học kỳ</label><select class="select" id="peSem">${state.semesters.map((s, i) => `<option value="${i}" ${i === si ? 'selected' : ''}>${esc(s.label)}, đang có ${s.credits} TC</option>`).join('')}</select></div>
+                <div class="row-between">${ci >= 0 ? `<button type="button" class="btn btn-danger btn-sm" id="peDel">${icon('trash-2')} Gỡ khỏi kế hoạch</button>` : '<span></span>'}<button class="btn btn-primary">Lưu</button></div></form>`,
+            onMount(root) {
+                root.querySelector('#planEdit').onsubmit = (e) => {
                     e.preventDefault();
-                    const f = new FormData(e.target);
-                    if (!f.get('subject').trim()) return;
-                    Object.assign(c,{ma_hp:f.get('code').trim(),ten_mon:f.get('subject').trim(),tin_chi:+f.get('credits')});
-                    recalcSem(sem);
+                    const next = { ...c, ten_mon: root.querySelector('#peName').value.trim(), ma_hp: root.querySelector('#peCode').value.trim(), tin_chi: Number(root.querySelector('#peCr').value) };
+                    const to = Number(root.querySelector('#peSem').value);
+                    if (!next.ten_mon) return;
+                    const at = state.semesters.find((s, i) => (s.courses || []).some((x, j) => keyOf(x) === keyOf(next) && !(i === si && j === ci)));
+                    if (at) { toast(`${next.ten_mon} đã có trong ${at.label}.`, 'warning'); return; }
                     closeModal();
-                    paint();
+                    edit(() => {
+                        if (ci < 0) state.semesters[to].courses.push(next);
+                        else if (to === si) sem.courses[ci] = next;
+                        else { sem.courses.splice(ci, 1); state.semesters[to].courses.push(next); }
+                        state.open = to;
+                    });
                 };
-            }});
+                const del = root.querySelector('#peDel');
+                if (del) del.onclick = () => { closeModal(); edit(() => { sem.courses.splice(ci, 1); }); };
+            },
         });
-        container.querySelectorAll('[data-mv]').forEach((btn) => {
-            btn.onclick = () => {
-                const [si, ci, dir] = btn.dataset.mv.split('|').map(Number);
-                const target = si + dir;
-                if (target < 0 || target >= state.semesters.length) return;
-                const [moved] = state.semesters[si].courses.splice(ci, 1);
-                if (!moved) return;
-                state.semesters[target].courses.push(moved);
-                recalcSem(state.semesters[si]);
-                recalcSem(state.semesters[target]);
-                paint();
-            };
-        });
-        container.querySelectorAll('[data-rm]').forEach((btn) => {
-            btn.onclick = () => {
-                const [si, ci] = btn.dataset.rm.split('|').map(Number);
-                state.semesters[si].courses.splice(ci, 1);
-                recalcSem(state.semesters[si]);
-                paint();
-            };
-        });
-        container.querySelectorAll('[data-rec-add]').forEach((btn) => {
-            btn.onclick = () => {
-                const [gi, ii] = btn.dataset.recAdd.split('|').map(Number);
-                const item = recGroups[gi]?.items[ii];
-                if (item) addCourseToSemester(item, 0);
-            };
-        });
+    }
+
+    async function applyToTranscript(first) {
+        const year = first.academic_year || term.academicYear;
+        const type = first.semester_type || term.type;
+        if (!(await confirmDialog(`Đưa ${first.label} vào bảng điểm`, `${first.courses.length} môn sẽ được thêm vào bảng điểm học kỳ đó ở trạng thái đang học. Học kỳ hiện tại không đổi.`, 'Thêm vào bảng điểm'))) return;
+        const sem = await ensureSemesterExists(year, type);
+        const had = (await getAll('student_courses')).filter((x) => x.semesterId === sem.semesterId);
+        let added = 0;
+        for (const c of first.courses) {
+            if (had.some((x) => (c.ma_hp && x.courseCode === c.ma_hp) || (x.courseName || '').toLowerCase() === c.ten_mon.toLowerCase())) continue;
+            await putItem('student_courses', {
+                recordId: uid('sc'), semesterId: sem.semesterId, academicYear: sem.academicYear, semesterType: sem.semesterType,
+                courseCode: c.ma_hp || '', courseName: c.ten_mon, credits: Number(c.tin_chi) || 3, score10: null, letterGrade: '', gradePoint: null,
+                courseStatus: 'in_progress', attemptNumber: c.priority === 1 || c.priority === 4 ? 2 : 1, source: 'credit_planner',
+            });
+            added += 1;
+        }
+        toast(added ? `Đã thêm ${added} môn vào ${semesterShortLabel(sem)}.` : `Các môn này đã có trong ${semesterShortLabel(sem)}.`, 'success');
+        if (added) navigate('grades');
     }
 
     await fetchPlan(!Array.isArray(savedPlan?.semesters));

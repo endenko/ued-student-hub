@@ -24,6 +24,8 @@ aliases:
 | Bảng điểm: lỗi nhập, học cải thiện, đường tới mục tiêu | không có, tính ở trình duyệt | `hub/grade-insights.js`, `views/grades.js`, `views/simulator.js` |
 | Dán bảng điểm từ QLHT, Excel | không có | `hub/transcript-import.js`, `hub/table-file.js`, `views/grade-forms.js` |
 | Trợ lý hiểu câu hỏi về điểm và lịch | không có, trả lời trên máy | `hub/assistant-brain.js` (ý định), `hub/knowledge.js` (tìm trong `data/faq.json`) |
+| Lịch 7 ngày tới, buổi kế tiếp, đếm ngày | không có | `hub/agenda.js` (tính), `hub/agenda-view.js` (vẽ), dùng ở `views/dashboard.js`, `timetable.js`, `exams.js` |
+| Xếp tín chỉ, nhận ngành, trần tín chỉ theo khóa | `api_v2.py` (`academic_planner_recommend`, `_credit_limits`) | `hub/study-path.js`, `views/credit-planner.js`, `views/roadmap.js` |
 | Tính mức học vụ | không có, tính ở trình duyệt | `hub/risk-engine.js` |
 | Thẻ, biểu đồ dùng chung | | `hub/portal-ui.js`, `css/portal.css` |
 | Giới hạn số lần gọi | `limits_config.py` | `device.js` |
@@ -52,3 +54,7 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
 - Băm mật khẩu có hàng chờ riêng, để lúc đông người đăng nhập các trang khác không chậm.
 - Kết quả đo tải và cách chạy lại nằm ở `deploy/aws/hub/README.md`.
 - Cách chạy rẻ nhất: `deploy/vps` (Lightsail hoặc VPS Việt Nam, 2 nhân 2 GB), kèm sao lưu mỗi đêm và khôi phục.
+- Ngày luôn lấy bằng `localIso` trong `hub/agenda.js`. `toISOString` lùi một ngày trước 7 giờ sáng ở Việt Nam.
+- Trần đăng ký: khóa 2021 đến 2024 từ 10 đến 25 TC, khóa 2025 trở đi từ 8 đến 20 TC, xem [[quy-che-nguon]]. CTĐT khóa 2024 không ghi học kỳ và chưa tách tự chọn, nên thứ tự môn mượn của khóa trước cùng ngành và trang có ghi rõ điều đó.
+- Kế hoạch tín chỉ tự lưu. Đổi mức tín chỉ không ghi đè phần sinh viên đã sửa tay.
+- Kiểm tra trình duyệt: `tests/browser_plan.js` chạy với đồng hồ cố định ở tuần 9 của học kỳ.

@@ -1,6 +1,7 @@
 /** Mô-đun 5: Điểm thi cần đạt cho từng môn đang học, gắn với lịch thi và thời khóa biểu. */
 import { getAll, getCurrentSemester, getProfile, putItem } from '../db.js';
 import { calculateAcademicStats, currentWeekNumber, formatVnNumber, ruleForCohort, shortDayLabel } from '../calc-engine.js';
+import { localIso } from './agenda.js';
 import { esc, formatCountdown, icon, renderIcons, semesterFullLabel, toast } from '../ui.js';
 import { dateVn } from './data.js';
 import { examTargets } from './exam-target.js';
@@ -16,7 +17,7 @@ export async function renderTargets(root, navigate) {
     const [all, profile, sem, exams, classes] = await Promise.all([getAll('student_courses'), getProfile(), getCurrentSemester(), getAll('examinations'), getAll('timetables')]);
     const rule = ruleForCohort(profile.cohort);
     const options = { cohort: profile.cohort, programCredits: profile.programCredits || 130 };
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localIso();
     const week = currentWeekNumber(sem?.weekStartDate);
     const info = (c) => ({
         exam: exams.filter((e) => e.semesterId === c.semesterId && match(e, c) && e.examDate >= today && e.status === 'upcoming' && e.examType !== 'Giữa kỳ').sort((a, b) => a.examDate.localeCompare(b.examDate))[0],

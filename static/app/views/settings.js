@@ -27,28 +27,23 @@ export async function renderSettings(container, navigate) {
                     <div class="hero-meta">${esc(profile?.university || 'UED')} · ${esc(profile?.cohort || 'K2024')}</div>
                     <h1 class="hero-title">${esc(profile?.fullName || 'Sinh viên UED')}</h1>
                 </div>
-                <span class="badge badge-yellow">${icon('shield-check')} Local-first</span>
+                <span class="badge badge-yellow">${icon('shield-check')} Lưu trên máy</span>
             </div>
             <div class="small" style="opacity:0.9;margin-top:6px;">Mặc định lưu trên thiết bị. Chỉ gửi bản sao lên Atlas khi bạn chọn sao lưu cá nhân.</div>
         </section>
 
-        <div class="row" style="margin-bottom:16px;flex-wrap:wrap">
-            <button class="btn btn-soft" data-go="conduct">Phiếu rèn luyện</button>
-            <button class="btn btn-soft" data-go="news">Tin tức UED</button>
-            <button class="btn btn-soft" data-go="portfolio">Hồ sơ năng lực</button>
-        </div>
-        <!-- Quick Nav Cards for Mobile -->
-        <div class="grid grid-3" style="margin-bottom:16px;gap:10px;">
-            <button class="kpi-card" data-go="ocr"><div class="kpi-label">${icon('scan-text')} OCR thông minh</div><div class="xs muted">TKB, lịch thi, bảng điểm, CPA</div></button>
-            <button class="kpi-card" data-go="semesters"><div class="kpi-label">${icon('layers')} Quản lý học kỳ</div><div class="xs muted">Năm học &amp; tuần bắt đầu</div></button>
-            <button class="kpi-card" data-go="simulator"><div class="kpi-label">${icon('calculator')} Tính điểm dự kiến</div><div class="xs muted">What-if &amp; tốt nghiệp</div></button>
-            <button class="kpi-card" data-go="roadmap"><div class="kpi-label">${icon('map')} Tiến độ CTĐT</div><div class="xs muted">Bắt buộc &amp; tự chọn</div></button>
-            <button class="kpi-card" data-go="catalog"><div class="kpi-label">${icon('book-open')} Danh mục học phần</div><div class="xs muted">Tra cứu toàn UED</div></button>
-            <button class="kpi-card" data-go="reminders"><div class="kpi-label">${icon('bell')} Nhắc nhở học tập</div><div class="xs muted">Bài tập &amp; hạn chót</div></button>
-            <button class="kpi-card" data-go="study"><div class="kpi-label">${icon('timer')} Tự học 40-20 &amp; Thẻ nhớ</div><div class="xs muted">Focus Lock, chuyên cần, học phí</div></button>
-            <button class="kpi-card" data-go="campus"><div class="kpi-label">${icon('map-pin')} Bản đồ &amp; Phòng học UED</div><div class="xs muted">459 Tôn Đức Thắng · giải mã phòng</div></button>
-            <button class="kpi-card" data-go="planner"><div class="kpi-label">${icon('sliders-horizontal')} Xếp tín chỉ &amp; Gợi ý môn</div><div class="xs muted">Cân bằng tải học kỳ CTĐT</div></button>
-        </div>
+        <nav class="me-links" aria-label="Các trang khác">
+            <button data-go="conduct"><span class="ag-icon">${icon('clipboard-check')}</span><span><strong>Điểm rèn luyện</strong><span class="xs muted">Phiếu tự đánh giá</span></span></button>
+            <button data-go="portfolio"><span class="ag-icon">${icon('id-card')}</span><span><strong>Hồ sơ và CV</strong><span class="xs muted">Hoạt động, minh chứng</span></span></button>
+            <button data-go="semesters"><span class="ag-icon">${icon('layers')}</span><span><strong>Học kỳ</strong><span class="xs muted">Năm học, tuần bắt đầu</span></span></button>
+            <button data-go="roadmap"><span class="ag-icon">${icon('map')}</span><span><strong>Tiến độ học tập</strong><span class="xs muted">Môn đã đạt, còn thiếu</span></span></button>
+            <button data-go="catalog"><span class="ag-icon">${icon('book-open')}</span><span><strong>Danh mục học phần</strong><span class="xs muted">Tra cứu toàn trường</span></span></button>
+            <button data-go="reminders"><span class="ag-icon">${icon('bell')}</span><span><strong>Nhắc nhở</strong><span class="xs muted">Bài tập, hạn nộp</span></span></button>
+            <button data-go="study"><span class="ag-icon">${icon('timer')}</span><span><strong>Tự học</strong><span class="xs muted">Bấm giờ, chuyên cần, học phí</span></span></button>
+            <button data-go="campus"><span class="ag-icon">${icon('map-pin')}</span><span><strong>Bản đồ, phòng học</strong><span class="xs muted">459 Tôn Đức Thắng</span></span></button>
+            <button data-go="ocr"><span class="ag-icon">${icon('scan-text')}</span><span><strong>Quét ảnh</strong><span class="xs muted">Lịch học, lịch thi, bảng điểm</span></span></button>
+            <button data-go="news"><span class="ag-icon">${icon('newspaper')}</span><span><strong>Tin tức UED</strong><span class="xs muted">Thông báo của trường</span></span></button>
+        </nav>
 
         <div class="grid grid-2">
             <!-- Profile Form -->

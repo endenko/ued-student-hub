@@ -7,10 +7,12 @@ import {
     calculateAcademicStats, currentWeekNumber, formatVnNumber,
     toMinutes, vnDayFromDate, weekdayLabel,
 } from '../calc-engine.js';
-import { esc, formatCountdown, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
+import { esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
 import { decodeUedRoom } from '../ued-campus.js';
 import { assessRisk } from '../hub/risk-engine.js';
 import { initials } from '../hub/session.js';
+import { buildAgenda, dayTitle, lastClassWeek, localIso, nextClass, vnDate } from '../hub/agenda.js';
+import { agendaDay, agendaRow, markClashes } from '../hub/agenda-view.js';
 import { latestNotice } from '../hub/support.js';
 
 let miniChart = null;
@@ -28,9 +30,9 @@ export async function renderDashboard(container, navigate) {
         getAll('attendance_logs'),
     ]);
 
-    const todayIso = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+    const todayIso = localIso();
     const todayStudyMins = (studySessions || [])
-        .filter((s) => String(s.completedAt || '').slice(0, 10) === todayIso)
+        .filter((s) => s.completedAt && localIso(new Date(s.completedAt)) === todayIso)
         .reduce((acc, s) => acc + (Number(s.durationMin) || 0), 0);
     const riskyAtt = (attLogs || []).filter((l) => {
         const maxA = Math.max(1, Math.floor((Number(l.totalPeriods) || (Number(l.credits) || 3) * 15) * 0.2));
@@ -84,19 +86,14 @@ export async function renderDashboard(container, navigate) {
     }).join('');
     const pinPct = Math.max(0, Math.min(100, ((nowMin - startWindow) / spanWindow) * 100));
 
-    // Upcoming exams (next 30 days, highlight <=7 days)
-    const semExams = (sem ? examsAll.filter((e) => e.semesterId === sem.semesterId) : examsAll)
-        .filter((e) => e.status !== 'completed' && e.examDate)
-        .map((e) => ({ ...e, cd: formatCountdown(e.examDate, e.startTime) }))
-        .filter((e) => !e.cd.past)
-        .sort((a, b) => (a.examDate + (a.startTime || '')).localeCompare(b.examDate + (b.startTime || '')))
-        .slice(0, 4);
-
-    // Pending reminders
-    const pendingRem = reminders
-        .filter((r) => !r.isCompleted)
-        .sort((a, b) => String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')))
-        .slice(0, 4);
+    const agenda = buildAgenda({ classes: classesAll, exams: examsAll, reminders, sem, now });
+    agenda.days.forEach((d) => { d.items = markClashes(d.items); });
+    const today = agenda.days.find((d) => d.date === todayIso)?.items || [];
+    const count = (kind, word) => { const n = today.filter((x) => x.kind === kind && !x.past).length; return n ? `${n} ${word}` : ''; };
+    const todayLine = [count('class', 'buổi học'), count('exam', 'môn thi'), count('task', 'hạn nộp')].filter(Boolean).join(', ');
+    const upcoming = nextClass(classesAll, sem, now);
+    const finished = semClasses.length > 0 && !upcoming && weekNum > lastClassWeek(classesAll, sem);
+    const nextExam = agenda.open.find((x) => x.kind === 'exam');
 
     // Onboarding checklist
     const checks = [
@@ -120,6 +117,7 @@ export async function renderDashboard(container, navigate) {
                 <div>
                     <div class="hero-meta">${esc(weekdayLabel(todayVn))}, ${esc(dateStr)} · Tuần ${weekNum} · ${esc(semesterFullLabel(sem))}</div>
                     <h1 class="hero-title">Hôm nay</h1>
+                    <div class="small" style="opacity:.92;">${todayLine ? `Còn ${todayLine}` : today.length ? 'Đã xong việc của hôm nay' : 'Không có lịch hôm nay'}</div>
                 </div>
                 <button class="hero-pill-btn" data-nav="ocr">${icon('camera')} Quét ảnh OCR</button>
             </div>
@@ -157,25 +155,31 @@ export async function renderDashboard(container, navigate) {
                 </div>
             </section>
         ` : `
-            <section class="card" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                <div class="row">
-                    <div class="quick-icon green">${icon('coffee')}</div>
-                    <div>
-                        <div class="fw-800">${todayClasses.length ? 'Bạn đã hoàn thành hết tiết học hôm nay!' : 'Hôm nay không có lịch học'}</div>
-                        <div class="small muted">${semClasses.length ? 'Thời gian lý tưởng để ôn bài hoặc làm bài tập.' : 'Chụp ảnh thời khóa biểu từ cổng sinh viên để ứng dụng tự xếp lịch.'}</div>
-                    </div>
-                </div>
-                <button class="btn btn-soft btn-sm" data-nav="timetable">${icon('calendar-days')} Xem lịch tuần</button>
+            <section class="card next-card">
+                <div class="quick-icon ${finished && nextExam ? 'orange' : 'green'}">${icon(finished && nextExam ? 'file-clock' : 'coffee')}</div>
+                <div class="next-text">${!semClasses.length ? `
+                    <strong>Chưa có thời khóa biểu</strong><span class="small muted">Chụp thời khóa biểu trên cổng sinh viên, ứng dụng sẽ tự xếp lịch.</span>` : finished ? `
+                    <strong>Học kỳ này đã học xong từ tuần ${lastClassWeek(classesAll, sem)}</strong><span class="small muted">${nextExam ? `Môn thi gần nhất là ${esc(nextExam.title)}, ${esc(dayTitle(nextExam.date).toLowerCase())}${nextExam.time ? ` lúc ${esc(nextExam.time)}` : ''}.` : 'Bạn không còn môn thi nào trong lịch.'}</span>` : `
+                    <strong>${todayClasses.length ? 'Đã học xong hôm nay' : 'Hôm nay không có buổi học'}</strong><span class="small muted">${upcoming ? `Buổi tới: ${esc(upcoming.courseName)}, ${esc(dayTitle(upcoming.date).toLowerCase())} lúc ${esc(upcoming.startTime)}${upcoming.classroom ? `, phòng ${esc(upcoming.classroom)}` : ''}.` : 'Không còn buổi học nào trong thời khóa biểu.'}</span>`}</div>
+                ${!semClasses.length ? `<button class="btn btn-soft btn-sm" data-nav="ocr" data-ocr="timetable">${icon('camera')} Chụp</button>` : finished && nextExam ? `<button class="btn btn-soft btn-sm" data-nav="study" data-study-tab="exam_prep">${icon('sparkles')} Ôn thi</button>` : `<button class="btn btn-soft btn-sm" data-nav="timetable">${icon('calendar-days')} Xem tuần</button>`}
             </section>
         `}
 
-        ${todayClasses.length > 1 ? `
-            <section style="margin-bottom:16px;">
-                <div class="card-title"><span>Lịch hôm nay (${todayClasses.length})</span><button class="btn btn-sm btn-soft" data-nav="timetable">Xem lịch tuần</button></div>
-                <div class="day-cards">${todayClasses.map((cl) => `
-                    <article class="day-card ${nowMin >= (toMinutes(cl.endTime) || 0) ? 'past' : ''}"><header><span class="tabular">${esc(cl.startTime)} - ${esc(cl.endTime)}</span></header><strong>${esc(cl.courseName)}</strong><span class="small muted">${esc(cl.courseCode || cl.classType || 'Lý thuyết')}</span><span class="small">${icon('map-pin')} ${esc(cl.classroom || 'Chưa rõ phòng')}</span>${cl.lecturer ? `<span class="small">${icon('user')} ${esc(cl.lecturer)}</span>` : ''}</article>`).join('')}</div>
-            </section>
+        ${urgent.length ? `
+            <button class="card risk-card risk-${urgent[0].severity} risk-strip" data-nav="warnings">
+                <span class="quick-icon ${urgent[0].severity === 'critical' ? 'red' : 'orange'}">${icon('shield-alert')}</span>
+                <span style="flex:1;min-width:0;"><strong>${esc(urgent[0].title)}</strong><br><span class="small muted">${urgent.length > 1 ? `Và ${urgent.length - 1} cảnh báo khác. ` : ''}${esc(urgent[0].action)}</span></span>
+                ${icon('chevron-right')}
+            </button>
         ` : ''}
+
+        <section class="card ag-card">
+            <div class="card-title"><span>7 ngày tới</span><span class="row"><button class="btn btn-sm btn-outline" data-nav="reminders" data-add="reminder">${icon('plus')} Hạn nộp</button><button class="btn btn-sm btn-soft" data-nav="exams">Tất cả</button></span></div>
+            ${agenda.overdue.length ? `<section class="ag-day ag-overdue"><h3>Quá hạn, chưa đánh dấu xong</h3>${agenda.overdue.slice(0, 3).map((x) => agendaRow({ ...x, note: [vnDate(x.date), x.note].filter(Boolean).join(', ') })).join('')}</section>` : ''}
+            ${agenda.days.map(agendaDay).join('')}
+            ${!agenda.days.length ? '<p class="small muted" style="margin:0;">Không có buổi học, môn thi hay hạn nộp nào trong 7 ngày tới.</p>' : ''}
+            ${agenda.later.length ? `<p class="small muted ag-later">Sau đó: ${agenda.later.slice(0, 3).map((x) => `${esc(x.title)} (${esc(vnDate(x.date))})`).join(', ')}${agenda.later.length > 3 ? ` và ${agenda.later.length - 3} việc khác` : ''}.</p>` : ''}
+        </section>
 
         ${showChecklist ? `
             <section class="card" style="margin-bottom:16px;">
@@ -198,42 +202,32 @@ export async function renderDashboard(container, navigate) {
             </section>
         ` : ''}
 
-        ${urgent.length ? `
-            <button class="card risk-card risk-${urgent[0].severity} risk-strip" data-nav="warnings">
-                <span class="quick-icon ${urgent[0].severity === 'critical' ? 'red' : 'orange'}">${icon('shield-alert')}</span>
-                <span style="flex:1;min-width:0;"><strong>${esc(urgent[0].title)}</strong><br><span class="small muted">${urgent.length > 1 ? `Và ${urgent.length - 1} cảnh báo khác. ` : ''}${esc(urgent[0].action)}</span></span>
-                ${icon('chevron-right')}
-            </button>
-        ` : ''}
-
         <section style="margin-bottom:18px;">
-            <div class="fw-800" style="margin-bottom:10px;font-size:15px;">Student Hub</div>
             <div class="quick-grid">
-                <button class="quick-btn" data-nav="warnings"><span class="quick-icon ${urgent.length ? 'red' : 'green'}">${icon('shield-alert')}</span>Cảnh báo học vụ${urgent.length ? ` (${urgent.length})` : ''}</button>
                 <button class="quick-btn" data-nav="targets"><span class="quick-icon">${icon('target')}</span>Điểm thi cần đạt</button>
-                <button class="quick-btn" data-nav="procedures"><span class="quick-icon orange">${icon('file-text')}</span>Thủ tục, mẫu đơn</button>
-                <button class="quick-btn" data-nav="conduct"><span class="quick-icon green">${icon('clipboard-check')}</span>Điểm rèn luyện</button>
-                <button class="quick-btn" data-nav="portfolio"><span class="quick-icon yellow">${icon('id-card')}</span>Hồ sơ và CV</button>
-                <button class="quick-btn" data-nav="assistant"><span class="quick-icon">${icon('message-circle')}</span>Hỏi trợ lý</button>
-                <button class="quick-btn" data-nav="support"><span class="quick-icon green">${icon('users')}</span>Giảng viên đồng hành</button>
-            </div>
-        </section>
-
-        <!-- Quick Actions -->
-        <section style="margin-bottom:18px;">
-            <div class="fw-800" style="margin-bottom:10px;font-size:15px;">Thao tác nhanh</div>
-            <div class="quick-grid">
-                <button class="quick-btn" data-nav="ocr" data-ocr="timetable"><span class="quick-icon">${icon('calendar-plus')}</span>Chụp thời khóa biểu</button>
-                <button class="quick-btn" data-nav="ocr" data-ocr="exam"><span class="quick-icon orange">${icon('file-clock')}</span>Chụp lịch thi</button>
-                <button class="quick-btn" data-nav="ocr" data-ocr="transcript"><span class="quick-icon green">${icon('scan-line')}</span>Chụp bảng điểm</button>
-                <button class="quick-btn" data-nav="grades"><span class="quick-icon yellow">${icon('award')}</span>Tính CPA</button>
-                <button class="quick-btn" data-nav="simulator"><span class="quick-icon">${icon('calculator')}</span>GPA dự kiến</button>
-                <button class="quick-btn" data-nav="grades" data-add="course"><span class="quick-icon green">${icon('plus-circle')}</span>Thêm môn học</button>
-                <button class="quick-btn" data-nav="exams" data-add="exam"><span class="quick-icon red">${icon('calendar-check')}</span>Thêm lịch thi</button>
-                <button class="quick-btn" data-nav="study"><span class="quick-icon orange">${icon('timer')}</span>Tự học${todayStudyMins > 0 ? ` (${todayStudyMins}p)` : ''}</button>
-                <button class="quick-btn" data-nav="campus"><span class="quick-icon">${icon('map-pin')}</span>Bản đồ UED</button>
+                <button class="quick-btn" data-nav="warnings"><span class="quick-icon ${urgent.length ? 'red' : 'green'}">${icon('shield-alert')}</span>Cảnh báo học vụ${urgent.length ? ` (${urgent.length})` : ''}</button>
                 <button class="quick-btn" data-nav="planner"><span class="quick-icon yellow">${icon('sliders-horizontal')}</span>Xếp tín chỉ</button>
+                <button class="quick-btn" data-nav="assistant"><span class="quick-icon">${icon('message-circle')}</span>Hỏi trợ lý</button>
+                <button class="quick-btn" data-nav="study"><span class="quick-icon orange">${icon('timer')}</span>Tự học${todayStudyMins > 0 ? ` (${todayStudyMins} phút)` : ''}</button>
+                <button class="quick-btn" data-nav="procedures"><span class="quick-icon orange">${icon('file-text')}</span>Thủ tục, mẫu đơn</button>
             </div>
+            <details class="more-tools">
+                <summary>Tất cả công cụ ${icon('chevron-down')}</summary>
+                <div class="quick-grid">
+                    <button class="quick-btn" data-nav="ocr" data-ocr="timetable"><span class="quick-icon">${icon('calendar-plus')}</span>Chụp thời khóa biểu</button>
+                    <button class="quick-btn" data-nav="ocr" data-ocr="exam"><span class="quick-icon orange">${icon('file-clock')}</span>Chụp lịch thi</button>
+                    <button class="quick-btn" data-nav="ocr" data-ocr="transcript"><span class="quick-icon green">${icon('scan-line')}</span>Chụp bảng điểm</button>
+                    <button class="quick-btn" data-nav="grades" data-add="course"><span class="quick-icon green">${icon('plus-circle')}</span>Thêm môn học</button>
+                    <button class="quick-btn" data-nav="exams" data-add="exam"><span class="quick-icon red">${icon('calendar-check')}</span>Thêm lịch thi</button>
+                    <button class="quick-btn" data-nav="simulator"><span class="quick-icon">${icon('calculator')}</span>Tính điểm dự kiến</button>
+                    <button class="quick-btn" data-nav="roadmap"><span class="quick-icon">${icon('map')}</span>Tiến độ học tập</button>
+                    <button class="quick-btn" data-nav="conduct"><span class="quick-icon green">${icon('clipboard-check')}</span>Điểm rèn luyện</button>
+                    <button class="quick-btn" data-nav="portfolio"><span class="quick-icon yellow">${icon('id-card')}</span>Hồ sơ và CV</button>
+                    <button class="quick-btn" data-nav="support"><span class="quick-icon green">${icon('users')}</span>Giảng viên đồng hành</button>
+                    <button class="quick-btn" data-nav="campus"><span class="quick-icon">${icon('map-pin')}</span>Bản đồ UED</button>
+                    <button class="quick-btn" data-nav="news"><span class="quick-icon">${icon('newspaper')}</span>Tin tức UED</button>
+                </div>
+            </details>
             ${riskyAtt.length ? `
                 <div class="error-strip" style="margin-top:12px;cursor:pointer;" data-nav="study" data-study-tab="attendance">
                     ${icon('alert-triangle')}
@@ -243,7 +237,7 @@ export async function renderDashboard(container, navigate) {
         </section>
 
         <!-- Academic Overview KPI Grid -->
-        <section class="grid grid-4" style="margin-bottom:18px;">
+        <section class="grid grid-4 kpi-pair" style="margin-bottom:18px;">
             <div class="kpi-card" data-nav="grades">
                 <div class="kpi-label">${icon('award')} CPA tích lũy ${isSummaryOnly ? '(tóm tắt)' : ''}</div>
                 <div class="kpi-val" style="color:var(--accent-text);">${displayCpa !== null ? formatVnNumber(displayCpa) : '—'}<span class="small muted"> / 4</span></div>
@@ -266,35 +260,7 @@ export async function renderDashboard(container, navigate) {
             </div>
         </section>
 
-        <!-- Main 2-column widgets -->
-        <section class="grid grid-2">
-            <!-- Upcoming Exams -->
-            <div class="card">
-                <div class="card-title"><span>Lịch thi sắp tới</span><button class="btn btn-sm btn-soft" data-nav="exams">Xem tất cả</button></div>
-                ${semExams.length ? `
-                    <div class="stack" style="gap:10px;">
-                        ${semExams.map((e) => `
-                            <div class="exam-card" style="padding:11px 12px;cursor:pointer;" data-nav="exams">
-                                <div class="exam-badge-box ${e.cd.urgency}" style="min-width:52px;padding:7px 6px;">
-                                    <strong style="font-size:17px;">${esc(e.cd.label)}</strong>
-                                    <span>${esc(e.cd.unit || '')}</span>
-                                </div>
-                                <div style="min-width:0;flex:1;">
-                                    <div class="fw-700" style="font-size:14px;">${esc(e.courseName)}</div>
-                                    <div class="xs muted tabular">${esc(e.examDate)} · ${esc(e.startTime || '—')} · ${esc(e.classroom || '—')}</div>
-                                    ${e.cd.days !== null && e.cd.days <= 7 ? `<span class="badge badge-orange" style="margin-top:4px;">Trong 7 ngày tới</span>` : ''}
-                                </div>
-                            </div>
-                        `).join('')}
-                    </div>
-                ` : `
-                    <div class="empty-state" style="padding:20px 10px;">
-                        <p style="margin-bottom:10px;">Chưa có lịch thi sắp tới.</p>
-                        <button class="btn btn-sm btn-soft" data-nav="ocr" data-ocr="exam">${icon('camera')} Quét ảnh lịch thi</button>
-                    </div>
-                `}
-            </div>
-
+        <section>
             <!-- Academic Progress Mini Chart -->
             <div class="card">
                 <div class="card-title"><span>Tiến độ GPA / CPA</span><button class="btn btn-sm btn-soft" data-nav="simulator">Mô phỏng</button></div>
@@ -309,23 +275,6 @@ export async function renderDashboard(container, navigate) {
             </div>
         </section>
 
-        <!-- Pending Reminders -->
-        ${pendingRem.length ? `
-            <section class="card" style="margin-top:16px;">
-                <div class="card-title"><span>Nhắc nhở &amp; Deadline sắp tới</span><button class="btn btn-sm btn-soft" data-nav="reminders">Quản lý</button></div>
-                <div class="grid grid-2" style="gap:10px;">
-                    ${pendingRem.map((r) => `
-                        <div class="row-between" style="border:1px solid var(--border);border-radius:14px;padding:10px 12px;">
-                            <div>
-                                <div class="fw-700 small">${esc(r.title)}</div>
-                                <div class="xs muted">${esc(r.subject || r.category || '')} ${r.dueDate ? `· ${esc(r.dueDate.replace('T', ' ').slice(0, 16))}` : ''}</div>
-                            </div>
-                            <span class="badge ${r.priority === 'high' ? 'badge-red' : 'badge-blue'}">${r.priority === 'high' ? 'Cao' : 'Thường'}</span>
-                        </div>
-                    `).join('')}
-                </div>
-            </section>
-        ` : ''}
     `;
 
     renderIcons(container);
@@ -347,6 +296,13 @@ export async function renderDashboard(container, navigate) {
             if (el.dataset.room) params.room = el.dataset.room;
             navigate(route, params);
         });
+    });
+
+    container.querySelectorAll('[data-ag]').forEach((el) => {
+        el.onclick = () => {
+            const [kind, id] = el.dataset.ag.split('|');
+            navigate({ class: 'timetable', exam: 'exams', task: 'reminders' }[kind], { open: id });
+        };
     });
 
     const dismiss = container.querySelector('#btnDismissCheck');

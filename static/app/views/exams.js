@@ -5,7 +5,8 @@
  */
 import { deleteItem, getAll, getCurrentSemester, putItem, uid } from '../db.js';
 import { decodeUedRoom } from '../ued-campus.js';
-import { detectExamConflictsWithTimetable, weekdayLabel } from '../calc-engine.js';
+import { detectExamConflictsWithTimetable } from '../calc-engine.js';
+import { daysUntil, examDone, localIso, tightExams, vnDate } from '../hub/agenda.js';
 import { exportIcsCalendar, googleCalendarLink } from '../backup.js';
 import {
     attachCourseAutocomplete, closeModal, confirmDialog, esc,
@@ -25,7 +26,7 @@ export async function renderExams(container, navigate, params = {}) {
     const curSem = await getCurrentSemester();
     const state = {
         semesterId: params.semesterId || curSem?.semesterId || semesters[0]?.semesterId || '',
-        view: 'list', // list | countdown | week | month
+        view: 'list', // list | month
         filter: 'all', // all | exam | task
         monthDate: new Date(),
     };
@@ -36,7 +37,7 @@ export async function renderExams(container, navigate, params = {}) {
             semesterId: sem?.semesterId || '',
             courseCode: '',
             courseName: '',
-            examDate: new Date().toISOString().slice(0, 10),
+            examDate: localIso(),
             startTime: '07:30',
             endTime: '09:00',
             classroom: '',
@@ -66,6 +67,7 @@ export async function renderExams(container, navigate, params = {}) {
                         </div>
                         <div class="field"><label>Ngày thi *</label><input class="input tabular" type="date" id="exDate" required value="${esc(item.examDate || '')}" /></div>
                         <div class="field"><label>Giờ bắt đầu *</label><input class="input tabular" type="time" id="exTime" required value="${esc(item.startTime || '07:30')}" /></div>
+                        <div class="field"><label>Giờ kết thúc</label><input class="input tabular" type="time" id="exEnd" value="${esc(item.endTime || '')}" /></div>
                         <div class="field"><label>Phòng thi ${item.classroom ? (() => { const d = decodeUedRoom(item.classroom); return d.matched ? `<span style="color:var(--accent-text);font-weight:600;">(${esc(d.buildingCode)}${d.floor ? ` · Tầng ${d.floor}` : ''})</span>` : ''; })() : ''}</label><div class="row" style="gap:6px;flex-wrap:nowrap;"><input class="input" id="exRoom" value="${esc(item.classroom || '')}" placeholder="D5-104" style="flex:1;" />${existing && item.classroom ? `<button type="button" class="btn btn-soft btn-sm" id="btnExMap" title="Xem trên bản đồ UED">${icon('map-pin')}</button>` : ''}</div></div>
                         <div class="field"><label>Nhóm HP</label><input class="input" id="courseGroup" value="${esc(item.courseGroup || '')}" /></div>
                         <div class="field"><label>Nhóm thi</label><input class="input" id="examGroup" value="${esc(item.examGroup || '')}" /></div>
@@ -151,6 +153,7 @@ export async function renderExams(container, navigate, params = {}) {
                         examType: root.querySelector('#exType').value,
                         examDate: root.querySelector('#exDate').value,
                         startTime: root.querySelector('#exTime').value,
+                        endTime: root.querySelector('#exEnd').value,
                         classroom: root.querySelector('#exRoom').value.trim(),
                         courseGroup: root.querySelector('#courseGroup').value.trim(),
                         examGroup: root.querySelector('#examGroup').value.trim(),
@@ -173,6 +176,8 @@ export async function renderExams(container, navigate, params = {}) {
         });
     }
 
+    const minutesBetween = (a, b) => { const m = (t) => { const [h, n] = String(t || '').split(':').map(Number); return h * 60 + n; }; return m(b) - m(a); };
+
     async function paint() {
         const [examsAll, classesAll, remindersAll] = await Promise.all([
             getAll('examinations'),
@@ -189,7 +194,7 @@ export async function renderExams(container, navigate, params = {}) {
         const tasks = remindersAll.filter((r) => !r.isCompleted);
 
         // Unified timeline for hero header
-        const upcomingExams = exams.filter((e) => e.status !== 'completed' && e.status !== 'absent').map((e) => ({
+        const upcomingExams = exams.filter((e) => !examDone(e)).map((e) => ({
             kind: 'exam', id: e.examId, title: e.courseName, date: e.examDate, time: e.startTime,
             room: e.classroom, cd: formatCountdown(e.examDate, e.startTime), raw: e,
         }));
@@ -201,7 +206,7 @@ export async function renderExams(container, navigate, params = {}) {
         const merged = [
             ...(state.filter !== 'task' ? upcomingExams : []),
             ...(state.filter !== 'exam' ? upcomingTasks : []),
-        ].filter((x) => !x.cd.past).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        ].filter((x) => !x.cd.past).sort((a, b) => ((a.date || '') + (a.time || '99')).localeCompare((b.date || '') + (b.time || '99')));
 
         const nextItem = merged[0] || null;
         const tlNodes = merged.slice(0, 4);
@@ -230,7 +235,7 @@ export async function renderExams(container, navigate, params = {}) {
                 ${nextItem ? `
                     <div style="margin-top:14px;background:rgba(255,255,255,0.16);border-radius:14px;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
                         <div>
-                            <div class="xs" style="opacity:0.85;">Tiếp theo · ${nextItem.kind === 'exam' ? 'Kỳ thi' : 'Hạn nộp'}</div>
+                            <div class="xs" style="opacity:0.85;">${nextItem.kind === 'exam' ? 'Môn thi' : 'Hạn nộp'} gần nhất, ${esc(vnDate(nextItem.date))}${nextItem.time ? ` lúc ${esc(nextItem.time)}` : ''}</div>
                             <div class="fw-800">${esc(nextItem.title)}</div>
                         </div>
                         <div style="text-align:right;" class="tabular">
@@ -247,19 +252,18 @@ export async function renderExams(container, navigate, params = {}) {
                         ${semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.semesterId ? 'selected' : ''}>${esc(semesterShortLabel(s))}</option>`).join('')}
                     </select>
                     <div class="segmented">
-                        <button class="seg-btn ${state.filter === 'all' ? 'active' : ''}" data-flt="all">Tất cả ${upcomingExams.length + upcomingTasks.length}</button>
-                        <button class="seg-btn ${state.filter === 'exam' ? 'active' : ''}" data-flt="exam">Thi ${upcomingExams.length}</button>
-                        <button class="seg-btn ${state.filter === 'task' ? 'active' : ''}" data-flt="task">BT ${upcomingTasks.length}</button>
+                        <button class="seg-btn ${state.filter === 'all' ? 'active' : ''}" data-flt="all">Tất cả ${upcomingExams.filter((x) => !x.cd.past).length + tasks.length}</button>
+                        <button class="seg-btn ${state.filter === 'exam' ? 'active' : ''}" data-flt="exam">Lịch thi ${upcomingExams.filter((x) => !x.cd.past).length}</button>
+                        <button class="seg-btn ${state.filter === 'task' ? 'active' : ''}" data-flt="task">Hạn nộp ${tasks.length}</button>
                     </div>
                 </div>
                 <div class="row">
                     <div class="segmented">
                         <button class="seg-btn ${state.view === 'list' ? 'active' : ''}" data-v="list">Danh sách</button>
-                        <button class="seg-btn ${state.view === 'countdown' ? 'active' : ''}" data-v="countdown">Đếm ngược</button>
-                        <button class="seg-btn ${state.view === 'week' ? 'active' : ''}" data-v="week">Tuần</button>
                         <button class="seg-btn ${state.view === 'month' ? 'active' : ''}" data-v="month">Tháng</button>
                     </div>
-                    <button class="btn btn-primary btn-sm" id="btnAddEx">${icon('plus')} Thêm lịch thi</button>
+                    <button class="btn btn-primary btn-sm" id="btnAddEx">${icon('plus')} Lịch thi</button>
+                    <button class="btn btn-soft btn-sm" id="btnAddTask">${icon('plus')} Hạn nộp</button>
                 </div>
             </div>
 
@@ -277,6 +281,7 @@ export async function renderExams(container, navigate, params = {}) {
             container.prepend(panel);
         }
         container.querySelector('#btnAddEx').onclick = () => openExamModal(null);
+        container.querySelector('#btnAddTask').onclick = () => navigate('reminders', { add: 'reminder' });
         container.querySelector('#exSemSel').onchange = (e) => { state.semesterId = e.target.value; paint(); };
         container.querySelectorAll('[data-flt]').forEach((b) => { b.onclick = () => { state.filter = b.dataset.flt; paint(); }; });
         container.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { state.view = b.dataset.v; paint(); }; });
@@ -309,14 +314,16 @@ export async function renderExams(container, navigate, params = {}) {
             const daysInMonth = new Date(yr, mo + 1, 0).getDate();
             const cells = [];
             for (let i = 0; i < startOffset; i++) cells.push('<div class="month-cell other"></div>');
-            const todayStr = new Date().toISOString().slice(0, 10);
+            const todayStr = localIso();
             for (let d = 1; d <= daysInMonth; d++) {
                 const iso = `${yr}-${String(mo + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                const dayExams = exams.filter((e) => e.examDate === iso);
+                const dayExams = state.filter === 'task' ? [] : exams.filter((e) => e.examDate === iso);
+                const dayTasks = state.filter === 'exam' ? [] : tasks.filter((t) => String(t.dueDate || '').slice(0, 10) === iso);
                 cells.push(`
                     <div class="month-cell ${iso === todayStr ? 'today' : ''}">
                         <div class="fw-700 tabular">${d}</div>
                         ${dayExams.map((e) => `<div class="month-dot ${e.status === 'completed' ? 'done' : ''}" data-ex="${esc(e.examId)}" title="${esc(e.courseName)}">${esc(e.startTime || '')} ${esc(e.courseName)}</div>`).join('')}
+                        ${dayTasks.map((t) => `<div class="month-dot task" data-task="${esc(t.reminderId)}" title="${esc(t.title)}">${esc(t.title)}</div>`).join('')}
                     </div>
                 `);
             }
@@ -334,6 +341,7 @@ export async function renderExams(container, navigate, params = {}) {
                 </div>
             `;
             renderIcons(body);
+            body.querySelectorAll('[data-task]').forEach((el) => { el.onclick = () => navigate('reminders', { open: el.dataset.task }); });
             body.querySelector('#moPrev').onclick = () => { state.monthDate = new Date(yr, mo - 1, 1); paint(); };
             body.querySelector('#moNext').onclick = () => { state.monthDate = new Date(yr, mo + 1, 1); paint(); };
             body.querySelectorAll('[data-ex]').forEach((el) => {
@@ -342,111 +350,57 @@ export async function renderExams(container, navigate, params = {}) {
             return;
         }
 
-        if (state.view === 'week') {
-            const start = new Date();
-            const offset = (start.getDay() + 6) % 7;
-            start.setDate(start.getDate() - offset);
-            const days = Array.from({ length: 7 }, (_, i) => {
-                const d = new Date(start);
-                d.setDate(d.getDate() + i);
-                return { iso: d.toISOString().slice(0, 10), lbl: `${weekdayLabel(i + 2)} (${d.getDate()}/${d.getMonth() + 1})` };
-            });
-            body.innerHTML = `
-                <div class="stack">
-                    ${days.map((d) => {
-                        const hit = exams.filter((e) => e.examDate === d.iso);
-                        return `
-                            <div class="card" style="padding:12px 16px;">
-                                <div class="fw-800 small" style="color:${hit.length ? 'var(--blue)' : 'var(--text-2)'};">${d.lbl}</div>
-                                ${hit.length ? hit.map((e) => `<div class="row-between" style="margin-top:6px;cursor:pointer;" data-ex="${esc(e.examId)}"><span><strong>${esc(e.courseName)}</strong> · ${esc(e.startTime)} · ${esc(e.classroom || '—')}</span><span class="badge badge-red">${esc(e.examType)}</span></div>`).join('') : '<div class="xs muted">Không có lịch thi</div>'}
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            `;
-            body.querySelectorAll('[data-ex]').forEach((el) => {
-                el.onclick = () => openExamModal(exams.find((x) => x.examId === el.dataset.ex));
-            });
-            return;
-        }
+        // Danh sách chung: lịch thi và hạn nộp xếp theo ngày gần nhất.
+        const rows = [
+            ...(state.filter === 'task' ? [] : exams.map((e) => ({ kind: 'exam', e, date: e.examDate || '', time: e.startTime || '', cd: formatCountdown(e.examDate, e.startTime), done: examDone(e) }))),
+            ...(state.filter === 'exam' ? [] : tasks.map((t) => {
+                const date = String(t.dueDate || '').slice(0, 10);
+                const time = String(t.dueDate || '').slice(11, 16);
+                return { kind: 'task', t, date, time, cd: formatCountdown(date, time), done: false };
+            })),
+        ].sort((a, b) => ((a.date || '9999') + (a.time || '99')).localeCompare((b.date || '9999') + (b.time || '99')));
+        const groups = [
+            ['Quá hạn, chưa đánh dấu xong', rows.filter((x) => x.kind === 'task' && x.cd.past)],
+            ['7 ngày tới', rows.filter((x) => !x.done && !x.cd.past && x.date && daysUntil(x.date) <= 7)],
+            ['Sau đó', rows.filter((x) => !x.done && !x.cd.past && (!x.date || daysUntil(x.date) > 7))],
+            ['Đã thi', rows.filter((x) => x.kind === 'exam' && (x.done || x.cd.past)).reverse()],
+        ];
+        const tight = state.filter === 'task' ? [] : tightExams(exams);
 
-        if (state.view === 'countdown') {
-            body.innerHTML = `
-                <div class="grid grid-3">
-                    ${upcomingExams.map((x) => `
-                        <div class="card" style="text-align:center;cursor:pointer;" data-ex="${esc(x.id)}">
-                            <div class="exam-badge-box ${x.cd.urgency}" style="margin:0 auto 10px;max-width:96px;">
-                                <strong style="font-size:28px;">${esc(x.cd.label)}</strong>
-                                <span>${esc(x.cd.unit || '')}</span>
-                            </div>
-                            <div class="fw-800">${esc(x.title)}</div>
-                            <div class="xs muted tabular">${esc(x.date)} · ${esc(x.time || '')} · ${esc(x.room || '—')}</div>
-                        </div>
-                    `).join('')}
-                </div>
-            `;
-            body.querySelectorAll('[data-ex]').forEach((el) => {
-                el.onclick = () => openExamModal(exams.find((x) => x.examId === el.dataset.ex));
-            });
-            return;
-        }
-
-        // Default: List view grouped into "7 ngày tới", "Sau đó", and "Đã hoàn thành"
-        const soon = [];
-        const later = [];
-        const done = [];
-        exams.forEach((e) => {
-            const cd = formatCountdown(e.examDate, e.startTime);
-            if (['completed', 'absent'].includes(e.status) || cd.past) done.push({ e, cd });
-            else if (cd.days !== null && cd.days <= 7) soon.push({ e, cd });
-            else later.push({ e, cd });
-        });
-
-        const renderExamCard = ({ e, cd }) => {
-            const warns = conflictsMap[e.examId] || [];
-            const boxClass = e.status === 'completed' ? 'green' : cd.urgency;
+        const examCard = ({ e, cd, done }) => {
+            const warns = [...new Set(conflictsMap[e.examId] || [])];
+            const over = done || cd.past;
+            const length = e.startTime && e.endTime ? minutesBetween(e.startTime, e.endTime) : 0;
             return `
-                <div class="exam-card" style="cursor:pointer;" data-ex="${esc(e.examId)}">
-                    <div class="exam-badge-box ${boxClass}">
-                        <strong>${e.status === 'absent' ? '–' : e.status === 'completed' ? '✓' : esc(cd.label)}</strong>
-                        <span>${e.status === 'absent' ? 'VẮNG' : e.status === 'completed' ? 'XONG' : esc(cd.unit || '')}</span>
+                <article class="exam-card ${over ? 'is-over' : ''}">
+                    <div class="exam-badge-box ${over ? 'green' : cd.urgency}"><strong>${e.status === 'absent' ? '–' : over ? '✓' : esc(cd.label)}</strong><span>${e.status === 'absent' ? 'VẮNG' : over ? 'ĐÃ THI' : esc(cd.unit || '')}</span></div>
+                    <div class="exam-main">
+                        <button class="exam-open" data-ex="${esc(e.examId)}"><strong>${esc(e.courseName)}</strong><span class="small">${esc(vnDate(e.examDate))}${e.startTime ? ` lúc ${esc(e.startTime)}` : ''}${length > 0 ? ` (${length} phút)` : ''}${e.classroom ? `, phòng ${esc(e.classroom)}` : ''}</span>
+                        <span class="small muted">${[e.examType || 'Cuối kỳ', e.examMethod, e.sbd && `SBD ${e.sbd}`, e.examGroup && `nhóm thi ${e.examGroup}`, e.sessionLabel].filter(Boolean).map(esc).join(', ')}</span></button>
+                        ${e.notes && !over ? `<p class="small exam-note">${esc(e.notes)}</p>` : ''}
+                        ${over ? '' : warns.map((w) => `<div class="warn-strip small">${icon('alert-triangle')}<span>${esc(w)}</span></div>`).join('')}
+                        ${over ? '' : `<div class="row exam-acts"><button class="btn btn-soft btn-sm" data-prep>${icon('sparkles')} Ôn thi</button><button class="btn btn-soft btn-sm" data-need>${icon('target')} Cần đạt</button>${e.classroom ? `<button class="btn btn-outline btn-sm" data-room="${esc(e.classroom)}" aria-label="Xem phòng ${esc(e.classroom)} trên bản đồ">${icon('map-pin')} Phòng</button>` : ''}</div>`}
                     </div>
-                    <div style="flex:1;min-width:0;">
-                        <div class="xs fw-800" style="color:${boxClass === 'red' ? 'var(--red)' : (boxClass === 'orange' ? '#B46A0D' : 'var(--blue)')};text-transform:uppercase;letter-spacing:0.04em;">${esc(e.examType || 'Cuối kỳ')} · ${esc(e.sessionLabel||'')} ${e.examGroup?' · Nhóm thi '+esc(e.examGroup):''}</div>
-                        <div class="fw-800" style="font-size:16px;">${esc(e.courseName)}</div>
-                        <div class="small muted tabular">${esc(e.examDate)} · ${esc(e.startTime || '—')} · ${esc(e.classroom || '—')}${e.sbd ? ` · SBD ${esc(e.sbd)}` : ''}${e.examMethod ? ` · ${esc(e.examMethod)}` : ''}</div>
-                        ${warns.map((w) => `<div class="warn-strip" style="margin-top:8px;padding:6px 10px;">${icon('alert-triangle')}<span>${esc(w)}</span></div>`).join('')}
-                    </div>
-                    <button class="btn btn-outline btn-icon btn-sm" data-toggle-ex="${esc(e.examId)}" title="Đánh dấu hoàn thành">${icon(e.status === 'completed' ? 'check-square' : 'square')}</button>
-                </div>
-            `;
+                    ${cd.past && !done ? '' : `<button class="btn btn-outline btn-icon btn-sm" data-toggle-ex="${esc(e.examId)}" aria-label="${done ? 'Bỏ đánh dấu đã thi' : 'Đánh dấu đã thi'}">${icon(done ? 'check-square' : 'square')}</button>`}
+                </article>`;
         };
-
-        const taskCards = state.filter === 'exam' ? '' : tasks.map((t) => {
-            const [d, tm] = String(t.dueDate || '').split('T');
-            const cd = formatCountdown(d, (tm || '').slice(0, 5));
-            return `
-                <div class="exam-card">
-                    <div class="exam-badge-box ${cd.urgency}"><strong>${esc(cd.label)}</strong><span>${esc(cd.unit || '')}</span></div>
-                    <div style="flex:1;min-width:0;">
-                        <div class="xs fw-800" style="color:var(--accent-text);text-transform:uppercase;">Nhắc nhở / Bài tập</div>
-                        <div class="fw-800">${esc(t.title)}</div>
-                        <div class="small muted">${esc(t.subject || '')} ${t.dueDate ? `· ${esc(t.dueDate.replace('T', ' ').slice(0, 16))}` : ''}</div>
-                    </div>
-                    <button class="btn btn-outline btn-icon btn-sm" data-done-rm="${esc(t.reminderId)}" title="Hoàn thành">${icon('square')}</button>
-                </div>
-            `;
-        }).join('');
+        const taskCard = ({ t, cd }) => `
+            <article class="exam-card">
+                <div class="exam-badge-box ${cd.past ? 'red' : cd.urgency}"><strong>${cd.past ? '!' : esc(cd.label)}</strong><span>${cd.past ? 'TRỄ' : esc(cd.unit || '')}</span></div>
+                <div class="exam-main"><button class="exam-open" data-task="${esc(t.reminderId)}"><strong>${esc(t.title)}</strong><span class="small">${t.dueDate ? `Hạn ${esc(vnDate(t.dueDate))} lúc ${esc(t.dueDate.slice(11, 16))}` : 'Chưa đặt hạn'}</span>${t.subject ? `<span class="small muted">${esc(t.subject)}</span>` : ''}</button></div>
+                <button class="btn btn-outline btn-icon btn-sm" data-done-rm="${esc(t.reminderId)}" aria-label="Đánh dấu đã xong">${icon('square')}</button>
+            </article>`;
 
         body.innerHTML = `
             <div class="stack">
-                ${state.filter !== 'task' && soon.length ? `<div class="fw-800 small">7 ngày tới</div>${soon.map(renderExamCard).join('')}` : ''}
-                ${taskCards}
-                ${state.filter !== 'task' && later.length ? `<div class="fw-800 small" style="margin-top:6px;">Sau đó</div>${later.map(renderExamCard).join('')}` : ''}
-                ${state.filter !== 'task' && done.length ? `<div class="fw-800 small muted" style="margin-top:6px;">Đã hoàn thành</div>${done.map(renderExamCard).join('')}` : ''}
-            </div>
-        `;
+                ${tight.length ? `<div class="warn-strip small">${icon('alert-triangle')}<span>${tight.map((x) => `${esc(x.a.courseName)} và ${esc(x.b.courseName)} thi ${x.gap ? 'hai ngày liền nhau' : 'cùng một ngày'} (${esc(vnDate(x.b.examDate))})`).join('. ')}. Nên ôn trước môn thi sau.</span></div>` : ''}
+                ${groups.filter(([, list]) => list.length).map(([title, list]) => `<h3 class="exam-group">${title}</h3>${list.map((x) => (x.kind === 'exam' ? examCard(x) : taskCard(x))).join('')}`).join('') || '<div class="card empty-state"><p>Không có mục nào ở đây.</p></div>'}
+            </div>`;
         renderIcons(body);
+        body.querySelectorAll('[data-prep]').forEach((el) => { el.onclick = () => navigate('study', { tab: 'exam_prep' }); });
+        body.querySelectorAll('[data-need]').forEach((el) => { el.onclick = () => navigate('targets'); });
+        body.querySelectorAll('[data-room]').forEach((el) => { el.onclick = () => navigate('campus', { room: el.dataset.room }); });
+        body.querySelectorAll('[data-task]').forEach((el) => { el.onclick = () => navigate('reminders', { open: el.dataset.task }); });
 
         body.querySelectorAll('[data-toggle-ex]').forEach((btn) => {
             btn.onclick = async (ev) => {
@@ -475,4 +429,8 @@ export async function renderExams(container, navigate, params = {}) {
 
     await paint();
     if (params.add === 'exam') openExamModal(null);
+    if (params.open) {
+        const item = (await getAll('examinations')).find((x) => x.examId === params.open);
+        if (item) openExamModal(item);
+    }
 }

@@ -411,7 +411,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
             <section class="hero-blue">
                 <div class="hero-top-row">
                     <div>
-                        <div class="hero-meta">Tiện ích đồng hành cùng sinh viên UED · Local-first</div>
+                        <div class="hero-meta">Dữ liệu tự học lưu trên máy của bạn</div>
                         <h1 class="hero-title">Tự học &amp; Tiện ích</h1>
                     </div>
                     <div class="row">
@@ -562,7 +562,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                     </div>
 
                     <div class="stack">
-                        <div class="grid grid-3" style="gap:10px;">
+                        <div class="grid grid-3 kpi-trio" style="gap:10px;">
                             <div class="kpi-card">
                                 <div class="kpi-label">Hôm nay</div>
                                 <div class="kpi-val tabular" style="color:var(--accent-text);">${todayMins}<span class="small muted">p</span></div>

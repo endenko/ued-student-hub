@@ -19,7 +19,7 @@ import { renderReminders } from './views/reminders.js';
 import { renderSettings } from './views/settings.js';
 import { renderStudyHub } from './views/study-hub.js';
 import { renderCampusMap } from './views/campus-map.js';
-import { renderCreditPlanner } from './views/credit-planner.js?v=nav14';
+import { renderCreditPlanner } from './views/credit-planner.js?v=plan2';
 
 import { renderNews } from './views/student.js?v=hub1';
 import { renderWarnings } from './hub/warnings.js';
@@ -77,9 +77,10 @@ let deferredPrompt = null;
 
 async function navigate(route, params = {}, pushHash = true) {
     const key = ROUTES[route] ? route : 'dashboard';
+    if (key !== activeRoute) closeModal();
     activeRoute = key;
     if (pushHash && location.hash !== `#${key}`) {
-        history.replaceState(null, '', `#${key}`);
+        history.pushState(null, '', `#${key}`); // nút Quay lại phải về trang trước, không thoát ứng dụng
     }
     const meta = ROUTES[key];
     document.getElementById('topbarTitle').textContent = meta.title;

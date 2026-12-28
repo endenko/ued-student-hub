@@ -1,4 +1,5 @@
 /** Mô-đun 3: Hồ sơ năng lực, gửi Trường xác nhận và xuất CV. */
+import { localIso } from './agenda.js';
 import { deleteItem, getAll, getCurrentSemester, getProfile, putItem } from '../db.js';
 import { calculateAcademicStats, formatVnNumber } from '../calc-engine.js';
 import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
@@ -59,7 +60,7 @@ export async function renderPortfolio(root, navigate, params = {}) {
     renderIcons(root);
 
     const edit = (item) => {
-        const a = item || { type: 'volunteer', semesterId: current.semesterId, date: new Date().toISOString().slice(0, 10) };
+        const a = item || { type: 'volunteer', semesterId: current.semesterId, date: localIso() };
         openModal({
             title: item ? 'Sửa hoạt động' : 'Thêm hoạt động',
             html: `<form id="actForm" class="stack">

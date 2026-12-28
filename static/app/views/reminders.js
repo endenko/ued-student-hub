@@ -2,6 +2,7 @@
  * UED Calculate Academic Reminder & Deadline Manager (Nhắc nhở học tập)
  */
 import { deleteItem, getAll, putItem, uid } from '../db.js';
+import { addDays, localIso, vnDate } from '../hub/agenda.js';
 import { closeModal, confirmDialog, esc, formatCountdown, icon, openModal, renderIcons, toast } from '../ui.js';
 
 const CATEGORIES = [
@@ -15,7 +16,7 @@ const CATEGORIES = [
     ['personal', 'Việc cá nhân'],
 ];
 
-export async function renderReminders(container) {
+export async function renderReminders(container, navigate, params = {}) {
     const state = { filter: 'active', category: 'all' };
 
     function openForm(existing = null) {
@@ -24,7 +25,7 @@ export async function renderReminders(container) {
             description: '',
             subject: '',
             category: 'assignment',
-            dueDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 16),
+            dueDate: `${localIso(addDays(new Date(), 2))}T23:59`,
             priority: 'medium',
             isCompleted: false,
             notificationSettings: { leads: ['1d', '3h'] },
@@ -134,7 +135,7 @@ export async function renderReminders(container) {
                                         <span class="badge ${r.priority === 'high' ? 'badge-red' : (r.priority === 'low' ? 'badge-muted' : 'badge-orange')}">${r.priority === 'high' ? 'Ưu tiên cao' : (r.priority === 'low' ? 'Thấp' : 'Trung bình')}</span>
                                     </div>
                                     <div class="fw-800" style="text-decoration:${r.isCompleted ? 'line-through' : 'none'};">${esc(r.title)}</div>
-                                    <div class="xs muted tabular">${esc(r.subject || '')}${r.dueDate ? ` · Hạn ${esc(r.dueDate.replace('T', ' ').slice(0, 16))}` : ''}${r.description ? ` · ${esc(r.description)}` : ''}</div>
+                                    <div class="xs muted tabular">${[r.dueDate && `Hạn ${vnDate(r.dueDate)} lúc ${r.dueDate.slice(11, 16)}`, r.subject, r.description].filter(Boolean).map(esc).join('. ')}</div>
                                 </div>
                                 ${!r.isCompleted && r.dueDate ? `<div class="exam-badge-box ${cd.urgency}" style="min-width:52px;padding:6px;"><strong style="font-size:15px;">${esc(cd.label)}</strong><span>${esc(cd.unit || '')}</span></div>` : ''}
                             </div>
@@ -172,4 +173,9 @@ export async function renderReminders(container) {
     }
 
     await paint();
+    if (params.add === 'reminder') openForm(null);
+    if (params.open) {
+        const item = (await getAll('reminders')).find((x) => x.reminderId === params.open);
+        if (item) openForm(item);
+    }
 }

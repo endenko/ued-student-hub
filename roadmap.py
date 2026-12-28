@@ -309,6 +309,7 @@ def build_roadmap(nganh: str, courses) -> dict:
         "missing_count": len(missing),
         "percent": percent,
         "done": done,
+        "studying": [row for row in rows if row["status"] == "dang_hoc"],
         "missing": missing,
         "semesters": semesters,
         "extra": [

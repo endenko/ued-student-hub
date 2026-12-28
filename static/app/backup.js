@@ -2,6 +2,7 @@
  * UED Calculate Backup, Restore, ICS & Excel Export Utilities
  * Preserves exact studyWeeks in RFC 5545 .ics export and works offline client-side.
  */
+import { localIso } from './hub/agenda.js';
 import { exportAllData, importAllData, getAll } from './db.js';
 
 function downloadBlob(blob, filename) {
@@ -18,7 +19,7 @@ function downloadBlob(blob, filename) {
 export async function exportJsonBackup() {
     const dump = await exportAllData();
     const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json;charset=utf-8' });
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = localIso();
     downloadBlob(blob, `ued-calculate-backup-${stamp}.json`);
     return dump;
 }

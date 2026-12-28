@@ -85,8 +85,12 @@ export function openModal({ title, html, wide = false, onMount = null }) {
 
 export function closeModal() {
     const existing = document.getElementById('activeModal');
-    if (existing) existing.remove();
+    if (!existing) return;
+    existing.remove();
+    existing.dispatchEvent(new Event('modalclose'));
 }
+
+globalThis.document?.addEventListener?.('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
 export function confirmDialog(title, message, confirmText = 'Xác nhận', danger = false) {
     return new Promise((resolve) => {
@@ -100,13 +104,12 @@ export function confirmDialog(title, message, confirmText = 'Xác nhận', dange
                 </div>
             `,
             onMount: (root) => {
-                root.querySelector('[data-cancel]').onclick = () => { closeModal(); resolve(false); };
-                root.querySelector('[data-ok]').onclick = () => { closeModal(); resolve(true); };
+                root.querySelector('[data-cancel]').onclick = closeModal;
+                root.querySelector('[data-ok]').onclick = () => { resolve(true); closeModal(); };
             },
         });
-        modal.addEventListener('click', (e) => {
-            if (e.target === modal) resolve(false);
-        });
+        // Bấm X, bấm ra ngoài, phím Esc hay chuyển trang đều là không đồng ý.
+        modal.addEventListener('modalclose', () => resolve(false));
     });
 }
 
@@ -164,18 +167,18 @@ export function formatCountdown(targetDateStr, targetTimeStr = '00:00') {
     const diffMs = dt.getTime() - Date.now();
     if (diffMs <= 0) return { label: 'ĐÃ QUA', days: 0, hours: 0, urgency: 'green', past: true, sub: 'Đã diễn ra' };
     const totalHours = Math.floor(diffMs / 3600000);
-    const days = Math.floor(totalHours / 24);
-    const hours = totalHours % 24;
+    if (totalHours < 1) {
+        const mins = Math.max(1, Math.floor(diffMs / 60000));
+        return { label: `${mins}`, unit: 'PHÚT', days: 0, hours: 0, urgency: 'red', past: false, sub: `Còn ${mins} phút` };
+    }
     if (totalHours < 24) {
-        return { label: `${Math.max(1, totalHours)}`, unit: 'GIỜ', days: 0, hours: totalHours, urgency: 'red', past: false, sub: `Còn ${totalHours} giờ` };
+        return { label: `${totalHours}`, unit: 'GIỜ', days: 0, hours: totalHours, urgency: 'red', past: false, sub: `Còn ${totalHours} giờ` };
     }
-    if (days <= 3) {
-        return { label: `${days}`, unit: 'NGÀY', days, hours, urgency: 'orange', past: false, sub: `Còn ${days} ngày ${hours} giờ` };
-    }
-    if (days <= 7) {
-        return { label: `${days}`, unit: 'NGÀY', days, hours, urgency: 'blue', past: false, sub: `Còn ${days} ngày ${hours} giờ` };
-    }
-    return { label: `${days}`, unit: 'NGÀY', days, hours, urgency: 'muted', past: false, sub: `Còn ${days} ngày` };
+    // Đếm theo tờ lịch: chiều 28 nhìn sang sáng 30 là 2 ngày, không phải 1 ngày 16 giờ.
+    const today = new Date();
+    const days = Math.round((new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
+    const urgency = days <= 3 ? 'orange' : days <= 7 ? 'blue' : 'muted';
+    return { label: `${days}`, unit: 'NGÀY', days, hours: totalHours % 24, urgency, past: false, sub: `Còn ${days} ngày` };
 }
 
 export function semesterShortLabel(sem) {

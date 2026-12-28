@@ -3,13 +3,18 @@
  * Reuses /api/programs & /api/academic/roadmap backed by ke_hoach_dao_tao.json.
  */
 import { getAll, getCurrentSemester, getProfile, putItem, uid } from '../db.js';
+import { matchProgram } from '../hub/study-path.js';
 import { esc, icon, renderIcons, semesterShortLabel, toast } from '../ui.js';
+
+const fold = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
 export async function renderRoadmap(container, navigate) {
     const [profile, courses, curSem] = await Promise.all([getProfile(), getAll('student_courses'), getCurrentSemester()]);
     let programs = [];
     let road = null;
     let offlineErr = '';
+    let filter = 'missing';
+    let guessed = false;
 
     try {
         const res = await fetch('/api/programs');
@@ -20,8 +25,10 @@ export async function renderRoadmap(container, navigate) {
 
     async function loadProgram(nganh) {
         if (!nganh) { road = null; paint(); return; }
-        profile.programId = nganh;
-        await putItem('student_profile', profile, true);
+        if (!guessed) {
+            profile.programId = nganh;
+            await putItem('student_profile', profile, true);
+        }
         try {
             const res = await fetch('/api/academic/roadmap', {
                 method: 'POST',
@@ -46,16 +53,28 @@ export async function renderRoadmap(container, navigate) {
         paint();
     }
 
+    const courseCredits = (test) => courses.filter(test).reduce((n, c) => n + (Number(c.credits) || 0), 0);
+
     function paint() {
-        const selected = profile?.programId || '';
+        const selected = road?.nganh || profile?.programId || '';
         const regList = [];
         const curInProgCredits = courses
             .filter((c) => c.courseStatus === 'in_progress' && (!curSem || c.semesterId === curSem.semesterId))
             .reduce((s, c) => s + (Number(c.credits) || 0), 0);
+        const target = Number(road?.tin_chi_toi_thieu || profile?.programCredits) || 130;
+        const done = courseCredits((c) => c.courseStatus === 'completed');
+        const studying = curInProgCredits;
+        const left = Math.max(0, target - done - studying);
+        const all = road?.found ? (road.semesters?.length ? road.semesters.map((g) => [`Học kỳ ${g.hoc_ky}`, [...(g.bat_buoc || []), ...(g.tu_chon || [])]]) : [['Trong chương trình', [...(road.missing || []), ...(road.studying || []), ...(road.done || [])]]]) : [];
+        const rows = all.flatMap(([, list]) => list);
+        const kinds = [['missing', 'Còn thiếu', (r) => !['dat', 'dang_hoc'].includes(r.status)], ['now', 'Đang học', (r) => r.status === 'dang_hoc'], ['done', 'Đã đạt', (r) => r.status === 'dat'], ['all', 'Tất cả', () => true]];
+        const keep = kinds.find(([k]) => k === filter)[2];
         container.innerHTML = `
             <section class="hero-blue">
-                <div class="hero-meta">Đối chiếu chương trình đào tạo chính thức UED (${programs.length || 68} ngành)</div>
-                <h1 class="hero-title">Tiến độ học tập</h1>
+                <div class="hero-meta">${esc(selected || 'Đối chiếu bảng điểm với chương trình đào tạo')}</div>
+                <h1 class="hero-title">${road?.found ? `Đã đạt ${done} trên ${target} tín chỉ` : 'Tiến độ học tập'}</h1>
+                ${road?.found ? `<div class="rm-bar" role="img" aria-label="Đã đạt ${done}, đang học ${studying}, còn ${left} tín chỉ"><i style="width:${Math.min(100, done / target * 100)}%"></i><i class="now" style="width:${Math.min(100 - Math.min(100, done / target * 100), studying / target * 100)}%"></i></div>
+                <div class="small rm-legend"><span><i></i>Đã đạt ${done}</span><span><i class="now"></i>Đang học ${studying}</span><span>Còn ${left}</span></div>` : ''}
             </section>
 
             <div class="card" style="margin-bottom:16px;">
@@ -75,69 +94,29 @@ export async function renderRoadmap(container, navigate) {
                         </div>
                     </div>
                 </div>
+                ${guessed ? `<div class="warn-strip small" style="margin-top:10px;">${icon('info')}<span>Đã chọn theo ngành trong hồ sơ của bạn. Hãy kiểm tra lại đúng khóa.</span></div>` : ''}
                 ${offlineErr ? `<div class="warn-strip" style="margin-top:10px;">${icon('wifi-off')} ${esc(offlineErr)}</div>` : ''}
             </div>
 
             ${road && road.found ? `
-                <section class="grid grid-4" style="margin-bottom:16px;">
-                    <div class="kpi-card">
-                        <div class="kpi-label">Tiến độ tốt nghiệp</div>
-                        <div class="kpi-val tabular" style="color:var(--accent-text);">${road.percent}%</div>
-                        <div class="progress-track" style="margin-top:6px;"><div class="progress-fill" style="width:${road.percent}%;"></div></div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-label">TC đã hoàn thành</div>
-                        <div class="kpi-val tabular" style="color:var(--green);">${road.done_credits}</div>
-                        <div class="kpi-sub">Bắt buộc: ${road.required_done_credits} · Tự chọn: ${road.elective_done_credits}</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-label">TC còn lại</div>
-                        <div class="kpi-val tabular">${road.remaining_credits}</div>
-                        <div class="kpi-sub">Mục tiêu: ${road.tin_chi_toi_thieu || road.required_credits} TC</div>
-                    </div>
-                    <div class="kpi-card">
-                        <div class="kpi-label">Học phần còn thiếu</div>
-                        <div class="kpi-val tabular" style="color:var(--orange);">${road.missing_count}</div>
-                        <div class="kpi-sub">Đã đạt ${road.done_count} học phần</div>
-                    </div>
-                </section>
-
-                <div class="card small row-between" style="margin-bottom:16px;flex-wrap:wrap;gap:8px;">
-                    <span>${esc(road.note)}</span>
-                    <div class="row" style="gap:8px;">
-                        <span class="badge ${curInProgCredits > 24 ? 'badge-red' : 'badge-blue'} tabular">Đang đăng ký ${esc(semesterShortLabel(curSem))}: ${curInProgCredits} TC${curInProgCredits > 24 ? ' (vượt ngưỡng 24 TC!)' : ''}</span>
-                        <button type="button" class="btn btn-soft btn-sm" id="btnGoPlanner">${icon('sliders-horizontal')} Sắp xếp tín chỉ &amp; Gợi ý môn →</button>
-                    </div>
+                <div class="row-between plan-head">
+                    <div class="segmented">${kinds.map(([k, l, t]) => `<button class="seg-btn ${filter === k ? 'active' : ''}" data-rmf="${k}">${l} ${rows.filter(t).length}</button>`).join('')}</div>
+                    <button type="button" class="btn btn-primary btn-sm" id="btnGoPlanner">${icon('sliders-horizontal')} Xếp vào các học kỳ</button>
                 </div>
-
-                ${(road.semesters || []).length ? `
-                    <div class="stack">
-                        ${road.semesters.map((s) => `
-                            <div class="card">
-                                <div class="card-title"><span>Học kỳ ${s.hoc_ky}</span><span class="badge badge-blue tabular">${s.tin_chi_dat} / ${s.tin_chi} TC đạt</span></div>
-                                <div class="grid grid-2" style="gap:8px;">
-                                    ${[...(s.bat_buoc || []), ...(s.tu_chon || [])].map((row) => {
-                                        const stBadge = row.status === 'dat' ? 'badge-green' : (row.status === 'dang_hoc' ? 'badge-blue' : 'badge-muted');
-                                        const stText = row.status === 'dat' ? 'Đã đạt' : (row.status === 'dang_hoc' ? 'Đang học' : 'Chưa học');
-                                        const regIdx = (row.status === 'thieu' || row.status === 'chua_hoc') ? regList.push(row) - 1 : -1;
-                                        return `
-                                            <div class="row-between small" style="border:1px solid var(--border);border-radius:12px;padding:8px 10px;gap:8px;">
-                                                <div style="min-width:0;">
-                                                    <div class="fw-700">${esc(row.ten_mon)}</div>
-                                                    <div class="xs muted tabular">${esc(row.ma_hp || '—')} · ${row.tin_chi} TC · ${row.loai === 'tu_chon' ? 'Tự chọn' : 'Bắt buộc'}</div>
-                                                </div>
-                                                <div class="row" style="gap:6px;flex-shrink:0;">
-                                                    ${regIdx >= 0 && curSem ? `<button type="button" class="btn btn-soft btn-sm" style="padding:3px 8px;font-size:11.5px;" data-reg-idx="${regIdx}">+ ĐK kỳ này</button>` : ''}
-                                                    <span class="badge ${stBadge}">${stText}</span>
-                                                </div>
-                                            </div>
-                                        `;
-                                    }).join('')}
-                                </div>
-                            </div>
-                        `).join('')}
-                    </div>
-                ` : ''}
+                ${rows.length > 12 ? `<input class="input" id="rmFind" type="search" placeholder="Tìm tên hoặc mã học phần" aria-label="Tìm học phần" style="margin-bottom:12px;">` : ''}
+                <div class="stack" id="rmList">
+                    ${all.map(([title, list]) => [title, list, list.filter(keep)]).filter(([, , shown]) => shown.length).map(([title, list, shown], gi) => {
+                        const got = list.filter((r) => r.status === 'dat').reduce((n, r) => n + (Number(r.tin_chi) || 0), 0);
+                        return `<details class="card plan-sem" ${gi === 0 ? 'open' : ''}>
+                            <summary><span class="plan-sem-name">${esc(title)}</span><span class="small muted">${shown.length} môn</span><strong class="tabular plan-sem-cr">${got}/${list.reduce((n, r) => n + (Number(r.tin_chi) || 0), 0)} TC</strong>${icon('chevron-down')}</summary>
+                            <ul class="plan-list two">${shown.map((row) => {
+                                const st = { dat: ['badge-green', 'Đã đạt'], dang_hoc: ['badge-blue', 'Đang học'] }[row.status];
+                                const idx = st ? -1 : regList.push(row) - 1;
+                                return `<li><div class="plan-course"><strong>${esc(row.ten_mon)}</strong><span class="xs muted">${[row.ma_hp, `${row.tin_chi} TC`, row.loai === 'tu_chon' && 'tự chọn'].filter(Boolean).map(esc).join(', ')}</span></div>${st ? `<span class="badge ${st[0]}">${st[1]}</span>` : curSem ? `<button class="btn btn-outline btn-sm" data-reg-idx="${idx}" aria-label="Thêm ${esc(row.ten_mon)} vào học kỳ này">${icon('plus')} Kỳ này</button>` : ''}</li>`;
+                            }).join('')}</ul></details>`;
+                    }).join('') || '<div class="card empty-state"><p>Không có môn nào ở mục này.</p></div>'}
+                </div>
+                <p class="xs muted" style="margin:12px 2px 0;">${esc(road.note)} Môn trong bảng điểm được ghép theo mã hoặc tên học phần.${road.nguon ? ` <a href="${esc(road.nguon)}" target="_blank" rel="noopener">Xem CTĐT gốc của trường</a>` : ''}</p>
             ` : `
                 <div class="card empty-state">
                     <div class="empty-icon">${icon('map')}</div>
@@ -148,7 +127,18 @@ export async function renderRoadmap(container, navigate) {
         `;
         renderIcons(container);
 
-        container.querySelector('#rmProgramSel').onchange = (e) => loadProgram(e.target.value);
+        const find = container.querySelector('#rmFind');
+        if (find) find.oninput = () => {
+            const q = fold(find.value.trim());
+            container.querySelectorAll('#rmList details').forEach((d) => {
+                let hits = 0;
+                d.querySelectorAll('li').forEach((li) => { li.hidden = !fold(li.textContent).includes(q); hits += li.hidden ? 0 : 1; });
+                d.hidden = !hits;
+                if (q) d.open = true;
+            });
+        };
+        container.querySelectorAll('[data-rmf]').forEach((b) => { b.onclick = () => { filter = b.dataset.rmf; paint(); }; });
+        container.querySelector('#rmProgramSel').onchange = (e) => { guessed = false; loadProgram(e.target.value); };
         container.querySelector('#btnGoPlanner')?.addEventListener('click', () => navigate && navigate('planner'));
         container.querySelectorAll('[data-reg-idx]').forEach((btn) => {
             btn.onclick = async () => {
@@ -181,7 +171,7 @@ export async function renderRoadmap(container, navigate) {
                 await putItem('student_courses', rec);
                 courses.push(rec);
                 toast(`Đã thêm "${row.ten_mon}" vào ${semesterShortLabel(curSem)}!`, 'success');
-                await loadProgram(profile.programId);
+                await loadProgram(road.nganh);
             };
         });
         container.querySelector('#btnSaveCr').onclick = async () => {
@@ -191,8 +181,10 @@ export async function renderRoadmap(container, navigate) {
         };
     }
 
-    if (profile?.programId) {
-        await loadProgram(profile.programId);
+    const start = matchProgram(profile, programs) || profile?.programId;
+    guessed = Boolean(start) && !profile?.programId;
+    if (start) {
+        await loadProgram(start);
     } else {
         paint();
     }

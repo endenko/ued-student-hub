@@ -1,10 +1,10 @@
 /* UED Calculate Service Worker v3 — offline-first app shell + deduplicated local reminders */
-const CACHE = 'ued-calculate-static-v18-grades';
+const CACHE = 'ued-calculate-static-v19-agenda';
 const PRECACHE = [
     '/',
     '/offline.html',
     '/manifest.webmanifest',
-    '/static/css/ued-calculate.css?v=hub2',
+    '/static/css/ued-calculate.css?v=hub3',
     '/static/css/portal.css?v=roles1',
     '/static/app/device.js',
     '/static/app/db.js',
@@ -26,12 +26,15 @@ const PRECACHE = [
     '/static/app/views/reminders.js',
     '/static/app/views/study-hub.js',
     '/static/app/views/campus-map.js',
-    '/static/app/views/credit-planner.js?v=nav14',
+    '/static/app/views/credit-planner.js?v=plan2',
     '/static/app/views/settings.js',
     '/static/campus.webp',
     '/static/app/views/student.js?v=hub1',
     '/static/app/main.js?v=roles1',
     '/static/app/hub/data.js',
+    '/static/app/hub/agenda.js',
+    '/static/app/hub/agenda-view.js',
+    '/static/app/hub/study-path.js',
     '/static/app/hub/alerts.js',
     '/static/app/hub/risk-engine.js',
     '/static/app/hub/exam-target.js',

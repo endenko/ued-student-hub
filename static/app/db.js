@@ -6,6 +6,8 @@
 const DB_NAME = 'ued_calculate_db';
 const DB_VERSION = 6;
 
+import { localIso } from './hub/agenda.js';
+
 export const STORES = [
     'student_profile',
     'academic_years',
@@ -556,7 +558,7 @@ export async function loadDemoData() {
     const addDays = (n) => {
         const d = new Date();
         d.setDate(d.getDate() + n);
-        return d.toISOString().slice(0, 10);
+        return localIso(d);
     };
     await bulkPut('examinations', [
         { examId: 'demo_e1', semesterId: '2026-2027__hk1', courseCode: '00101220', courseName: 'Xác suất thống kê', examDate: addDays(2), startTime: '07:30', endTime: '09:00', classroom: 'D5-104', sbd: '128', examMethod: 'Trắc nghiệm', examType: 'Giữa kỳ', notes: 'Mang máy tính bỏ túi', status: 'upcoming', reminderLeads: ['7d', '3d', '1d', '3h', '30m'] },
