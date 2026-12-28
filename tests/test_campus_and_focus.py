@@ -24,7 +24,7 @@ class CampusAndFocusTests(unittest.TestCase):
         sw = self.client.get("/sw.js")
         self.assertEqual(sw.status_code, 200)
         text = sw.get_data(as_text=True)
-        self.assertIn("ued-calculate-static-v15-hub", text)
+        self.assertIn("ued-calculate-static-v16-hub", text)
         self.assertIn("/static/app/main.js?v=hub1", text)
         self.assertIn("/static/app/views/student.js?v=hub1", text)
         self.assertIn("/static/app/main.js?v=hub1", self.client.get("/").get_data(as_text=True))

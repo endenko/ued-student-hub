@@ -1,8 +1,38 @@
 {$HUB_DOMAIN} {
 	encode gzip
 	header Strict-Transport-Security "max-age=31536000"
+	header X-Content-Type-Options nosniff
 	request_body {
 		max_size 20MB
 	}
-	reverse_proxy app:8000
+
+	handle /static/* {
+		root * /srv
+		# Mã giao diện hỏi lại mỗi lần (304, rất rẻ) để bản mới tới ngay. Ảnh và thư viện giữ 7 ngày.
+		header Cache-Control "no-cache"
+		@long path /static/vendor/* /static/guide/* *.png *.webp *.ico *.woff2
+		header @long Cache-Control "public, max-age=604800"
+		file_server {
+			precompressed gzip
+		}
+	}
+
+	@ocr path /api/ocr/* /api/process_ocr /api/scan_detail_score
+	handle @ocr {
+		reverse_proxy ocr:8000 {
+			# Nhận đủ ảnh rồi mới giao, máy mạng yếu không giữ luồng xử lý.
+			request_buffers 20MB
+		}
+	}
+
+	handle {
+		reverse_proxy app:8000 {
+			request_buffers 256KB
+			lb_try_duration 5s
+			transport http {
+				keepalive 60s
+				keepalive_idle_conns_per_host 90
+			}
+		}
+	}
 }

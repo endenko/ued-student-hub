@@ -23,6 +23,8 @@ log = logging.getLogger("ocr_queue")
 _PRIOR_SECONDS = float(os.environ.get("OCR_AVG_SECONDS", "24"))
 _TIMES_PATH = os.environ.get("OCR_TIMES_PATH", "/tmp/ued_ocr_times.json")
 _RECENT_LIMIT = 8
+_MAX_WAITING = int(os.environ.get("OCR_QUEUE_MAX", "20"))
+_KEEP_SECONDS = 900  # giữ kết quả đủ lâu để máy sinh viên lấy về, rồi bỏ khỏi bộ nhớ
 
 
 class OcrQueue:
@@ -113,9 +115,12 @@ class OcrQueue:
         self.ensure()
         job_id = uuid.uuid4().hex
         with self._cv:
+            expired = time.time() - _KEEP_SECONDS
+            for old in [jid for jid, j in self._jobs.items() if (j["finished"] or expired) < expired]:
+                del self._jobs[old]
             waiting = sum(1 for j in self._jobs.values() if j["status"] in ("queued", "running"))
-            if waiting >= 20:
-                return {"accepted": False, "error": "Hàng đợi OCR đang đầy (20 ảnh). Thử lại sau ít phút."}
+            if waiting >= _MAX_WAITING:
+                return {"accepted": False, "error": f"Hàng đợi OCR đang đầy ({_MAX_WAITING} ảnh). Thử lại sau ít phút."}
             self._jobs[job_id] = {
                 "id": job_id, "status": "queued", "path": path, "mode": mode,
                 "enqueued": time.time(), "started": None, "finished": None,

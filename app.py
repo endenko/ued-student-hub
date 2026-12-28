@@ -38,9 +38,8 @@ import ocr_summary
 from api_v2 import api_v2
 from ocr import engines
 from utils import no_accent_vietnamese, normalize
-from flask_limiter import Limiter
 from flask_limiter.errors import RateLimitExceeded
-from flask_limiter.util import get_remote_address
+from limits_config import make_limiter, per_student
 
 app = Flask(__name__)
 if os.environ.get("TRUST_PROXY") == "1":
@@ -48,9 +47,9 @@ if os.environ.get("TRUST_PROXY") == "1":
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.register_blueprint(api_v2)
-limiter = Limiter(key_func=get_remote_address, app=app, default_limits=[], storage_uri="memory://")
+limiter = make_limiter(app)
 # One bucket for all OCR entry points so none can dodge the cap.
-ocr_limit = limiter.shared_limit(os.environ.get("OCR_RATE_LIMIT", "5 per minute; 30 per hour"), scope="ocr")
+ocr_limit = per_student(limiter, os.environ.get("OCR_RATE_LIMIT", "5 per minute; 30 per hour"), "ocr")
 hub.init_app(app, limiter)
 
 
@@ -634,6 +633,17 @@ def api_stats():
     return jsonify(db.stats())
 
 
+@app.route('/healthz')
+def healthz():
+    """Kiểm tra nhẹ cho bộ cân bằng tải: tiến trình sống và MongoDB trả lời."""
+    try:
+        db.ping()
+    except Exception:
+        app.logger.exception("MongoDB ping failed")
+        return jsonify(ok=False), 503
+    return jsonify(ok=True)
+
+
 @app.post('/api/personal/backup')
 @limiter.limit("12 per minute")
 def personal_backup():
@@ -735,7 +745,7 @@ def offline_page():
 
 
 @app.route('/api/lookup')
-@limiter.limit("40 per minute", override_defaults=False)
+@per_student(limiter, "40 per minute", "lookup")
 def api_lookup():
     query = request.args.get('q', '')
     try:
@@ -1236,9 +1246,12 @@ def api_news():
 
 
 db.connect_mongo()
-db.init_db()
+if os.environ.get('DB_PREPARED') != '1':  # compose đã chạy seed_db.py một lần trước khi mở các tiến trình
+    db.init_db()
 if not db.all_subjects():
     db.seed_from_csv()
+if os.environ.get('DB_PREPARED') == '1':
+    db.warm_catalog()
 
 if os.environ.get('WARMUP', '0') == '1':
     import threading

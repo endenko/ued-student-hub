@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import copy
 import csv
+import functools
 import os
 import re
 import threading
@@ -338,6 +339,12 @@ def connect_mongo(uri: str | None = None, db_name: str | None = None, force_reco
                     **options,
                     serverSelectionTimeoutMS=5000,
                     connectTimeoutMS=5000,
+                    # Mỗi tiến trình một nhóm kết nối; đủ cho số luồng của nó mà không vượt trần của Atlas.
+                    maxPoolSize=int(os.environ.get("MONGODB_POOL", "40")),
+                    minPoolSize=1,
+                    maxIdleTimeMS=120000,
+                    waitQueueTimeoutMS=5000,
+                    socketTimeoutMS=20000,
                 )
                 client.admin.command("ping")
                 _client = client
@@ -373,6 +380,11 @@ def db_status() -> dict:
         "db_name": _db_name or get_db_name(),
         "pymongo_version": pymongo.__version__,
     }
+
+
+def ping() -> None:
+    if _client is not None:
+        _client.admin.command("ping")
 
 
 def init_db() -> None:
@@ -566,7 +578,29 @@ def by_code(code: str) -> dict | None:
     return {"ten_mon": clean_course_name(r.get("ten_mon") or ""), "tin_chi": r.get("tin_chi")}
 
 
-def list_programs() -> list[dict]:
+_CATALOG = {}
+_catalog_lock = threading.RLock()
+
+
+def _catalog(fn):
+    """Danh mục môn chỉ đổi khi nạp lại CSV, nên mỗi tiến trình đọc MongoDB một lần rồi giữ trong bộ nhớ."""
+    @functools.wraps(fn)
+    def cached(*args):
+        key = (fn.__name__, args)
+        found = _CATALOG.get(key)
+        if found is None:
+            with _catalog_lock:  # nhiều luồng hỏi cùng lúc thì chỉ một luồng tính
+                found = _CATALOG.get(key)
+                if found is None:
+                    if len(_CATALOG) > 1000:
+                        _CATALOG.clear()
+                    found = _CATALOG[key] = fn(*args)
+        return found
+    return cached
+
+
+@_catalog
+def _programs() -> list[dict]:
     rows = list(get_collection("hoc_phan").find(
         {"nganh": {"$nin": [None, "", "Danh sách gốc (repo)"]}},
         {"_id": 0, "nganh": 1, "khoa": 1, "tin_chi": 1},
@@ -591,7 +625,12 @@ def list_programs() -> list[dict]:
     return out
 
 
-def program_courses(nganh: str) -> list[dict]:
+def list_programs() -> list[dict]:
+    return copy.deepcopy(_programs())
+
+
+@_catalog
+def _program_rows(nganh: str) -> list[dict]:
     rows = list(get_collection("hoc_phan").find(
         {"nganh": nganh},
         {"_id": 0, "ma_hp": 1, "ten_mon": 1, "tin_chi": 1},
@@ -599,7 +638,12 @@ def program_courses(nganh: str) -> list[dict]:
     return rows
 
 
-def query_courses(q: str = "", khoa: str = "", nganh: str = "", limit: int = 30, offset: int = 0) -> tuple[int, list[dict]]:
+def program_courses(nganh: str) -> list[dict]:
+    return copy.deepcopy(_program_rows(nganh))
+
+
+@_catalog
+def _grouped_courses(khoa: str, nganh: str) -> list[dict]:
     hp_col = get_collection("hoc_phan")
     flt: dict = {"nganh": {"$ne": "Danh sách gốc (repo)"}}
     if khoa:
@@ -631,24 +675,39 @@ def query_courses(q: str = "", khoa: str = "", nganh: str = "", limit: int = 30,
         ng = r.get("nganh")
         if ng and ng not in g["programs"]:
             g["programs"].append(ng)
-    ordered = sorted(grouped.values(), key=lambda x: x["ten_mon"])
-    if q:
-        from utils import normalize
-        from rapidfuzz import fuzz
-        key = normalize(q)
-        def rank(item):
-            name = normalize(item["ten_mon"])
-            code = normalize(item["ma_hp"])
-            if key in (name, code):
-                return 102
-            if key in name or key in code:
-                return 101
-            return 0 if key.isdigit() else fuzz.WRatio(key, name)
-        scored = [(rank(item), item) for item in ordered]
-        ordered = [item for score, item in sorted(scored, key=lambda pair: -pair[0]) if score >= 86]
-    return len(ordered), ordered[offset: offset + limit]
+    return sorted(grouped.values(), key=lambda x: x["ten_mon"])
 
 
+@_catalog
+def _search_index(khoa: str, nganh: str) -> list[tuple]:
+    from utils import normalize
+    return [(normalize(c["ten_mon"]), normalize(c["ma_hp"]), c) for c in _grouped_courses(khoa, nganh)]
+
+
+@_catalog
+def _ranked_courses(q: str, khoa: str, nganh: str) -> list[dict]:
+    if not q:
+        return _grouped_courses(khoa, nganh)
+    from utils import normalize
+    from rapidfuzz import fuzz
+    key = normalize(q)
+
+    def rank(name, code):
+        if key in (name, code):
+            return 102
+        if key in name or key in code:
+            return 101
+        return 0 if key.isdigit() else fuzz.WRatio(key, name)
+    scored = [(rank(name, code), course) for name, code, course in _search_index(khoa, nganh)]
+    return [course for score, course in sorted(scored, key=lambda pair: -pair[0]) if score >= 86]
+
+
+def query_courses(q: str = "", khoa: str = "", nganh: str = "", limit: int = 30, offset: int = 0) -> tuple[int, list[dict]]:
+    ordered = _ranked_courses(q, khoa, nganh)
+    return len(ordered), copy.deepcopy(ordered[offset: offset + limit])
+
+
+@_catalog
 def stats() -> dict:
     hp_col = get_collection("hoc_phan")
     dm_col = get_collection("danh_muc_mon")
@@ -713,9 +772,21 @@ def _build_course_index() -> list[dict]:
 
 def course_index() -> list[dict]:
     global _course_index
-    if _course_index is None:
-        _course_index = _build_course_index()
-    return _course_index
+    index = _course_index
+    if index is None:
+        with _catalog_lock:
+            index = _course_index
+            if index is None:
+                index = _course_index = _build_course_index()
+    return index
+
+
+def warm_catalog() -> None:
+    """Dựng sẵn danh mục môn để người đầu tiên mở app không phải chờ."""
+    course_index()
+    stats()
+    _programs()
+    _search_index("", "")
 
 
 def lookup_courses(query, limit=12):
@@ -759,6 +830,7 @@ def lookup_courses(query, limit=12):
 
 def clear_lookup_cache():
     global _course_index
+    _CATALOG.clear()
     _lookup_cache.clear()
     _course_index = None
 

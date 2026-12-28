@@ -1,6 +1,6 @@
 # Student Hub trên AWS
 
-Một máy EC2 chạy web, MongoDB và HTTPS bằng Docker Compose. Ổ dữ liệu tách riêng, mã hóa, chụp lại mỗi đêm và giữ 14 bản. Không mở cổng SSH, vào máy bằng SSM Session Manager.
+Một máy EC2 chạy web, quét ảnh, Redis, MongoDB và HTTPS bằng Docker Compose. MongoDB có thể chuyển sang Atlas. Ổ dữ liệu tách riêng, mã hóa, chụp lại mỗi đêm và giữ 14 bản. Không mở cổng SSH, vào máy bằng SSM Session Manager.
 
 **Chạy template này là bắt đầu tốn tiền.** Mức tiền tùy loại máy và khu vực, xem AWS Pricing Calculator trước khi tạo.
 
@@ -9,7 +9,7 @@ Một máy EC2 chạy web, MongoDB và HTTPS bằng Docker Compose. Ổ dữ li�
 | Nơi đặt | Singapore | Local Zone Hà Nội |
 | `Zone` | `ap-southeast-1a` | `ap-southeast-1-han-1a` |
 | `BorderGroup` | `ap-southeast-1` | `ap-southeast-1-han-1` |
-| `InstanceType` | `t3.medium` | `m7i.large`, xem loại máy đang bán ở khu này |
+| `InstanceType` | `c7i.xlarge` | `c7i.xlarge` hoặc `m7i.xlarge`, xem loại máy đang bán ở khu này |
 
 Đặt máy ở Hà Nội chưa trả lời hết câu hỏi pháp lý về nhà cung cấp nước ngoài. Pháp chế của Trường cần xác nhận trước khi đưa hồ sơ thật vào.
 
@@ -31,6 +31,33 @@ Một máy EC2 chạy web, MongoDB và HTTPS bằng Docker Compose. Ổ dữ li�
 6. Mở `https://<tên miền>/health`.
 
 Nhật ký cài đặt nằm ở `/var/log/ued-hub.log` trên máy.
+
+## Chọn MongoDB
+
+- **MongoDB trên chính máy EC2** (mặc định): đặt `MONGO_PASSWORD`. Dữ liệu ở cùng nơi với máy, kể cả Hà Nội.
+- **MongoDB Atlas**: đặt `MONGODB_URI=mongodb+srv://...` trong `hub.env`, bỏ `MONGO_PASSWORD`. Chọn cụm M10 trở lên ở AWS Singapore và chỉ cho phép địa chỉ `ElasticIP` kết nối. Gói Free giới hạn 100 thao tác mỗi giây nên không đủ cho 1000 người. Atlas không có vùng Việt Nam.
+
+## Sức chịu tải
+
+`tests/load/hub.js` giả lập sinh viên mở app và gửi phiếu, tất cả đi chung một địa chỉ IP như Wi-Fi của Trường. Đo trên máy thử 4 nhân, máy đo chạy chung nên số thật trên AWS cần đo lại:
+
+| | Cấu hình cũ, 1000 người | Cấu hình này, 1000 người | Vừa 1000 người vừa quét 40 ảnh |
+|---|---|---|---|
+| Yêu cầu lỗi | 28% | 0 trên 37.341 | 0 trên 36.456 |
+| Mở app lần đầu, một nửa số người | 26 giây | 0,03 giây | 1,3 giây |
+| Đọc dữ liệu, 95% số lần dưới | 30 giây | 0,03 giây | 0,44 giây |
+
+Các con số này chưa tính đường truyền mạng. Quét ảnh xử lý khoảng một ảnh mỗi giây và xếp hàng tối đa 200 ảnh.
+
+Những chỗ đã xử lý:
+
+- Giới hạn số lần gọi đếm theo từng máy, thêm trần theo IP, và đếm chung ở Redis. Đếm theo IP như trước thì cả trường dùng Wi-Fi chung sẽ bị chặn.
+- Caddy trả tệp tĩnh đã nén sẵn. Danh mục môn nằm trong bộ nhớ mỗi tiến trình.
+- Quét ảnh chạy ở dịch vụ riêng, tối đa 2 nhân, không kéo chậm các trang khác.
+- Trang của Trường chậm hoặc sập thì chỉ một luồng chờ, mọi người nhận tin cũ.
+- Trợ lý AI có trần số câu cùng lúc và mỗi ngày (`HUB_AI_DAILY`).
+
+Đây vẫn là một máy: máy hỏng thì dịch vụ dừng tới khi AWS khởi động lại máy. Muốn chạy hai máy song song, chuyển MongoDB sang Atlas trước rồi thêm bộ cân bằng tải.
 
 ## Cập nhật và khôi phục
 

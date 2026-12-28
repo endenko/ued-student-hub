@@ -14,11 +14,14 @@ import logging
 import os
 import re
 import secrets
+import threading
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, make_response, render_template, request
 
 import db
+from flask_limiter.util import get_remote_address
+from limits_config import per_student
 
 hub = Blueprint("hub", __name__)
 log = logging.getLogger("hub")
@@ -36,6 +39,8 @@ RUBRIC_CAPS = {
     "tt40": [[25], [20], [20], [15], [20]],
 }
 _indexed = set()
+# Mỗi câu hỏi AI giữ một luồng tới 40 giây. Chặn số câu chạy cùng lúc để các trang khác vẫn có luồng phục vụ.
+_ai_slots = threading.BoundedSemaphore(int(os.environ.get("HUB_AI_SLOTS", "4")))
 
 
 class HubError(Exception):
@@ -72,6 +77,9 @@ def _col(name):
     if name not in _indexed:
         col.create_index([("id", 1)], unique=True)
         col.create_index([("expiresAt", 1)], expireAfterSeconds=0)
+        col.create_index([("status", 1), ("createdAt", 1)])
+        if name == "hub_cv":
+            col.create_index([("code", 1)], sparse=True)
         _indexed.add(name)
     return col
 
@@ -386,6 +394,15 @@ def ask():
     question = _text(_body(8 * 1024), "question", "câu hỏi", 500, True)
     if not os.environ.get("ANTHROPIC_API_KEY"):
         raise HubError("Trợ lý AI chưa được bật.", 503)
+    if not _ai_slots.acquire(blocking=False):
+        raise HubError("Trợ lý AI đang có nhiều người hỏi. Bạn thử lại sau ít phút, hoặc gửi câu hỏi cho phòng ban.", 503)
+    try:
+        return jsonify(answer=_ask_ai(question))
+    finally:
+        _ai_slots.release()
+
+
+def _ask_ai(question) -> str:
     import anthropic
 
     client = anthropic.Anthropic(timeout=40, max_retries=1)
@@ -411,16 +428,20 @@ def ask():
         raise HubError("Trợ lý AI không trả lời được câu này. Bạn có thể gửi câu hỏi cho phòng ban.", 422)
     if reply.stop_reason == "max_tokens":
         text += "…"
-    return jsonify(answer=text)
+    return text
 
 
 def init_app(app, limiter):
-    limiter.limit("60 per minute")(hub)
+    per_student(limiter, "60 per minute", "hub")(hub)
     app.register_blueprint(hub)
     for name, rule in {"ask": "6 per minute; 40 per day", "ticket_create": "5 per minute; 30 per day",
-                       "cv_create": "5 per minute; 30 per day", "drl_create": "10 per minute; 100 per day",
-                       "staff_queue": "20 per minute"}.items():
-        app.view_functions["hub." + name] = limiter.limit(rule)(app.view_functions["hub." + name])
+                       "cv_create": "5 per minute; 30 per day", "drl_create": "10 per minute; 100 per day"}.items():
+        app.view_functions["hub." + name] = per_student(limiter, rule, name)(app.view_functions["hub." + name])
+    # Trần chung cho cả Trường, để tiền gọi AI không vượt mức đã duyệt.
+    app.view_functions["hub.ask"] = limiter.limit(
+        f"{int(os.environ.get('HUB_AI_DAILY', '2000'))} per day", key_func=lambda: "ai-all")(app.view_functions["hub.ask"])
+    # Dò khóa cán bộ thì luôn đếm theo IP, không cho né bằng cách đổi mã máy.
+    limiter.limit("20 per minute", key_func=get_remote_address)(app.view_functions["hub.staff_queue"])
 
     @app.after_request
     def _app_cors(response):
@@ -428,7 +449,7 @@ def init_app(app, limiter):
         origin = request.headers.get("Origin")
         if origin in APP_ORIGINS and request.path.startswith("/api/"):
             response.headers["Access-Control-Allow-Origin"] = origin
-            response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Hub-Key, X-Staff-Key"
+            response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Hub-Key, X-Staff-Key, X-Ued-Device"
             response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
             response.headers.add("Vary", "Origin")
         return response

@@ -12,6 +12,7 @@ import html
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -21,6 +22,9 @@ FB_PAGE = "https://www.facebook.com/ueddn"
 CACHE_PATH = os.environ.get("NEWS_CACHE_PATH", "/tmp/ued-news-cache.json")
 TTL_SECONDS = int(os.environ.get("NEWS_CACHE_TTL", "1800"))
 PER_PAGE = 12
+RETRY_SECONDS = 60
+_refresh = threading.Lock()
+_last_failure = 0.0
 
 _BLOCK = re.compile(r"</?(?:p|div|br|li|h[1-6]|tr|td|ul|ol)[^>]*>", re.IGNORECASE)
 _TAG = re.compile(r"<[^>]+>")
@@ -124,12 +128,28 @@ def build_board(posts: list[dict]) -> dict:
 
 
 def get_board(now: float | None = None, fetcher=None) -> dict:
+    global _last_failure
     now = time.time() if now is None else now
     cached = _read_cache()
     if cached and now - cached.get("fetched_at_epoch", 0) < TTL_SECONDS:
         cached["cache"] = "fresh"
         return cached
     fetch = fetcher or _fetch_wp
+    if fetcher is None:
+        # Trang Trường chậm hoặc sập thì chỉ một luồng chờ, mọi người còn lại nhận bản cũ ngay.
+        if now - _last_failure < RETRY_SECONDS or not _refresh.acquire(blocking=False):
+            return _without_fetch(cached, now, "Đang lấy tin mới từ trang của Trường.")
+        try:
+            board = _load(fetch, cached, now)
+        finally:
+            _refresh.release()
+        if board["cache"] != "miss":
+            _last_failure = now
+        return board
+    return _load(fetch, cached, now)
+
+
+def _load(fetch, cached, now) -> dict:
     try:
         posts = fetch()
         board = build_board(posts)
@@ -150,21 +170,22 @@ def get_board(now: float | None = None, fetcher=None) -> dict:
         payload["cache"] = "miss"
         return payload
     except Exception as exc:  # noqa: BLE001 — trả cache cũ nếu mạng lỗi
-        if cached:
-            cached["cache"] = "stale"
-            cached["stale"] = True
-            cached["error"] = str(exc)
-            return cached
-        return {
-            "posts": [],
-            "calendar": [],
-            "fetched_at_epoch": now,
-            "source": WP_POSTS,
-            "facebook": {"page": FB_PAGE, "fetched": False, "reason": "Chưa nhúng được bài Facebook."},
-            "stale": False,
-            "cache": "error",
-            "error": str(exc),
-        }
+        return _without_fetch(cached, now, str(exc))
+
+
+def _without_fetch(cached, now, reason) -> dict:
+    if cached:
+        return {**cached, "cache": "stale", "stale": True, "error": reason}
+    return {
+        "posts": [],
+        "calendar": [],
+        "fetched_at_epoch": now,
+        "source": WP_POSTS,
+        "facebook": {"page": FB_PAGE, "fetched": False, "reason": "Chưa nhúng được bài Facebook."},
+        "stale": False,
+        "cache": "error",
+        "error": reason,
+    }
 
 
 # Chuyên mục thông báo trên ued.udn.vn (không phải bài sự kiện chung).
@@ -249,7 +270,7 @@ def _write_cache(payload: dict) -> None:
         parent = os.path.dirname(CACHE_PATH)
         if parent:
             os.makedirs(parent, exist_ok=True)
-        tmp = CACHE_PATH + ".tmp"
+        tmp = f"{CACHE_PATH}.{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, ensure_ascii=False)
         os.replace(tmp, CACHE_PATH)
