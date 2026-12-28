@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import secrets
 import types
 import unittest
 from pathlib import Path
@@ -9,23 +10,28 @@ from unittest.mock import MagicMock, patch
 
 import db
 import hub
+import hub_auth
 import regulations
 from app import app, limiter
 
-KEY = "k" * 30
 FULL = {f"p{i}_{j}": cap for i, g in enumerate(hub.RUBRIC_CAPS["b01"]) for j, cap in enumerate(g)}
 WHO = {"name": "Nguyễn Minh Anh", "studentId": "312400123", "className": "24SPT", "faculty": "Toán – Tin"}
+
+
+def sign_in(role, name, **extra):
+    """Tạo tài khoản đã đổi mật khẩu tạm, trả tiêu đề phiên."""
+    login = f"{role}{secrets.token_hex(4)}"
+    account, _ = hub_auth.create_account({"login": login, "name": name, "role": role, **extra})
+    db.get_collection("hub_accounts").update_one({"id": account["id"]}, {"$set": {"mustChange": False}})
+    return {"X-Hub-Session": hub_auth._open_session(account)}
 
 
 class HubTests(unittest.TestCase):
     def setUp(self):
         limiter.enabled = False
         self.addCleanup(setattr, limiter, "enabled", True)
-        env = patch.dict(os.environ, {"HUB_STAFF_KEY": KEY})
-        env.start()
-        self.addCleanup(env.stop)
         self.client = app.test_client()
-        self.staff = {"X-Staff-Key": KEY}
+        self.staff = sign_in("staff", "Lê Thị C", unit="ctsv")
 
     def post(self, url, body, **headers):
         return self.client.post(url, json=body, headers=headers.get("headers"))
@@ -66,7 +72,7 @@ class HubTests(unittest.TestCase):
         url = "/api/hub/staff/cv/" + made["id"]
         body = {"officer": "Lê Thị C", "unit": "Phòng Công tác sinh viên",
                 "decisions": [{"decision": "confirmed"}, {"decision": "rejected", "reason": "Thiếu giấy khen"}]}
-        self.assertEqual(self.post(url, body).status_code, 403)
+        self.assertEqual(self.post(url, {**body, "officer": "Người Lạ"}).status_code, 401)
         self.assertEqual(self.post(url, {**body, "decisions": body["decisions"][:1]}, headers=self.staff).status_code, 400)
         code = self.post(url, body, headers=self.staff).json["code"]
         page = self.client.get("/xac-nhan/" + code)
@@ -96,11 +102,25 @@ class HubTests(unittest.TestCase):
         got = self.client.get("/api/hub/tickets/" + made["id"], headers={"X-Hub-Key": made["ownerKey"]}).json
         self.assertEqual(got["answer"]["text"], "Em xem thông báo")
 
-    def test_staff_portal_is_off_without_a_long_key(self):
-        with patch.dict(os.environ, {"HUB_STAFF_KEY": "ngan"}):
-            self.assertEqual(self.client.get("/api/hub/staff/queue", headers={"X-Staff-Key": "ngan"}).status_code, 503)
-        self.assertEqual(self.client.get("/api/hub/staff/queue", headers={"X-Staff-Key": "sai"}).status_code, 403)
-        self.assertEqual(self.client.get("/api/hub/staff/queue", headers=self.staff).status_code, 200)
+    def test_staff_queue_needs_an_account_and_shows_oldest_first(self):
+        self.assertEqual(self.client.get("/api/hub/staff/queue").status_code, 401)
+        lecturer = sign_in("lecturer", "Cô Hoa", classes=["24SPT"])
+        self.assertEqual(self.client.get("/api/hub/staff/queue", headers=lecturer).status_code, 403)
+        for q in ("Câu hỏi đến trước", "Câu hỏi đến sau"):
+            self.post("/api/hub/tickets", {"question": q, "office": "ctsv"})
+        db.get_collection("hub_tickets").update_one({"question": "Câu hỏi đến trước"}, {"$set": {"createdAt": "2020-01-01T00:00:00+00:00"}})
+        queue = self.client.get("/api/hub/staff/queue", headers=self.staff).json
+        self.assertEqual(queue["tickets"][0]["question"], "Câu hỏi đến trước")
+        self.assertGreaterEqual(queue["waiting"]["tickets"], 2)
+
+    def test_an_office_sees_only_its_own_work(self):
+        made = self.post("/api/hub/tickets", {"question": "Hỏi học phí của em", "office": "tai-chinh"}).json
+        finance, training = sign_in("staff", "A", unit="tai-chinh"), sign_in("staff", "B", unit="dao-tao")
+        url = "/api/hub/staff/tickets/" + made["id"]
+        self.assertEqual(self.post(url, {"text": "Trả lời nhầm"}, headers=training).status_code, 404)
+        self.assertEqual(self.post(url, {"text": "Hạn là 30/12"}, headers=finance).status_code, 200)
+        cv = self.post("/api/hub/cv", {**WHO, "items": [{"type": "award", "title": "Giải ba"}]}).json
+        self.assertEqual(self.post("/api/hub/staff/cv/" + cv["id"], {"decisions": [{"decision": "confirmed"}]}, headers=finance).status_code, 403)
 
     def test_serverless_without_database_refuses_to_store(self):
         with patch.dict(os.environ, {"AWS_LAMBDA_FUNCTION_NAME": "web"}):

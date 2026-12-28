@@ -17,6 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/ued-calculate.css?v=hub1" />
+  <link rel="stylesheet" href="/static/css/portal.css?v=roles1" />
   <script>
     (function () {
       try {
@@ -56,7 +57,7 @@
     }
   </style>
 </head>
-<body>
+<body data-portal="student">
   <div class="app-shell">
     <!-- Desktop Left Sidebar (248px) -->
     <aside class="sidebar" aria-label="Điều hướng chính">
@@ -68,6 +69,9 @@
         </div>
       </div>
 
+      <button class="pt-user" data-route="login"><span class="pt-avatar" data-account-initials></span><span><strong data-account></strong><small data-account-role></small></span></button>
+
+      <div data-for="student">
       <div class="nav-group-label">Học tập</div>
       <button class="nav-item active" data-route="dashboard"><i data-lucide="home"></i> Tổng quan</button>
       <button class="nav-item" data-route="timetable"><i data-lucide="calendar-days"></i> Lịch học</button>
@@ -82,6 +86,7 @@
       <button class="nav-item" data-route="conduct"><i data-lucide="clipboard-check"></i> Điểm rèn luyện</button>
       <button class="nav-item" data-route="portfolio"><i data-lucide="id-card"></i> Hồ sơ năng lực &amp; CV</button>
       <button class="nav-item" data-route="assistant"><i data-lucide="message-circle"></i> Trợ lý hỏi đáp</button>
+      <button class="nav-item" data-route="support"><i data-lucide="users"></i> Giảng viên đồng hành</button>
       <button class="nav-item" data-route="news"><i data-lucide="newspaper"></i> Tin tức UED</button>
 
       <div class="nav-group-label">Quản lý &amp; Kế hoạch</div>
@@ -97,11 +102,29 @@
       <div class="nav-group-label">Hệ thống</div>
       <button class="nav-item" data-route="settings"><i data-lucide="settings"></i> Cá nhân &amp; Cài đặt</button>
       <button class="nav-item" data-route="conduct-review"><i data-lucide="clipboard-list"></i> Dành cho lớp trưởng</button>
-      <button class="nav-item" data-route="staff"><i data-lucide="building-2"></i> Cổng cán bộ</button>
+      </div>
+
+      <div data-for="lecturer">
+        <button class="nav-item" data-route="advisor" data-tab="home"><i data-lucide="layout-dashboard"></i> Tổng quan</button>
+        <button class="nav-item" data-route="advisor" data-tab="class"><i data-lucide="users"></i> Sinh viên</button>
+        <button class="nav-item" data-route="advisor" data-tab="cases"><i data-lucide="messages-square"></i> Tư vấn</button>
+        <button class="nav-item" data-route="advisor" data-tab="conduct"><i data-lucide="clipboard-check"></i> Rèn luyện</button>
+        <button class="nav-item" data-route="advisor" data-tab="notices"><i data-lucide="megaphone"></i> Thông báo</button>
+      </div>
+      <div data-for="school">
+        <button class="nav-item" data-route="school" data-tab="home"><i data-lucide="chart-column"></i> Báo cáo</button>
+        <button class="nav-item" data-route="school" data-tab="data"><i data-lucide="database"></i> Dữ liệu học vụ</button>
+        <button class="nav-item" data-route="school" data-tab="process"><i data-lucide="workflow"></i> Quy trình, thủ tục</button>
+        <button class="nav-item" data-route="school" data-tab="tickets"><i data-lucide="inbox"></i> Câu hỏi sinh viên</button>
+        <button class="nav-item" data-route="school" data-tab="cv"><i data-lucide="badge-check"></i> Xác nhận hồ sơ</button>
+        <button class="nav-item" data-route="school" data-tab="notices"><i data-lucide="megaphone"></i> Thông báo</button>
+        <button class="nav-item" data-route="school" data-tab="accounts"><i data-lucide="user-cog"></i> Tài khoản</button>
+        <button class="nav-item" data-route="school" data-tab="audit"><i data-lucide="history"></i> Nhật ký</button>
+      </div>
 
       <div class="sidebar-footer">
         <button class="btn btn-soft btn-sm" id="btnInstallPwa" hidden><i data-lucide="download"></i> Cài ứng dụng (PWA)</button>
-        <div class="xs muted" style="padding:0 6px;display:flex;align-items:center;gap:6px;">
+        <div class="xs muted" data-for="student" style="padding:0 6px;display:flex;align-items:center;gap:6px;">
           <i data-lucide="shield-check" style="width:14px;height:14px;color:var(--green);"></i>
           Dữ liệu lưu trên máy bạn
         </div>
@@ -110,6 +133,8 @@
 
     <!-- Main Column -->
     <div class="main-wrap">
+      <!-- Thanh điều hướng của giảng viên trên màn hình rộng -->
+      <nav class="advisor-nav" data-for="lecturer" aria-label="Cổng Giảng viên"><img src="/static/ued-logo.png" alt="" /><strong>Student Hub</strong><button class="an-item" data-route="advisor" data-tab="home"><i data-lucide="layout-dashboard"></i> Tổng quan</button><button class="an-item" data-route="advisor" data-tab="class"><i data-lucide="users"></i> Sinh viên</button><button class="an-item" data-route="advisor" data-tab="cases"><i data-lucide="messages-square"></i> Tư vấn</button><button class="an-item" data-route="advisor" data-tab="conduct"><i data-lucide="clipboard-check"></i> Rèn luyện</button><button class="an-item" data-route="advisor" data-tab="notices"><i data-lucide="megaphone"></i> Thông báo</button><button class="an-item an-user" data-route="login"><span class="pt-avatar" data-account-initials></span> <span data-account></span></button></nav>
       <header class="topbar">
         <div class="row">
           <div class="mobile-brand">
@@ -122,7 +147,7 @@
           <button class="focus-lock-pill" id="topbarFocusPill" hidden data-route="study" title="Đang khóa thông báo — nhấn để về đồng hồ tập trung"><i data-lucide="shield"></i> <span>Đang tập trung</span></button>
           <span class="status-pill" id="netStatusPill"><span class="status-dot"></span><span id="netStatusText">Trực tuyến</span></span>
           <button class="btn btn-outline btn-icon" id="btnGlobalSearch" title="Tìm nhanh (Ctrl+K)" aria-label="Tìm nhanh toàn ứng dụng"><i data-lucide="search"></i></button>
-          <button class="btn btn-soft btn-sm desktop-only" data-route="ocr"><i data-lucide="camera"></i> Quét ảnh</button>
+          <button class="btn btn-soft btn-sm desktop-only only-student" data-route="ocr"><i data-lucide="camera"></i> Quét ảnh</button>
           <button class="btn btn-outline btn-icon" id="btnThemePalette" title="Chọn màu &amp; giao diện" aria-label="Chọn màu và giao diện"><i data-lucide="palette"></i></button>
           <button class="btn btn-outline btn-icon" id="btnThemeToggle" title="Đổi giao diện Sáng/Tối" aria-label="Đổi giao diện Sáng/Tối"><i data-lucide="moon"></i></button>
         </div>
@@ -138,12 +163,26 @@
     </div>
 
     <!-- Mobile Bottom Navigation (5 primary destinations) -->
-    <nav class="bottom-nav" aria-label="Điều hướng điện thoại">
+    <nav class="bottom-nav" data-for="student" aria-label="Điều hướng điện thoại">
       <button class="bn-item active" data-route="dashboard"><i data-lucide="home"></i><span>Tổng quan</span></button>
       <button class="bn-item" data-route="timetable"><i data-lucide="calendar-days"></i><span>Lịch học</span></button>
       <button class="bn-item" data-route="exams"><i data-lucide="clock-alert"></i><span>Lịch thi</span></button>
       <button class="bn-item" data-route="grades"><i data-lucide="graduation-cap"></i><span>Bảng điểm</span></button>
       <button class="bn-item" data-route="settings"><i data-lucide="user"></i><span>Cá nhân</span></button>
+    </nav>
+    <nav class="bottom-nav" data-for="lecturer" aria-label="Điều hướng giảng viên">
+      <button class="bn-item" data-route="advisor" data-tab="home"><i data-lucide="layout-dashboard"></i> <span>Tổng quan</span></button>
+      <button class="bn-item" data-route="advisor" data-tab="class"><i data-lucide="users"></i> <span>Sinh viên</span></button>
+      <button class="bn-item" data-route="advisor" data-tab="cases"><i data-lucide="messages-square"></i> <span>Tư vấn</span></button>
+      <button class="bn-item" data-route="advisor" data-tab="conduct"><i data-lucide="clipboard-check"></i> <span>Rèn luyện</span></button>
+      <button class="bn-item" data-route="advisor" data-tab="notices"><i data-lucide="megaphone"></i> <span>Thông báo</span></button>
+    </nav>
+    <nav class="bottom-nav" data-for="school" aria-label="Điều hướng nhà trường">
+      <button class="bn-item" data-route="school" data-tab="home"><i data-lucide="chart-column"></i> <span>Báo cáo</span></button>
+      <button class="bn-item" data-route="school" data-tab="data"><i data-lucide="database"></i> <span>Dữ liệu</span></button>
+      <button class="bn-item" data-route="school" data-tab="process"><i data-lucide="workflow"></i> <span>Quy trình</span></button>
+      <button class="bn-item" data-route="school" data-tab="tickets"><i data-lucide="inbox"></i> <span>Câu hỏi</span></button>
+      <button class="bn-item" data-route="school" data-tab="cv"><i data-lucide="badge-check"></i> <span>Xác nhận</span></button>
     </nav>
   </div>
 
@@ -151,6 +190,6 @@
   <script src="/static/vendor/lucide.min.js"></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
   <script src="/static/vendor/qrcode.js"></script>
-  <script type="module" src="/static/app/main.js?v=hub1"></script>
+  <script type="module" src="/static/app/main.js?v=roles1"></script>
 </body>
 </html>

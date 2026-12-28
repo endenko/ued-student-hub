@@ -1,0 +1,47 @@
+---
+title: Student Hub – ba vai trò và máy chủ 1000 người
+date: 2026-12-28
+tags:
+  - student-hub
+  - architecture
+aliases:
+  - Student Hub
+---
+
+# Student Hub: ba vai trò và máy chủ
+
+> [!tip] Đọc ít mà đủ
+> Tìm việc cần sửa trong bảng dưới rồi chỉ mở tệp đó. Muốn biết ai gọi một hàm, tra `graphify-out/graph.json` hoặc `GRAPH_REPORT.md` trước khi đọc cả thư mục.
+
+## Bản đồ tệp
+
+| Việc | Máy chủ | Giao diện |
+|---|---|---|
+| Đăng nhập, tài khoản, quyền | `hub_auth.py` | `hub/session.js`, `hub/login.js` |
+| Lớp, tư vấn, thông báo, thủ tục, báo cáo | `hub_people.py` | `hub/advisor.js`, `hub/school.js`, `hub/support.js` |
+| Phiếu rèn luyện, CV, câu hỏi, trợ lý AI | `hub.py` | `hub/conduct.js`, `hub/portfolio.js`, `hub/assistant.js`, `hub/staff.js` |
+| Kho dữ liệu, chỉ mục, kiểm tra đầu vào | `hub_core.py` | `hub/data.js` |
+| Tính mức học vụ | không có, tính ở trình duyệt | `hub/risk-engine.js` |
+| Thẻ, biểu đồ dùng chung | | `hub/portal-ui.js`, `css/portal.css` |
+| Giới hạn số lần gọi | `limits_config.py` | `device.js` |
+
+## Quyền
+
+| | Sinh viên | Giảng viên | Chuyên viên | Quản trị |
+|---|---|---|---|---|
+| Tóm tắt học vụ | không | lớp mình | không | tất cả |
+| Trao đổi tư vấn | của mình, trừ ghi chú riêng | lớp mình | không | đọc tất cả |
+| Câu hỏi | của mình | không | đơn vị mình | tất cả |
+| Xác nhận CV | không | không | chỉ Phòng CTSV | có |
+| Trạng thái thủ tục | xem | xem | sửa | sửa |
+| Nhập dữ liệu, tài khoản, nhật ký | không | không | không | có |
+
+Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút chỉ để gọn. `tests/test_hub_roles.py` thử từng vai trò vào từng đường dẫn quản trị.
+
+## Quyết định cần nhớ
+
+- Điểm từng môn không rời máy cán bộ. Máy chủ chỉ giữ tóm tắt, xem `students_import`.
+- Sinh viên vẫn dùng được mọi mô-đun khi chưa đăng nhập, xem [[02-System-and-Data-Architecture]].
+- Không giới hạn theo IP như một người, vì cả trường đi chung một IP khi dùng Wi-Fi.
+- Băm mật khẩu có hàng chờ riêng, để lúc đông người đăng nhập các trang khác không chậm.
+- Kết quả đo tải và cách chạy lại nằm ở `deploy/aws/hub/README.md`.

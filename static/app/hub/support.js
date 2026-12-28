@@ -1,0 +1,36 @@
+/** Sinh viên: trao đổi với giảng viên phụ trách và đọc thông báo. */
+import { esc, icon, renderIcons, toast } from '../ui.js';
+import { hubApi } from './data.js';
+import { empty, meetingLine, thread, whenVn } from './portal-ui.js';
+import { getSession } from './session.js';
+
+export async function renderSupport(root, navigate, params = {}) {
+    const session = getSession();
+    const hero = '<section class="hero-blue"><h1 class="hero-title">Giảng viên đồng hành</h1><p class="small" style="margin:6px 0 0;opacity:.9;">Hỏi về việc học, hẹn gặp, nhận thông báo của lớp.</p></section>';
+    if (session?.account.role !== 'student') {
+        root.innerHTML = `${hero}<section class="card stack"><strong>Đăng nhập để nhắn cho giảng viên phụ trách lớp</strong><p class="muted" style="margin:0;">Cần tài khoản để thầy cô biết chắc người nhắn là bạn. Các phần khác của Student Hub vẫn dùng được khi chưa đăng nhập.</p><button class="btn btn-primary" id="go" style="align-self:flex-start;">Đăng nhập</button></section>`;
+        root.querySelector('#go').onclick = () => navigate('login', { role: 'student' });
+        return;
+    }
+    const [{ cases, topics }, { notices }] = await Promise.all([hubApi('cases'), hubApi('notices')]);
+    const reload = (id) => navigate('support', id ? { id } : {});
+    root.innerHTML = `${hero}<div class="pt-split"><div class="stack">
+        ${cases.map((c) => `<details class="card pt-case" ${c.id === params.id || (c.status === 'open' && c.waiting === 'student') ? 'open' : ''}><summary><span><strong>${esc(topics[c.topic])}</strong><br><span class="small muted">${whenVn(c.updatedAt)}</span></span><span class="badge badge-${c.status === 'closed' ? 'muted' : c.waiting === 'student' ? 'orange' : 'blue'}">${c.status === 'closed' ? 'Đã xong' : c.waiting === 'student' ? 'Chờ bạn trả lời' : c.waiting === 'meeting' ? 'Đã hẹn gặp' : 'Chờ giảng viên'}</span></summary>
+            ${meetingLine(c.meeting)}${c.meeting?.state === 'proposed' ? `<div class="row"><button class="btn btn-sm btn-primary" data-meet="accepted" data-id="${c.id}">Em sẽ đến</button><button class="btn btn-sm btn-outline" data-meet="declined" data-id="${c.id}">Xin đổi giờ</button></div>` : ''}
+            ${thread(c.messages, 'student')}<form data-reply="${c.id}" class="chat-form"><textarea class="textarea" name="text" rows="2" required maxlength="3000" placeholder="Nhập nội dung" aria-label="Nội dung"></textarea><button class="btn btn-primary">Gửi</button></form></details>`).join('')}
+        <form class="card stack" id="newCase"><strong>${cases.length ? 'Hỏi việc khác' : 'Gửi câu hỏi đầu tiên'}</strong><div class="field"><label for="tp">Chủ đề</label><select class="select" id="tp" name="topic">${Object.entries(topics).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+            <div class="field"><label for="tx">Nội dung</label><textarea class="textarea" id="tx" name="text" rows="4" required maxlength="3000"></textarea></div><p class="small muted" style="margin:0;">Giảng viên phụ trách lớp và quản trị Nhà trường đọc được nội dung này.</p><button class="btn btn-primary" style="align-self:flex-start;">Gửi cho giảng viên</button></form></div>
+        <section class="card"><div class="card-title"><span>Thông báo</span></div>${notices.map((n) => `<article class="pt-notice"><strong>${esc(n.title)}</strong>${n.text ? `<p>${esc(n.text)}</p>` : ''}<span class="xs muted">${n.className ? `Lớp ${esc(n.className)}` : 'Toàn trường'}, ${esc(n.by)}, ${whenVn(n.createdAt)}</span></article>`).join('') || empty('Chưa có thông báo', 'Thông báo của lớp và của Trường sẽ hiện ở đây.')}</section></div>`;
+    const send = async (path, body, done) => {
+        try { const c = await hubApi(path, { method: 'POST', body }); toast(done, 'success'); reload(c.id); } catch (e) { toast(e.message, 'error'); }
+    };
+    root.querySelector('#newCase').onsubmit = (e) => { e.preventDefault(); send('cases', Object.fromEntries(new FormData(e.target)), 'Đã gửi cho giảng viên.'); };
+    root.querySelectorAll('[data-reply]').forEach((f) => { f.onsubmit = (e) => { e.preventDefault(); send(`cases/${f.dataset.reply}`, { text: new FormData(f).get('text') }, 'Đã gửi.'); }; });
+    root.querySelectorAll('[data-meet]').forEach((b) => { b.onclick = () => send(`cases/${b.dataset.id}`, { meeting: b.dataset.meet }, 'Đã trả lời lịch hẹn.'); });
+    renderIcons(root);
+}
+
+/** Thẻ sinh viên và dải thông báo ở trang Tổng quan. */
+export async function latestNotice() {
+    try { return (await hubApi('notices')).notices[0] || null; } catch { return null; }
+}

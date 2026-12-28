@@ -1,16 +1,16 @@
-/* Chạy tay khi máy chủ đang bật với HUB_STAFF_KEY:
- *   BASE=http://localhost:5055 STAFF_KEY=... OUT=/tmp/hub node tests/browser_hub.js
+/* Chạy tay khi máy chủ đang bật với HUB_ADMIN_LOGIN=quantri và HUB_ADMIN_PASSWORD:
+ *   BASE=http://localhost:5055 ADMIN_PASSWORD=... OUT=/tmp/hub node tests/browser_hub.js
  * Đi hết các luồng: sinh viên, lớp trưởng, cán bộ, trợ lý, nhập tệp QLHT. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('playwright');
 
 const BASE = process.env.BASE || 'http://localhost:5055';
-const KEY = process.env.STAFF_KEY;
+const { signIn, api } = require('./browser_roles_lib');
 const OUT = process.env.OUT || '/tmp/hub';
 const errors = [];
 
-async function open(browser, hash, viewport = { width: 390, height: 844 }) {
+async function open(browser, hash, viewport = { width: 390, height: 844 }, ready = 'main .hero-blue') {
     const ctx = await browser.newContext({ viewport, serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
     await ctx.route((u) => !u.href.startsWith(BASE) && /^https?:/.test(u.href), (r) => r.abort());
     await ctx.addInitScript(() => { window.print = () => {}; delete Navigator.prototype.share; });
@@ -18,7 +18,7 @@ async function open(browser, hash, viewport = { width: 390, height: 844 }) {
     page.setDefaultTimeout(8000);
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${BASE}/${hash}`);
-    await page.waitForSelector('main .hero-blue');
+    await page.waitForSelector(ready);
     return page;
 }
 const go = async (page, route) => { await page.evaluate((r) => { location.hash = `#${r}`; }, route); await page.waitForTimeout(400); };
@@ -49,17 +49,18 @@ const toast = (page, text) => page.getByText(text, { exact: false }).first().wai
     await toast(sv, 'Đã gửi');
 
     // Cán bộ duyệt một mục, từ chối một mục
-    const cb = await open(browser, '#staff?tab=cv', { width: 1366, height: 850 });
-    await cb.fill('[name=key]', 'sai-khoa');
-    await cb.click('form .btn-primary');
-    await cb.waitForSelector('.error-strip');
-    await cb.fill('[name=key]', KEY);
-    await cb.click('form .btn-primary');
+    const admin = await api.admin(BASE);
+    const cbLogin = await api.account(BASE, admin, { role: 'staff', name: 'Trần Thị Cán Bộ', unit: 'ctsv' });
+    const cb = await open(browser, '#login', { width: 1366, height: 850 }, '.login-wrap');
+    await signIn(cb, 'school', cbLogin.login, 'sai-mat-khau');
+    await cb.waitForSelector('#lgErr .error-strip');
+    await signIn(cb, 'school', cbLogin.login, cbLogin.password);
+    await cb.waitForSelector('.pt-head');
+    await go(cb, 'school?tab=cv');
     await cb.waitForSelector('[name=d0]');
     await cb.check('[name=d0][value=confirmed]');
     await cb.check('[name=d1][value=rejected]');
     await cb.fill('[name=r1]', 'Thiếu giấy khen bản gốc');
-    await cb.fill('[name=officer]', 'Trần Thị Cán Bộ');
     await shot(cb, 'staff-cv');
     await cb.locator('form .btn-primary').first().click();
     await toast(cb, 'Đã lưu kết quả');
@@ -130,18 +131,18 @@ const toast = (page, text) => page.getByText(text, { exact: false }).first().wai
     await sv.locator('.modal textarea, #activeModal textarea').first().fill('Khi nào mở đăng ký học kỳ hè ạ?');
     await sv.locator('#activeModal form .btn-primary').click();
     await toast(sv, 'gửi');
-    await go(cb, 'staff?tab=tickets');
+    await go(cb, 'school?tab=tickets');
     await cb.getByText('Khi nào mở đăng ký học kỳ hè').first().waitFor();
-    await cb.locator('[name=text]').first().fill('Phòng Đào tạo sẽ thông báo trong tháng 5.');
-    await cb.locator('[name=officer]').first().fill('Nguyễn Văn Đào Tạo');
-    await cb.locator('form .btn-primary').first().click();
+    const ask = cb.locator('form', { hasText: 'Khi nào mở đăng ký học kỳ hè' }).first();
+    await ask.locator('[name=text]').fill('Phòng Đào tạo sẽ thông báo trong tháng 5.');
+    await ask.locator('.btn-primary').click();
     await toast(cb, 'Đã gửi trả lời');
     await go(sv, 'dashboard'); await go(sv, 'assistant');
     await sv.click('[data-poll]');
     await sv.getByText('thông báo trong tháng 5').waitFor();
 
     // Cán bộ rà soát tệp điểm
-    await go(cb, 'staff?tab=scan');
+    await go(cb, 'staff');
     const head = 'Mã SV;Họ tên;Lớp;Khóa học;Email;Năm học;Học kỳ;Mã HP;Tên học phần;Số TC;Điểm hệ 10;Điểm chữ';
     const bad = [1, 2, 3, 4, 5].map((i) => `312400001;Nguyễn Văn Mẫu;24SPT1;2024;mau@example.com;2025-2026;Học kỳ 1;M${i};Môn ${i};3;2,5;F`);
     const good = [1, 2, 3, 4, 5].map((i) => `312400002;Trần Thị Thử;24SPT1;2024;;2025-2026;1;M${i};Môn ${i};3;8,6;A`);

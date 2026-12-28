@@ -36,13 +36,14 @@ jobs:
       - name: Dựng và mở máy chủ
         working-directory: deploy/aws/hub
         run: |
-          printf 'MONGO_PASSWORD=%s\nHUB_STAFF_KEY=%s\nCOMPOSE_PROFILES=local-db\nHUB_DOMAIN=localhost\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 24)" > .env
+          printf 'MONGO_PASSWORD=%s\nHUB_ADMIN_LOGIN=quantri\nHUB_ADMIN_PASSWORD=thu-nghiem-tren-ci\nCOMPOSE_PROFILES=local-db\nHUB_DOMAIN=localhost\n' "$(openssl rand -hex 16)" > .env
           docker compose up -d --build --wait --wait-timeout 180 app proxy ocr redis mongo
           curl -fsSk --retry 5 --retry-all-errors https://localhost/healthz
       - name: 1000 sinh viên cùng lúc
         run: |
           ip=$(docker inspect ued-hub-proxy-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
           docker run --rm --network host -v "$PWD/tests/load:/t" grafana/k6:latest run -q --no-color -e BASE=https://localhost -e HOST_IP="$ip" /t/hub.js
+          docker run --rm --network host -v "$PWD/tests/load:/t" grafana/k6:latest run -q --no-color -e BASE=https://localhost -e HOST_IP="$ip" -e ADMIN_PASSWORD=thu-nghiem-tren-ci /t/login.js
       - if: failure()
         working-directory: deploy/aws/hub
         run: docker compose ps -a && docker compose logs --tail 60

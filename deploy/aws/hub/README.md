@@ -20,7 +20,8 @@ Một máy EC2 chạy web, quét ảnh, Redis, MongoDB và HTTPS bằng Docker C
 
    ```
    MONGO_PASSWORD=<openssl rand -hex 24>
-   HUB_STAFF_KEY=<openssl rand -hex 24>
+   HUB_ADMIN_LOGIN=quantri
+   HUB_ADMIN_PASSWORD=<openssl rand -hex 12>
    OCR_ENABLED=0
    ```
 
@@ -46,6 +47,8 @@ Nhật ký cài đặt nằm ở `/var/log/ued-hub.log` trên máy.
 | Yêu cầu lỗi | 28% | 0 trên 37.341 | 0 trên 36.456 |
 | Mở app lần đầu, một nửa số người | 26 giây | 0,03 giây | 1,3 giây |
 | Đọc dữ liệu, 95% số lần dưới | 30 giây | 0,03 giây | 0,44 giây |
+
+1000 sinh viên có tài khoản cùng bấm đăng nhập trong một giây (`tests/load/login.js`) thì người cuối vào được sau khoảng 32 giây vì băm mật khẩu tốn CPU, và trong lúc đó các trang khác vẫn trả lời trong 0,07 giây. Sinh viên giữ đăng nhập 30 ngày nên việc này hiếm khi lặp lại.
 
 Các con số này chưa tính đường truyền mạng. Quét ảnh xử lý khoảng một ảnh mỗi giây và xếp hàng tối đa 200 ảnh.
 

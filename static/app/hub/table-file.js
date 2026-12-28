@@ -76,7 +76,7 @@ export async function parseXlsx(buffer) {
 
 const COLUMNS = {
     studentId: ['ma sv', 'mssv', 'ma sinh vien', 'masv'], name: ['ho ten', 'ho va ten', 'ten sinh vien', 'hoten'], className: ['lop', 'lop sinh hoat', 'ten lop'],
-    cohort: ['khoa hoc', 'khoa tuyen sinh', 'nien khoa', 'nam nhap hoc'], email: ['email', 'thu dien tu'], year: ['nam hoc'], term: ['hoc ky', 'hk'],
+    cohort: ['khoa hoc', 'khoa tuyen sinh', 'nien khoa', 'nam nhap hoc'], email: ['email', 'thu dien tu'], faculty: ['khoa quan ly', 'ten khoa', 'don vi', 'khoa'], year: ['nam hoc'], term: ['hoc ky', 'hk'],
     code: ['ma hp', 'ma hoc phan', 'ma mon', 'mahp'], course: ['ten hp', 'ten hoc phan', 'ten mon', 'hoc phan', 'mon hoc'], credits: ['so tc', 'so tin chi', 'tin chi', 'stc', 'tc'],
     score: ['diem hp', 'diem he 10', 'diem 10', 'diem hoc phan', 'diem tong ket', 'tkhp'], letter: ['diem chu', 'chu', 'xep loai chu'],
 };
@@ -107,7 +107,7 @@ export function toStudents(rows) {
         if (!id || !year || !term || !(credits >= 0) || !get(row, 'course')) { skipped += 1; return; }
         const type = term === '3' ? 'he' : term;
         const academicYear = `${year[1]}-${year[2]}`;
-        if (!students.has(id)) students.set(id, { studentId: id, name: get(row, 'name'), className: get(row, 'className'), cohort: get(row, 'cohort'), email: get(row, 'email'), courses: [] });
+        if (!students.has(id)) students.set(id, { studentId: id, name: get(row, 'name'), className: get(row, 'className'), cohort: get(row, 'cohort'), email: get(row, 'email'), faculty: get(row, 'faculty'), courses: [] });
         const raw = get(row, 'score').replace(',', '.');
         const score10 = raw !== '' && Number(raw) >= 0 && Number(raw) <= 10 ? Number(raw) : null;
         const letterGrade = get(row, 'letter').toUpperCase();

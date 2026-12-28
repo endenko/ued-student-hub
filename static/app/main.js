@@ -29,6 +29,11 @@ import { renderConduct, renderConductReview } from './hub/conduct.js';
 import { renderAssistant } from './hub/assistant.js';
 import { renderTargets } from './hub/targets.js';
 import { renderStaff } from './hub/staff.js';
+import { renderAdvisor } from './hub/advisor.js';
+import { renderLogin } from './hub/login.js';
+import { renderSchool } from './hub/school.js';
+import { applyRole, getSession, homeOf, portalOf } from './hub/session.js';
+import { renderSupport } from './hub/support.js';
 import { refreshAlerts } from './hub/alerts.js';
 
 const ROUTES = {
@@ -40,7 +45,11 @@ const ROUTES = {
     'conduct-review': { title: 'Lớp trưởng chấm rèn luyện', render: renderConductReview },
     assistant: { title: 'Trợ lý hỏi đáp', render: renderAssistant },
     targets: { title: 'Điểm thi cần đạt', render: renderTargets },
-    staff: { title: 'Cổng cán bộ', render: renderStaff },
+    staff: { title: 'Rà soát tệp điểm', render: renderStaff },
+    login: { title: 'Tài khoản', render: renderLogin },
+    support: { title: 'Giảng viên đồng hành', render: renderSupport },
+    advisor: { title: 'Cổng Giảng viên', render: renderAdvisor },
+    school: { title: 'Cổng Nhà trường', render: renderSchool },
     dashboard: { title: 'Tổng quan học tập', render: renderDashboard },
     timetable: { title: 'Thời khóa biểu', render: renderTimetable },
     exams: { title: 'Lịch thi & Hạn', render: renderExams },
@@ -77,7 +86,7 @@ async function navigate(route, params = {}, pushHash = true) {
 
     document.querySelectorAll('[data-route]').forEach((el) => {
         const r = el.dataset.route;
-        el.classList.toggle('active', r === key);
+        el.classList.toggle('active', r === key && (!el.dataset.tab || el.dataset.tab === (params.tab || 'home')));
     });
 
     // Isolate asynchronous renders so a slow previous view cannot replace the active one.
@@ -266,22 +275,24 @@ async function boot() {
 
     // 2. Bind navigation buttons & Global Quick Search (Ctrl+K)
     document.querySelectorAll('[data-route]').forEach((el) => {
-        el.addEventListener('click', () => navigate(el.dataset.route));
+        el.addEventListener('click', () => navigate(el.dataset.route, el.dataset.tab ? { tab: el.dataset.tab } : {}));
     });
     document.getElementById('mobileMenu')?.addEventListener('click', () => {
-        const links = [...document.querySelectorAll('.sidebar [data-route]')];
+        const portal = portalOf();
+        const links = [...document.querySelectorAll('.sidebar [data-route]')].filter((el) => !el.hidden && [portal, undefined].includes(el.closest('[data-for]')?.dataset.for));
         openModal({
             title: 'Tất cả chức năng',
-            html: '<div class="stack">' + links.map(link => {
+            html: '<div class="stack">' + links.map((link, index) => {
                 const key = link.dataset.route;
-                const current = key === activeRoute ? 'active' : '';
-                return `<button class="nav-item ${current}" data-mobile-route="${key}">${link.innerHTML}</button>`;
+                const current = link.classList.contains('active') ? 'active' : '';
+                return `<button class="nav-item ${current}" data-mobile-route="${key}" data-link="${index}">${link.innerHTML}</button>`;
             }).join('') + '</div>',
             onMount(root) {
                 root.querySelectorAll('[data-mobile-route]').forEach(button => {
                     button.onclick = () => {
                         closeModal();
-                        navigate(button.dataset.mobileRoute);
+                        const { tab } = links[button.dataset.link].dataset;
+                        navigate(button.dataset.mobileRoute, tab ? { tab } : {});
                     };
                 });
             },
@@ -370,7 +381,11 @@ async function boot() {
         if (ROUTES[route] && (route !== activeRoute || hasParams)) navigate(route, params, false);
     });
 
+    applyRole();
+    window.addEventListener('hub:session', () => { if (!getSession() && ['advisor', 'school'].includes(activeRoute)) navigate('login', { error: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.' }); });
     const initial = parseHash();
+    // Giảng viên và cán bộ mở app thì vào thẳng cổng của mình.
+    if (!location.hash && getSession()) initial.route = homeOf();
     renderIcons(document);
     await navigate(initial.route, initial.params, false);
 

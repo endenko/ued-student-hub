@@ -7,9 +7,11 @@ import {
     calculateAcademicStats, currentWeekNumber, formatVnNumber,
     toMinutes, vnDayFromDate, weekdayLabel,
 } from '../calc-engine.js';
-import { esc, formatCountdown, icon, renderIcons, semesterFullLabel } from '../ui.js';
+import { esc, formatCountdown, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
 import { decodeUedRoom } from '../ued-campus.js';
 import { assessRisk } from '../hub/risk-engine.js';
+import { initials } from '../hub/session.js';
+import { latestNotice } from '../hub/support.js';
 
 let miniChart = null;
 
@@ -60,7 +62,6 @@ export async function renderDashboard(container, navigate) {
         .sort((a, b) => (toMinutes(a.startTime) || 0) - (toMinutes(b.startTime) || 0));
 
     let activeClass = null;
-    let remainingToday = [];
     for (const cl of todayClasses) {
         const s = toMinutes(cl.startTime) || 0;
         const e = toMinutes(cl.endTime) || s + 50;
@@ -68,8 +69,6 @@ export async function renderDashboard(container, navigate) {
             activeClass = { ...cl, state: 'now', minsLeft: e - nowMin };
         } else if (!activeClass && nowMin < s) {
             activeClass = { ...cl, state: 'next', minsLeft: s - nowMin };
-        } else if (nowMin < e) {
-            remainingToday.push(cl);
         }
     }
 
@@ -131,6 +130,13 @@ export async function renderDashboard(container, navigate) {
             <div class="day-timeline-ticks"><span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span></div>
         </section>
 
+        <section class="id-card">
+            <span class="pt-avatar">${esc(initials(profile?.fullName))}</span>
+            <div class="id-text"><strong>${esc(profile?.fullName || 'Sinh viên UED')}</strong><span class="tabular">${esc(profile?.studentId || 'Chưa có mã sinh viên')}</span><span>${esc([profile?.major, profile?.faculty].filter(Boolean).join(', ') || 'Thêm ngành và khoa ở mục Cá nhân')}</span></div>
+            <button class="id-qr" id="btnMyQr" aria-label="Mã QR của tôi">${icon('qr-code')}</button>
+        </section>
+        <button class="notice-strip" id="noticeStrip" data-nav="support" hidden>${icon('bell')}<span></span>${icon('chevron-right')}</button>
+
         <!-- Active / Next Class Yellow Card -->
         ${activeClass ? `
             <section class="card-yellow" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:14px;">
@@ -163,20 +169,11 @@ export async function renderDashboard(container, navigate) {
             </section>
         `}
 
-        ${remainingToday.length ? `
-            <section class="card" style="margin-bottom:16px;">
-                <div class="card-title"><span>Còn lại hôm nay</span><button class="btn btn-sm btn-soft" data-nav="timetable">Xem lịch</button></div>
-                <div class="stack" style="gap:10px;">
-                    ${remainingToday.map((cl) => `
-                        <div class="row" style="border-left:4px solid var(--red);padding-left:12px;gap:14px;">
-                            <div class="tabular small" style="min-width:52px;"><div class="fw-800">${esc(cl.startTime)}</div><div class="muted xs">${esc(cl.endTime)}</div></div>
-                            <div>
-                                <div class="fw-700">${esc(cl.courseName)}</div>
-                                <div class="xs muted">${esc(cl.classType || 'Lý thuyết')} · ${esc(cl.classroom || '—')}</div>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
+        ${todayClasses.length > 1 ? `
+            <section style="margin-bottom:16px;">
+                <div class="card-title"><span>Lịch hôm nay (${todayClasses.length})</span><button class="btn btn-sm btn-soft" data-nav="timetable">Xem lịch tuần</button></div>
+                <div class="day-cards">${todayClasses.map((cl) => `
+                    <article class="day-card ${nowMin >= (toMinutes(cl.endTime) || 0) ? 'past' : ''}"><header><span class="tabular">${esc(cl.startTime)} - ${esc(cl.endTime)}</span></header><strong>${esc(cl.courseName)}</strong><span class="small muted">${esc(cl.courseCode || cl.classType || 'Lý thuyết')}</span><span class="small">${icon('map-pin')} ${esc(cl.classroom || 'Chưa rõ phòng')}</span>${cl.lecturer ? `<span class="small">${icon('user')} ${esc(cl.lecturer)}</span>` : ''}</article>`).join('')}</div>
             </section>
         ` : ''}
 
@@ -218,6 +215,7 @@ export async function renderDashboard(container, navigate) {
                 <button class="quick-btn" data-nav="conduct"><span class="quick-icon green">${icon('clipboard-check')}</span>Điểm rèn luyện</button>
                 <button class="quick-btn" data-nav="portfolio"><span class="quick-icon yellow">${icon('id-card')}</span>Hồ sơ và CV</button>
                 <button class="quick-btn" data-nav="assistant"><span class="quick-icon">${icon('message-circle')}</span>Hỏi trợ lý</button>
+                <button class="quick-btn" data-nav="support"><span class="quick-icon green">${icon('users')}</span>Giảng viên đồng hành</button>
             </div>
         </section>
 
@@ -331,6 +329,13 @@ export async function renderDashboard(container, navigate) {
     `;
 
     renderIcons(container);
+    container.querySelector('#btnMyQr').onclick = () => myQr(profile);
+    latestNotice().then((n) => {
+        const strip = container.querySelector('#noticeStrip');
+        if (!n || !strip) return;
+        strip.querySelector('span').textContent = n.title;
+        strip.hidden = false;
+    });
 
     container.querySelectorAll('[data-nav]').forEach((el) => {
         el.addEventListener('click', () => {
@@ -392,4 +397,13 @@ export async function renderDashboard(container, navigate) {
             },
         });
     }
+}
+
+/** Mã QR chỉ chứa mã sinh viên, để điểm danh hoặc tra hồ sơ nhanh. */
+function myQr(profile) {
+    if (!profile?.studentId) { toast('Thêm mã sinh viên ở mục Cá nhân để tạo mã QR.', 'warning'); return; }
+    const q = window.qrcode(0, 'M');
+    q.addData(profile.studentId);
+    q.make();
+    openModal({ title: 'Mã QR của tôi', html: `<div class="stack" style="align-items:center;text-align:center;"><img alt="Mã QR chứa mã sinh viên ${esc(profile.studentId)}" src="${q.createDataURL(8, 16)}" style="background:#fff;border-radius:16px;"><strong style="font-size:18px;">${esc(profile.fullName)}</strong><span class="tabular">${esc(profile.studentId)}</span><p class="small muted" style="margin:0;">Mã chỉ chứa mã sinh viên.</p></div>` });
 }

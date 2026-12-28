@@ -16,7 +16,9 @@ x-app: &app
     MONGODB_POOL: "20"
     DB_PREPARED: "1"
     HUB_REQUIRE_DB: "1"
-    HUB_STAFF_KEY: ${HUB_STAFF_KEY:-}
+    # Tài khoản quản trị đầu tiên, chỉ dùng khi chưa có quản trị nào
+    HUB_ADMIN_LOGIN: ${HUB_ADMIN_LOGIN:-}
+    HUB_ADMIN_PASSWORD: ${HUB_ADMIN_PASSWORD:-}
     HUB_RETENTION_DAYS: ${HUB_RETENTION_DAYS:-180}
     HUB_AI_DAILY: ${HUB_AI_DAILY:-2000}
     RATE_LIMIT_STORAGE: redis://redis:6379/0

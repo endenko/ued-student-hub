@@ -1,11 +1,15 @@
 /** Mô-đun 2: Hướng dẫn thủ tục sinh viên. */
 import { getAll, putItem } from '../db.js';
 import { esc, icon, renderIcons } from '../ui.js';
-import { dateVn, loadFaq, loadProcedures } from './data.js';
+import { dateVn, hubApi, loadFaq, loadProcedures } from './data.js';
 import { buildIndex, search } from './knowledge.js';
 
+// Mất mạng thì bỏ qua, nội dung thủ tục vẫn đọc được. Chờ tối đa 2 giây để không giữ trang.
+const currentStates = () => Promise.race([hubApi('procedures').then((r) => r.states).catch(() => ({})), new Promise((ok) => { setTimeout(ok, 2000, {}); })]);
+const stateBadge = (s) => (!s ? '' : `${s.state === 'paused' ? '<span class="badge badge-red">Tạm ngừng nhận</span>' : s.state === 'online' ? '<span class="badge badge-blue">Nhận trực tuyến</span>' : ''}${s.deadline ? ` <span class="badge badge-orange">Hạn ${dateVn(s.deadline)}</span>` : ''}`);
+
 export async function renderProcedures(root, navigate, params = {}) {
-    const [data, faq, progress] = await Promise.all([loadProcedures(), loadFaq(), getAll('procedure_progress')]);
+    const [data, faq, progress, states] = await Promise.all([loadProcedures(), loadFaq(), getAll('procedure_progress'), currentStates()]);
     const index = buildIndex({ entries: [] }, data);
     const done = new Map(progress.map((p) => [p.procedureId, new Set(p.done)]));
     const one = data.procedures.find((p) => p.id === params.id);
@@ -38,6 +42,7 @@ export async function renderProcedures(root, navigate, params = {}) {
             return `<button class="card proc-card" data-id="${p.id}"><strong>${esc(p.title)}</strong>
                 <span class="small muted">${esc(p.office)}</span>
                 <span class="small">${esc(p.time)}</span>
+                ${stateBadge(states[p.id])}
                 ${n ? `<span class="badge badge-green">Đã làm ${n}/${p.steps.length} bước</span>` : ''}</button>`;
         }).join('') || `<div class="card empty-state" style="grid-column:1/-1;"><h4>Không có thủ tục khớp</h4><p>Thử từ khác, hoặc hỏi trợ lý bên dưới.</p></div>`;
         renderIcons(list);
@@ -60,6 +65,7 @@ export async function renderProcedures(root, navigate, params = {}) {
         root.innerHTML = `
             <button class="btn btn-outline btn-sm" id="back" style="margin-bottom:12px;">${icon('arrow-left')} Tất cả thủ tục</button>
             <section class="hero-blue"><div class="hero-meta">${esc(p.office)}</div><h1 class="hero-title">${esc(p.title)}</h1></section>
+            ${states[p.id] && (states[p.id].note || states[p.id].state !== 'open' || states[p.id].deadline) ? `<div class="warn-strip" style="margin-bottom:14px;">${icon('info')}<span>${stateBadge(states[p.id])} ${esc(states[p.id].note)} <span class="xs">${esc(states[p.id].by)}, ngày ${dateVn(states[p.id].updatedAt)}</span></span></div>` : ''}
             <section class="grid grid-2">
                 <div class="card">
                     <div class="card-title"><span>Các bước</span><span class="small muted" id="count"></span></div>

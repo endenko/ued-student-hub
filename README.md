@@ -12,6 +12,16 @@ pinned: false
 
 Hệ thống cho sinh viên Trường Đại học Sư phạm – Đại học Đà Nẵng, gồm web app và app Android, phát triển tiếp từ [UEDCalculate](https://github.com/endenko/UEDCalculate) và giữ nguyên giao diện của nó.
 
+## Ba vai trò
+
+| Vai trò | Màn hình | Việc làm được |
+|---|---|---|
+| Sinh viên | `#dashboard` và năm mô-đun bên dưới, `#support` | Xem học vụ, lịch học, thủ tục, CV và AI. Có tài khoản thì nhắn được cho giảng viên phụ trách, nhận lịch hẹn và thông báo của lớp. |
+| Giảng viên | `#advisor` | Theo dõi mức học vụ của các lớp mình phụ trách, tư vấn, hẹn gặp, ghi chú riêng, xem phiếu rèn luyện, đăng thông báo cho lớp. |
+| Nhà trường | `#school` | Nhập dữ liệu từ tệp QLHT, đặt trạng thái và hạn của thủ tục, báo cáo, trả lời câu hỏi, xác nhận hồ sơ, cấp tài khoản, xem nhật ký. |
+
+Tài khoản do quản trị cấp kèm mật khẩu tạm, người dùng phải đổi ở lần đăng nhập đầu. Quản trị đầu tiên lấy từ `HUB_ADMIN_LOGIN` và `HUB_ADMIN_PASSWORD` (ít nhất 12 ký tự), chỉ có tác dụng khi chưa có quản trị nào. Chuyên viên chỉ thấy câu hỏi của đơn vị mình; chỉ Phòng Công tác sinh viên và quản trị xác nhận được hồ sơ.
+
 ## Năm mô-đun
 
 | Mô-đun | Màn hình | Việc làm được |
@@ -22,16 +32,18 @@ Hệ thống cho sinh viên Trường Đại học Sư phạm – Đại học �
 | 4. Trợ lý hỏi đáp | `#assistant` | Trả lời theo nội dung có nguồn, chuyển câu khó cho phòng ban, có thể ẩn tên. AI là tùy chọn. |
 | 5. UED Calculate | `#targets` và các màn hình cũ | Điểm thi cần đạt cho từng mức điểm chữ, đặt cạnh lịch học và lịch thi. |
 
-Cán bộ dùng `#staff`: rà soát tệp điểm xuất từ QLHT ngay trên máy mình, xác nhận hồ sơ, trả lời câu hỏi.
+Trang `#staff` rà soát tệp điểm ngay trên máy, không cần đăng nhập và không gửi gì đi.
 
 ### Dữ liệu nằm ở đâu
 
-Điểm, lịch, hoạt động và tệp minh chứng nằm trên máy sinh viên. Máy chủ chỉ nhận phiếu rèn luyện, hồ sơ xin xác nhận và câu hỏi khi sinh viên bấm gửi, rồi tự xóa sau `HUB_RETENTION_DAYS` ngày (mặc định 180). Trợ lý AI không được gửi điểm hay lịch.
+Điểm, lịch, hoạt động và tệp minh chứng nằm trên máy sinh viên. Máy chủ chỉ nhận phiếu rèn luyện, hồ sơ xin xác nhận và câu hỏi khi sinh viên bấm gửi, rồi tự xóa sau `HUB_RETENTION_DAYS` ngày (mặc định 180).
+
+Khi quản trị bấm "Lưu vào hệ thống", máy chủ nhận thêm bản tóm tắt của từng sinh viên: mã, họ tên, lớp, khoa, mức học vụ, điểm tích lũy, số tín chỉ và lý do. Điểm từng môn ở lại trên máy cán bộ. Bản tóm tắt giữ 400 ngày kể từ lần nhập cuối, trao đổi tư vấn và nhật ký giữ 365 ngày. Giảng viên chỉ xem được lớp mình phụ trách. Trợ lý AI không được gửi điểm hay lịch.
 
 ### Còn phải chốt với Trường
 
+- Căn cứ và sự đồng ý để lưu tóm tắt học vụ của sinh viên trên máy chủ, và nơi đặt máy chủ. Trước khi chốt chỉ dùng dữ liệu mẫu.
 - Mẫu phiếu rèn luyện theo Thông tư 40/2026. Hiện mẫu này chấm theo năm mục lớn, mẫu B01.QT824-02 vẫn chọn được.
-- Cổng cán bộ dùng một khóa chung (`HUB_STAFF_KEY`), chưa có tài khoản riêng từng người.
 - Cột trong tệp QLHT thật. Trình đọc đang nhận các tên cột thường gặp, bấm "Tải tệp mẫu" để xem.
 
 ## Phần kế thừa từ UED Calculate
@@ -84,8 +96,9 @@ $env:OCR_LIGHT="1"
 Kiểm tra trên trình duyệt (cần Playwright):
 
 ```bash
-HUB_STAFF_KEY=mot-khoa-dai-it-nhat-24-ky-tu PORT=5055 OCR_LIGHT=1 python app.py
-STAFF_KEY=mot-khoa-dai-it-nhat-24-ky-tu node tests/browser_hub.js
+HUB_ADMIN_LOGIN=quantri HUB_ADMIN_PASSWORD=mat-khau-thu-001 PORT=5055 OCR_LIGHT=1 python app.py
+ADMIN_PASSWORD=mat-khau-thu-001 node tests/browser_roles.js
+ADMIN_PASSWORD=mat-khau-thu-001 node tests/browser_hub.js
 npm run build:www && node tests/browser_app_shell.js
 ```
 

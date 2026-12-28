@@ -215,6 +215,8 @@ class _LocalMongoCollection:
                 if _match_filter(d, flt):
                     if "$set" in update:
                         d.update(copy.deepcopy(update["$set"]))
+                    for key, value in (update.get("$push") or {}).items():
+                        d.setdefault(key, []).append(copy.deepcopy(value))
                     return type("UpdateResult", (), {"matched_count": 1, "modified_count": 1})()
             if upsert:
                 new_doc = {k: v for k, v in (flt or {}).items() if not isinstance(v, dict)}

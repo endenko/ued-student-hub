@@ -30,6 +30,8 @@ aliases:
 9. [[09-Credit-Planner-and-Theme-System|09. Smart Credit Planner & Theme System]] — `POST /api/academic/planner/recommend`, IndexedDB v5 `credit_plans`, 6 color palettes + custom hex picker, and Light/Dark/System modes.
 10. [[10-MongoDB-Atlas-Migration|10. MongoDB Atlas (PyMongo) Migration]] — Full server DB migration from SQLite to MongoDB Atlas with zero-crash fallback, `seed_db.py` CLI, and 4 indexed collections.
 
+11. [[11-Student-Hub-Roles-and-Server|11. Student Hub: ba vai trò và máy chủ 1000 người]] — Bản đồ tệp, quyền của từng vai trò, dữ liệu trên máy chủ, sức chịu tải. **Đọc ghi chú này trước khi sửa phần Student Hub.**
+
 ## Core Design Principles
 
 - **Local-First & Zero Account**: All student records live in browser `IndexedDB` (`ued_calculate_db`). SQLite serves read-only UED course catalog & CTĐT curriculum data.

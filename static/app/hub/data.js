@@ -1,6 +1,7 @@
 /** Phần dùng chung của Student Hub: nội dung đóng gói sẵn, gọi máy chủ, in giấy A4. */
 import { getAll, getCurrentSemester, getProfile } from '../db.js';
 import { assessRisk } from './risk-engine.js';
+import { getSession, saveSession } from './session.js';
 
 const cache = {};
 async function content(name) {
@@ -18,11 +19,12 @@ export const loadFaq = () => content('faq');
 /** Địa chỉ web công khai. App điện thoại chạy tệp trong máy nên phải biết địa chỉ này để tạo liên kết. */
 export const webOrigin = () => window.UED_ORIGIN || location.origin;
 
-export async function hubApi(path, { method = 'GET', body, key, staff } = {}) {
+export async function hubApi(path, { method = 'GET', body, key } = {}) {
     const headers = {};
     if (body) headers['Content-Type'] = 'application/json';
     if (key) headers['X-Hub-Key'] = key;
-    if (staff) headers['X-Staff-Key'] = staff;
+    const session = getSession();
+    if (session) headers['X-Hub-Session'] = session.token;
     let res;
     try {
         res = await fetch(`/api/hub/${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60000) });
@@ -30,7 +32,8 @@ export async function hubApi(path, { method = 'GET', body, key, staff } = {}) {
         throw Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
     }
     const data = await res.json().catch(() => null);
-    if (!res.ok || !data) throw Object.assign(Error(data?.error || 'Máy chủ đang lỗi, thử lại sau.'), { status: res.status });
+    if (res.status === 401 && session) saveSession(null);
+    if (!res.ok || !data) throw Object.assign(Error(data?.error || (res.status === 429 ? 'Bạn thao tác quá nhanh. Chờ một phút rồi thử lại.' : 'Máy chủ đang lỗi, thử lại sau.')), { status: res.status, data });
     return data;
 }
 

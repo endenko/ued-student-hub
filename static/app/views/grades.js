@@ -372,7 +372,7 @@ export async function renderGrades(container, navigate, params = {}) {
                 </div>
                 ${filteredTable.length ? `
                     <div class="table-wrap">
-                        <table class="data-table">
+                        <table class="data-table pt-table">
                             <thead><tr><th>Mã HP</th><th>Tên học phần</th><th>TC</th><th>Điểm 10</th><th>Chữ</th><th>Hệ 4</th><th>Học kỳ</th><th>Lần</th><th>Trạng thái</th><th>Giả lập</th><th></th></tr></thead>
                             <tbody>
                                 ${filteredTable.map((c) => {

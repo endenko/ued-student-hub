@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Student Hub: các chức năng cần hai người trở lên nên phải qua máy chủ.
+"""Student Hub: phiếu rèn luyện, xác nhận hồ sơ, câu hỏi, trợ lý AI.
 
-Sinh viên không có tài khoản. Mỗi yêu cầu có một mã riêng cho người gửi (và một mã cho
-lớp trưởng với phiếu rèn luyện); máy chủ chỉ giữ bản băm của mã. Cán bộ dùng khóa
-HUB_STAFF_KEY. Bản ghi tự hết hạn sau HUB_RETENTION_DAYS ngày.
+Sinh viên không bắt buộc có tài khoản. Mỗi yêu cầu có một mã riêng cho người gửi (và một mã cho
+lớp trưởng với phiếu rèn luyện); máy chủ chỉ giữ bản băm của mã. Có đăng nhập thì họ tên và mã
+sinh viên lấy từ tài khoản. Cán bộ và giảng viên dùng tài khoản riêng, xem hub_auth.py và hub_people.py.
 """
 from __future__ import annotations
 
@@ -15,140 +15,43 @@ import os
 import re
 import secrets
 import threading
-from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, jsonify, make_response, render_template, request
+from flask import jsonify, make_response, render_template, request
 
-import db
-from flask_limiter.util import get_remote_address
+from hub_auth import audit, class_key, current, log_in_limits, require
+from hub_core import (OFFICES, RETENTION_DAYS, HubError, _body, _col, _digest, _iso, _load, _new, _public, _text, hub,
+                      storage_ready)
+import hub_people  # noqa: F401  đăng ký các đường dẫn của giảng viên và Nhà trường
 from limits_config import per_student
 
-hub = Blueprint("hub", __name__)
 log = logging.getLogger("hub")
 
-RETENTION_DAYS = int(os.environ.get("HUB_RETENTION_DAYS", "180"))
 AI_MODEL = os.environ.get("HUB_AI_MODEL", "claude-opus-5-6")
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "data")
 APP_ORIGINS = {"https://localhost", "capacitor://localhost"}
 CV_TYPES = {"academic", "club", "volunteer", "culture", "civic", "community", "leader", "award", "teaching", "certificate"}
-OFFICES = {"dao-tao": "Phòng Đào tạo", "ctsv": "Phòng Công tác sinh viên", "tai-chinh": "Phòng Kế hoạch – Tài chính",
-           "khao-thi": "Phòng Khảo thí", "khoa": "Khoa quản lý sinh viên", "khac": "Nơi khác"}
 # Trần từng ý của phiếu, khớp static/app/hub/drl-rubric.js (có kiểm thử đối chiếu).
 RUBRIC_CAPS = {
     "b01": [[4, 2, 2, 6, 2, 4], [6, 4, 10, 5], [10, 6, 2, 2], [4, 10, 5, 4, 2], [3, 2, 3, 2]],
     "tt40": [[25], [20], [20], [15], [20]],
 }
-_indexed = set()
 # Mỗi câu hỏi AI giữ một luồng tới 40 giây. Chặn số câu chạy cùng lúc để các trang khác vẫn có luồng phục vụ.
 _ai_slots = threading.BoundedSemaphore(int(os.environ.get("HUB_AI_SLOTS", "4")))
 
 
-class HubError(Exception):
-    def __init__(self, message, status=400):
-        super().__init__(message)
-        self.message = message
-        self.status = status
-
-
-@hub.errorhandler(HubError)
-def _hub_error(exc):
-    return jsonify(error=exc.message), exc.status
-
-
-@hub.after_request
-def _private(response):
-    response.headers["Cache-Control"] = "private, no-store"
-    response.headers["Referrer-Policy"] = "no-referrer"
-    return response
-
-
-# ---------- tiện ích ----------
-def storage_ready() -> bool:
-    """Trên máy chủ nhiều tiến trình, kho trong bộ nhớ làm mất dữ liệu nên phải có MongoDB."""
-    if db.db_status()["backend"] == "mongodb_atlas":
-        return True
-    return not any(os.environ.get(k) for k in ("VERCEL", "RENDER", "AWS_LAMBDA_FUNCTION_NAME", "HUB_REQUIRE_DB"))
-
-
-def _col(name):
-    if not storage_ready():
-        raise HubError("Máy chủ chưa nối cơ sở dữ liệu nên chưa nhận được yêu cầu này.", 503)
-    col = db.get_collection(name)
-    if name not in _indexed:
-        col.create_index([("id", 1)], unique=True)
-        col.create_index([("expiresAt", 1)], expireAfterSeconds=0)
-        col.create_index([("status", 1), ("createdAt", 1)])
-        if name == "hub_cv":
-            col.create_index([("code", 1)], sparse=True)
-        _indexed.add(name)
-    return col
-
-
-def _now():
-    return datetime.now(timezone.utc)
-
-
-def _iso():
-    return _now().isoformat(timespec="seconds")
-
-
-def _digest(token) -> str:
-    return hashlib.sha256(str(token).encode()).hexdigest()
-
-
-def _body(limit=64 * 1024) -> dict:
-    if (request.content_length or 0) > limit:
-        raise HubError("Nội dung quá dài.", 413)
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        raise HubError("Yêu cầu không hợp lệ.")
-    return data
-
-
-def _text(data, key, label, limit, required=False) -> str:
-    raw = data.get(key)
-    value = " ".join(raw.split()) if isinstance(raw, str) else ""
-    if required and not value:
-        raise HubError(f"Thiếu {label}.")
-    if len(value) > limit:
-        raise HubError(f"{label[:1].upper()}{label[1:]} dài quá {limit} ký tự.")
-    return value
-
-
-def _new(col, doc) -> None:
-    doc.update(createdAt=_iso(), expiresAt=_now() + timedelta(days=RETENTION_DAYS))
-    col.insert_one(doc)
-
-
-def _load(col_name, item_id, *roles):
-    """Trả (bản ghi, vai trò). Sai mã và không tồn tại trả lời như nhau."""
-    doc = _col(col_name).find_one({"id": str(item_id)}, {"_id": 0})
-    given = _digest(request.headers.get("X-Hub-Key", ""))
-    if doc:
-        for role in roles:
-            if hmac.compare_digest(given, doc.get(role + "Hash") or "-"):
-                return doc, role
-    raise HubError("Không tìm thấy, hoặc liên kết đã hết hạn.", 404)
-
-
-def _public(doc) -> dict:
-    return {k: v for k, v in doc.items() if k != "_id" and k != "expiresAt" and not k.endswith("Hash")}
-
-
-def _staff() -> str:
-    expected = os.environ.get("HUB_STAFF_KEY", "")
-    if len(expected) < 24:
-        raise HubError("Cổng cán bộ chưa được bật trên máy chủ.", 503)
-    if not hmac.compare_digest(request.headers.get("X-Staff-Key", "").encode(), expected.encode()):
-        raise HubError("Khóa cán bộ không đúng.", 403)
-    return "ok"
-
 
 def _identity(data) -> dict:
+    """Sinh viên đã đăng nhập thì danh tính lấy từ tài khoản, không lấy từ nội dung gửi lên."""
+    account = current()
+    if account and account["role"] == "student":
+        row = _col("hub_students").find_one({"id": account["studentId"]}, {"_id": 0}) or {}
+        return {"name": account["name"], "studentId": account["studentId"], "accountId": account["id"],
+                "className": row.get("className") or class_key(_text(data, "className", "lớp sinh hoạt", 40)),
+                "faculty": row.get("faculty") or _text(data, "faculty", "khoa", 80)}
     return {
         "name": _text(data, "name", "họ và tên", 80, True),
         "studentId": _text(data, "studentId", "mã sinh viên", 20, True),
-        "className": _text(data, "className", "lớp sinh hoạt", 40),
+        "className": class_key(_text(data, "className", "lớp sinh hoạt", 40)),
         "faculty": _text(data, "faculty", "khoa", 80),
     }
 
@@ -156,7 +59,7 @@ def _identity(data) -> dict:
 # ---------- trạng thái ----------
 @hub.get("/api/hub/status")
 def status():
-    return jsonify(storage=storage_ready(), staff=len(os.environ.get("HUB_STAFF_KEY", "")) >= 24,
+    return jsonify(storage=storage_ready(), accounts=storage_ready(),
                    ai=bool(os.environ.get("ANTHROPIC_API_KEY")), retentionDays=RETENTION_DAYS, offices=OFFICES)
 
 
@@ -311,24 +214,45 @@ def ticket_get(item_id):
 
 
 # ---------- cổng cán bộ ----------
+def _offices(account) -> list:
+    """Quản trị thấy mọi câu hỏi; chuyên viên thấy phần của đơn vị mình và câu chưa rõ nơi nhận."""
+    return list(OFFICES) if account["role"] == "admin" else [account.get("unit") or "khac", "khac"]
+
+
+def _certifier() -> dict:
+    account = require("staff", "admin")
+    if account["role"] == "staff" and account.get("unit") != "ctsv":
+        raise HubError("Chỉ Phòng Công tác sinh viên xác nhận hồ sơ.", 403)
+    return account
+
+
 @hub.get("/api/hub/staff/queue")
 def staff_queue():
-    _staff()
-    def rows(name):
-        return [_public(d) for d in _col(name).find({}, {"_id": 0}).sort("createdAt", -1).limit(200)]
-    return jsonify(cv=rows("hub_cv"), tickets=rows("hub_tickets"))
+    """Việc chưa xong xếp cũ trước để không ai bị bỏ quên khi đông, việc đã xong chỉ lấy phần gần đây."""
+    account = require("staff", "admin")
+
+    def rows(name, waiting, extra):
+        col = _col(name)
+        todo = col.find({"status": waiting, **extra}, {"_id": 0}).sort("createdAt", 1).limit(100)
+        done = col.find({"status": {"$ne": waiting}, **extra}, {"_id": 0}).sort("createdAt", -1).limit(50)
+        return [_public(d) for d in todo] + [_public(d) for d in done], col.count_documents({"status": waiting, **extra})
+    sees_cv = account["role"] == "admin" or account.get("unit") == "ctsv"
+    cv, cv_waiting = rows("hub_cv", "pending", {}) if sees_cv else ([], 0)
+    tickets, tickets_waiting = rows("hub_tickets", "open", {"office": {"$in": _offices(account)}})
+    return jsonify(cv=cv, tickets=tickets, canCertify=sees_cv, waiting={"cv": cv_waiting, "tickets": tickets_waiting})
 
 
 @hub.post("/api/hub/staff/cv/<item_id>")
 def staff_cv(item_id):
-    _staff()
+    account = _certifier()
     data = _body()
-    officer = _text(data, "officer", "họ tên cán bộ", 80, True)
-    unit = _text(data, "unit", "đơn vị", 120, True)
+    officer, unit = account["name"], OFFICES.get(account.get("unit"), "Trường Đại học Sư phạm – ĐHĐN")
     col = _col("hub_cv")
     doc = col.find_one({"id": item_id}, {"_id": 0})
     if not doc:
         raise HubError("Không tìm thấy hồ sơ.", 404)
+    if "seen" in data and data["seen"] != (doc.get("decidedAt") or ""):
+        raise HubError("Người khác vừa duyệt hồ sơ này. Tải lại để xem kết quả.", 409)
     decisions = data.get("decisions")
     if not isinstance(decisions, list) or len(decisions) != len(doc["items"]):
         raise HubError("Cần quyết định cho từng hoạt động.")
@@ -343,30 +267,34 @@ def staff_cv(item_id):
     change = {"items": doc["items"], "status": "done", "officer": officer, "unit": unit, "decidedAt": _iso(),
               "code": code, "fingerprint": cv_fingerprint(doc) if confirmed else ""}
     col.update_one({"id": item_id}, {"$set": change})
+    audit(account, "Duyệt hồ sơ năng lực", f"{doc['name']} ({doc['studentId']})")
     return jsonify(_public({**doc, **change}))
 
 
 @hub.post("/api/hub/staff/cv/<item_id>/revoke")
 def staff_cv_revoke(item_id):
-    _staff()
+    account = _certifier()
     col = _col("hub_cv")
-    if not col.find_one({"id": item_id}):
+    doc = col.find_one({"id": item_id})
+    if not doc:
         raise HubError("Không tìm thấy hồ sơ.", 404)
     col.update_one({"id": item_id}, {"$set": {"status": "revoked", "code": "", "fingerprint": ""}})
+    audit(account, "Thu hồi xác nhận hồ sơ", f"{doc['name']} ({doc['studentId']})")
     return jsonify(ok=True)
 
 
 @hub.post("/api/hub/staff/tickets/<item_id>")
 def staff_ticket(item_id):
-    _staff()
+    account = require("staff", "admin")
     data = _body()
-    answer = {"text": str(data.get("text") or "").strip()[:4000], "by": _text(data, "by", "họ tên cán bộ", 80, True), "at": _iso()}
+    answer = {"text": str(data.get("text") or "").strip()[:4000], "by": account["name"], "at": _iso()}
     if not answer["text"]:
         raise HubError("Thiếu nội dung trả lời.")
     col = _col("hub_tickets")
-    if not col.find_one({"id": item_id}):
+    if not col.find_one({"id": item_id, "office": {"$in": _offices(account)}}):
         raise HubError("Không tìm thấy câu hỏi.", 404)
     col.update_one({"id": item_id}, {"$set": {"answer": answer, "status": "answered"}})
+    audit(account, "Trả lời câu hỏi", "")
     return jsonify(ok=True, answer=answer)
 
 
@@ -440,8 +368,7 @@ def init_app(app, limiter):
     # Trần chung cho cả Trường, để tiền gọi AI không vượt mức đã duyệt.
     app.view_functions["hub.ask"] = limiter.limit(
         f"{int(os.environ.get('HUB_AI_DAILY', '2000'))} per day", key_func=lambda: "ai-all")(app.view_functions["hub.ask"])
-    # Dò khóa cán bộ thì luôn đếm theo IP, không cho né bằng cách đổi mã máy.
-    limiter.limit("20 per minute", key_func=get_remote_address)(app.view_functions["hub.staff_queue"])
+    log_in_limits(app, limiter)
 
     @app.after_request
     def _app_cors(response):
@@ -449,7 +376,7 @@ def init_app(app, limiter):
         origin = request.headers.get("Origin")
         if origin in APP_ORIGINS and request.path.startswith("/api/"):
             response.headers["Access-Control-Allow-Origin"] = origin
-            response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Hub-Key, X-Staff-Key, X-Ued-Device"
+            response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Hub-Key, X-Hub-Session, X-Ued-Device"
             response.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
             response.headers.add("Vary", "Origin")
         return response
