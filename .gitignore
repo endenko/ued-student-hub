@@ -34,3 +34,8 @@ ios/
 *.jks
 *.keystore
 .env*
+
+# Tệp tạm do graphify sinh ra, chỉ giữ graph.json và GRAPH_REPORT.md
+graphify-out/.graphify_*
+graphify-out/graph.html
+graphify-out/manifest.json
