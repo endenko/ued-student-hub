@@ -1,10 +1,10 @@
 /* UED Calculate Service Worker v3 — offline-first app shell + deduplicated local reminders */
-const CACHE = 'ued-calculate-static-v17-roles';
+const CACHE = 'ued-calculate-static-v18-grades';
 const PRECACHE = [
     '/',
     '/offline.html',
     '/manifest.webmanifest',
-    '/static/css/ued-calculate.css?v=hub1',
+    '/static/css/ued-calculate.css?v=hub2',
     '/static/css/portal.css?v=roles1',
     '/static/app/device.js',
     '/static/app/db.js',
@@ -38,6 +38,10 @@ const PRECACHE = [
     '/static/app/hub/drl-rubric.js',
     '/static/app/hub/drl-paper.js',
     '/static/app/hub/knowledge.js',
+    '/static/app/hub/assistant-brain.js',
+    '/static/app/hub/grade-insights.js',
+    '/static/app/hub/transcript-import.js',
+    '/static/app/views/grade-forms.js',
     '/static/app/hub/table-file.js',
     '/static/app/hub/warnings.js',
     '/static/app/hub/procedures.js',

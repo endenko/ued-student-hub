@@ -244,6 +244,7 @@ export async function renderSettings(container, navigate) {
         const ok = await confirmDialog('Xóa toàn bộ dữ liệu', 'Mọi bảng điểm, thời khóa biểu, lịch thi và nhắc nhở trên thiết bị này sẽ bị xóa vĩnh viễn. Hãy xuất JSON trước nếu cần!', 'Xóa tất cả', true);
         if (!ok) return;
         await clearAllStores();
+        localStorage.removeItem('ued_chat_v1');
         await ensureBootstrap(true);
         toast('Đã xóa sạch dữ liệu cục bộ.', 'success');
         navigate('dashboard');

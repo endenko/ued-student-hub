@@ -1,5 +1,5 @@
 {
- "checkedAt": "2026-12-27",
+ "checkedAt": "2026-12-28",
  "entries": [
   {
    "id": "canh-bao",
@@ -20,7 +20,6 @@
    "question": "Khi nào bị buộc thôi học?",
    "variants": [
     "đuổi học",
-    "bị rút tín chỉ",
     "nguy cơ thôi học"
    ],
    "answer": "Khóa 2021–2024: đã bị cảnh báo 2 lần và học kỳ này vẫn thuộc diện cảnh báo. Ngoài ra còn có các trường hợp không đăng ký học trong một học kỳ chính khi không nghỉ tạm thời, hết hạn nghỉ mà không làm thủ tục học lại, hoặc quá thời gian đào tạo tối đa 8 năm. Khóa 2025 theo câu sửa của QĐ 1498. Quyết định cuối cùng thuộc về Trường.",
@@ -59,9 +58,7 @@
    "question": "Học lại thì tính điểm nào?",
    "variants": [
     "cải thiện điểm",
-    "học cải thiện",
-    "rớt môn",
-    "trượt môn học lại"
+    "học cải thiện"
    ],
    "answer": "Môn chưa đạt: điểm lần học cuối là điểm chính thức. Môn đã đạt mà học cải thiện: lấy điểm cao nhất trong các lần học.",
    "topic": "diem",
@@ -208,6 +205,388 @@
    "source": "Phòng Đào tạo",
    "url": "https://daotao.ued.udn.vn/bieu-mau-ve-chuan-dau-ra-ngoai-ngu/",
    "route": ""
+  },
+  {
+   "id": "cpa-gpa",
+   "question": "CPA và GPA khác nhau thế nào?",
+   "variants": [
+    "CPA là gì",
+    "GPA là gì",
+    "điểm trung bình tích lũy là gì",
+    "cách tính CPA",
+    "tính điểm trung bình học kỳ thế nào"
+   ],
+   "answer": "GPA học kỳ là điểm trung bình theo tín chỉ của các môn trong một học kỳ, tính cả môn F.\nCPA (điểm tích lũy) là điểm trung bình theo tín chỉ của các học phần đã tích lũy từ đầu khóa, lấy điểm chính thức cuối cùng của từng môn. CPA dùng để xếp loại và xét tốt nghiệp.",
+   "topic": "diem",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 9",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": "grades"
+  },
+  {
+   "id": "diem-f",
+   "question": "Điểm F có tính vào CPA không?",
+   "variants": [
+    "điểm F tính thế nào",
+    "môn rớt có kéo CPA xuống không",
+    "bị F có ảnh hưởng gì"
+   ],
+   "answer": "Điểm trung bình học kỳ có tính môn F với 0 điểm, nên F vẫn có thể khiến bạn bị cảnh báo học tập.\nĐiểm tích lũy (CPA) theo Điều 9 tính trên các học phần đã tích lũy, tức đã đạt, nên ứng dụng không đưa môn F vào CPA. Quy định không viết riêng về môn F còn nợ, vì vậy bạn hãy đối chiếu CPA với QLHT.\nMôn bắt buộc bị F thì phải học lại.",
+   "topic": "diem",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 8 và Điều 9",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": "grades"
+  },
+  {
+   "id": "rot-mon",
+   "question": "Rớt môn thì phải làm sao?",
+   "variants": [
+    "không đạt học phần",
+    "thi rớt thì làm sao",
+    "có được học môn khác thay môn rớt không",
+    "môn tự chọn bị rớt"
+   ],
+   "answer": "Môn bắt buộc chưa đạt: đăng ký học lại chính môn đó, hoặc môn tương đương, môn thay thế trong chương trình.\nMôn tự chọn chưa đạt: học lại hoặc chọn một môn tự chọn khác.\nBạn đăng ký lại ở đợt đăng ký học phần của học kỳ có mở lớp.",
+   "topic": "diem",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 3 khoản 2 và 3",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": "planner"
+  },
+  {
+   "id": "diem-dac-biet",
+   "question": "Điểm I, P, X, R nghĩa là gì?",
+   "variants": [
+    "điểm I là gì",
+    "điểm P là gì",
+    "điểm X là gì",
+    "điểm R là gì",
+    "ký hiệu trong bảng điểm"
+   ],
+   "answer": "I là chưa đủ điểm vì được phép hoãn thi, X là chưa có dữ liệu, P là đạt, R là được miễn học và công nhận tín chỉ. Các điểm này không tính vào điểm trung bình.",
+   "topic": "diem",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 8",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": "grades"
+  },
+  {
+   "id": "vang-thi",
+   "question": "Vắng thi thì được mấy điểm?",
+   "variants": [
+    "bỏ thi",
+    "vắng thi không lý do",
+    "không đi thi có sao không",
+    "vắng thi có phép"
+   ],
+   "answer": "Vắng thi không có lý do chính đáng thì nhận điểm 0. Có lý do chính đáng thì được dự một đợt thi khác, trong hai học kỳ chính liên tiếp, và tính là thi lần đầu. Bạn nên nộp đơn hoãn thi kèm minh chứng càng sớm càng tốt.",
+   "topic": "thi",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 8 khoản 3",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": "procedures"
+  },
+  {
+   "id": "cam-thi",
+   "question": "Vắng bao nhiêu thì bị cấm thi?",
+   "variants": [
+    "nghỉ quá 20%",
+    "vắng quá số tiết",
+    "nghỉ bao nhiêu buổi thì cấm thi"
+   ],
+   "answer": "Điều kiện dự thi ghi trong đề cương từng học phần. Ứng dụng nhắc theo mức 20% số tiết là mức thường gặp, nhưng mình chưa tìm thấy con số này trong văn bản chung của Trường. Hãy xem đề cương hoặc hỏi giảng viên. Bạn có thể ghi từng buổi vắng để biết còn được nghỉ bao nhiêu.",
+   "topic": "thi",
+   "source": "Mức nhắc của ứng dụng, chưa có văn bản chung của Trường",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "study"
+  },
+  {
+   "id": "thi-ho",
+   "question": "Thi hộ hoặc nhờ thi hộ bị xử lý thế nào?",
+   "variants": [
+    "thi hộ",
+    "nhờ người thi hộ",
+    "học hộ",
+    "gian lận thi"
+   ],
+   "answer": "Thi hộ hoặc nhờ người thi hộ bị đình chỉ học tập 1 năm ở lần đầu và buộc thôi học ở lần thứ hai. Dùng giấy tờ giả để nhập học hoặc xét tốt nghiệp thì bị buộc thôi học.",
+   "topic": "thi",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 19",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": ""
+  },
+  {
+   "id": "rut-mon",
+   "question": "Có được rút môn đã đăng ký không?",
+   "variants": [
+    "rút học phần",
+    "hủy môn học",
+    "bỏ bớt môn",
+    "rút tín chỉ"
+   ],
+   "answer": "Trong đợt đăng ký bổ sung đầu kỳ bạn có thể rút bớt môn. Sau đó, vào tuần thứ 4 của học kỳ chính, việc rút học phần dành cho sinh viên diện cảnh báo học tập, vẫn phải giữ số tín chỉ tối thiểu, và không áp dụng cho kiến tập, thực tập, khóa luận. Hãy hỏi Phòng Đào tạo để chắc trường hợp của bạn.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 6; kế hoạch đăng ký kỳ Thu 2026-2027",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": "procedures"
+  },
+  {
+   "id": "si-so",
+   "question": "Lớp ít người có bị hủy không?",
+   "variants": [
+    "lớp không đủ sĩ số",
+    "hủy lớp học phần",
+    "sĩ số tối thiểu"
+   ],
+   "answer": "Lớp học phần cần tối thiểu 15 sinh viên. Lớp không đủ có thể không mở, và Trường đăng danh sách trên trang thông báo. Với kỳ Xuân 2026-2027, danh sách học phần không đủ sĩ số đăng cùng thời khóa biểu chính thức ngày 28/12/2026.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 6; thông báo ngày 28/12/2026",
+   "url": "https://ued.udn.vn/2026/12/28/thoi-khoa-bieu-chinh-thuc-hoc-ky-xuan-nam-hoc-2026-2027/",
+   "route": ""
+  },
+  {
+   "id": "tkb-xuan",
+   "question": "Thời khóa biểu kỳ Xuân 2026-2027 xem ở đâu?",
+   "variants": [
+    "lịch học kỳ 2",
+    "thời khóa biểu học kỳ 2",
+    "thời khóa biểu mới",
+    "tkb chính thức"
+   ],
+   "answer": "Trường đã đăng thời khóa biểu chính thức học kỳ Xuân năm học 2026-2027 ngày 28/12/2026. Bạn mở liên kết nguồn bên dưới để tải, rồi chụp ảnh lịch của mình để đưa vào ứng dụng.",
+   "topic": "hoc-vu",
+   "source": "Thông báo của Trường, 28/12/2026",
+   "url": "https://ued.udn.vn/2026/12/28/thoi-khoa-bieu-chinh-thuc-hoc-ky-xuan-nam-hoc-2026-2027/",
+   "route": "timetable"
+  },
+  {
+   "id": "dot-dang-ky",
+   "question": "Đăng ký học phần diễn ra khi nào?",
+   "variants": [
+    "lịch đăng ký tín chỉ",
+    "bao giờ đăng ký môn",
+    "đợt đăng ký học phần"
+   ],
+   "answer": "Mỗi học kỳ có đợt chính thức chia theo khóa và đợt bổ sung ngay sau đó. Kỳ Thu 2026-2027: chính thức từ 27/7 đến 4/8/2026, bổ sung và rút bớt từ 5/8 đến 7/8/2026. Kỳ khác thì xem kế hoạch Phòng Đào tạo đăng trước mỗi học kỳ.",
+   "topic": "hoc-vu",
+   "source": "Kế hoạch đăng ký học phần kỳ Thu 2026-2027",
+   "url": "https://ued.udn.vn/wp-content/uploads/2026/06/TB-LapKH-DKHT-HK-Thu-26-27.signed.signed.pdf",
+   "route": "planner"
+  },
+  {
+   "id": "mot-tin-chi",
+   "question": "Một tín chỉ là bao nhiêu tiết?",
+   "variants": [
+    "1 tín chỉ mấy tiết",
+    "một tiết bao nhiêu phút",
+    "số giờ tự học"
+   ],
+   "answer": "Một tín chỉ là 50 giờ học tập, gồm giờ lên lớp, tự học và kiểm tra. Trong đó tối thiểu 15 giờ giảng, hoặc 30 giờ thực hành, thí nghiệm, thảo luận. Một giờ trên lớp là 50 phút.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 2",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": ""
+  },
+  {
+   "id": "thoi-gian-toi-da",
+   "question": "Được học tối đa bao nhiêu năm?",
+   "variants": [
+    "học tối đa bao lâu",
+    "quá hạn học",
+    "thời gian đào tạo tối đa",
+    "học quá 4 năm"
+   ],
+   "answer": "Thời gian học tối đa là 8 năm với chương trình chuẩn. Quá thời gian này mà chưa đủ điều kiện tốt nghiệp thì bị buộc thôi học.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 2 khoản 5 và Điều 10",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": "warnings"
+  },
+  {
+   "id": "nam-thu-may",
+   "question": "Sinh viên năm thứ mấy tính theo gì?",
+   "variants": [
+    "trình độ năm học",
+    "khi nào lên năm hai",
+    "sinh viên năm ba là bao nhiêu tín chỉ"
+   ],
+   "answer": "Năm thứ mấy được tính theo số tín chỉ tích lũy, không theo số năm đã học. Khóa 2021–2024: dưới 33 là năm nhất, từ 33 là năm hai, từ 66 là năm ba, từ 99 là năm tư. Khóa 2025 trở đi các mốc là 39, 78 và 117.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586, Điều 9; QĐ 1498",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "warnings"
+  },
+  {
+   "id": "hoc-truc-tuyen",
+   "question": "Được học trực tuyến bao nhiêu?",
+   "variants": [
+    "học online",
+    "thi online",
+    "tỉ lệ học trực tuyến"
+   ],
+   "answer": "Tổng tín chỉ học trực tuyến không quá 30% chương trình đào tạo. Đánh giá trực tuyến không quá 50% trọng số điểm học phần.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 7 và Điều 8",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": ""
+  },
+  {
+   "id": "cong-nhan",
+   "question": "Công nhận tín chỉ đã học ở nơi khác tối đa bao nhiêu?",
+   "variants": [
+    "chuyển điểm trường khác",
+    "miễn môn đã học",
+    "công nhận kết quả học tập tối đa"
+   ],
+   "answer": "Khối lượng được công nhận, chuyển đổi không quá 50% khối lượng học tập tối thiểu của chương trình.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 11",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": "procedures"
+  },
+  {
+   "id": "dieu-kien-khoa-luan",
+   "question": "Điều kiện làm khóa luận tốt nghiệp là gì?",
+   "variants": [
+    "được làm khóa luận không",
+    "khóa luận cần bao nhiêu điểm",
+    "CPA bao nhiêu thì làm khóa luận"
+   ],
+   "answer": "Bạn cần tích lũy từ 98 tín chỉ và CPA từ 2,50. Khóa 2025 trở đi là từ 100 tín chỉ. Khoa có thể xét thêm theo chỉ tiêu và ngành.",
+   "topic": "tot-nghiep",
+   "source": "QĐ 1586, Điều 12; QĐ 1498",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-dao-tao/",
+   "route": "procedures"
+  },
+  {
+   "id": "dieu-kien-bao-luu",
+   "question": "Muốn bảo lưu vì lý do cá nhân cần điều kiện gì?",
+   "variants": [
+    "điều kiện bảo lưu",
+    "năm nhất có được bảo lưu không",
+    "bảo lưu có tính vào thời gian học không",
+    "bảo lưu bao lâu"
+   ],
+   "answer": "Bạn phải học xong ít nhất một học kỳ, không thuộc diện buộc thôi học và không đang bị xem xét kỷ luật. Thủ tục cần xong trước tuần thứ 4 của học kỳ. Khi quay lại, nộp đơn ít nhất một tuần trước đợt đăng ký học phần. Thời gian nghỉ vì lý do cá nhân vẫn tính vào thời gian học tối đa.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 14",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": "procedures"
+  },
+  {
+   "id": "chuyen-nganh",
+   "question": "Chuyển ngành cần điều kiện gì?",
+   "variants": [
+    "đổi ngành",
+    "chuyển khoa",
+    "chuyển chuyên ngành"
+   ],
+   "answer": "Bạn không phải sinh viên năm nhất hoặc năm cuối, không bị buộc thôi học, và đủ điểm trúng tuyển của ngành muốn đến trong cùng năm tuyển sinh. Hai khoa và Hiệu trưởng phải đồng ý. Sinh viên sư phạm hưởng Nghị định 116 chuyển sang ngành khác thì phải bồi hoàn kinh phí đã nhận.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 15; Nghị định 116/2020, Điều 6",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": ""
+  },
+  {
+   "id": "hai-nganh",
+   "question": "Có được học hai ngành cùng lúc không?",
+   "variants": [
+    "song ngành",
+    "song bằng",
+    "học chương trình thứ hai",
+    "văn bằng 2 cùng lúc"
+   ],
+   "answer": "Được, đăng ký sớm nhất khi đã là sinh viên năm hai của chương trình thứ nhất. Cần CPA từ 2,50 và đạt ngưỡng đầu vào của chương trình thứ hai, hoặc CPA từ 2,00 và đủ điểm trúng tuyển của chương trình đó.\nTổng không quá 35 tín chỉ mỗi kỳ, chương trình thứ hai ít nhất 4 tín chỉ. Nếu CPA chương trình thứ nhất dưới 2,00 hoặc bị cảnh báo thì phải dừng chương trình thứ hai.",
+   "topic": "hoc-vu",
+   "source": "QĐ 1586/QĐ-ĐHSP, Điều 17",
+   "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf",
+   "route": ""
+  },
+  {
+   "id": "nd116",
+   "question": "Sinh viên sư phạm được hỗ trợ bao nhiêu tiền?",
+   "variants": [
+    "nghị định 116",
+    "sinh hoạt phí sư phạm",
+    "3,63 triệu",
+    "tiền hỗ trợ sư phạm",
+    "miễn học phí sư phạm"
+   ],
+   "answer": "Sinh viên sư phạm đăng ký hưởng chính sách được hỗ trợ học phí bằng mức thu của trường và 3,63 triệu đồng mỗi tháng sinh hoạt phí, không quá 10 tháng mỗi năm học. Thời điểm chi trả phụ thuộc kinh phí được cấp, bạn hỏi Phòng Công tác sinh viên.",
+   "topic": "tai-chinh",
+   "source": "Nghị định 116/2020/NĐ-CP, Điều 4, sửa đổi bởi Nghị định 60/2025",
+   "url": "https://thuvienphapluat.vn/phap-luat/sinh-vien-su-pham-duoc-nha-nuoc-ho-tro-bao-nhieu-tien-de-chi-tra-chi-phi-sinh-hoat-trong-thoi-gian--166474-224136.html",
+   "route": "procedures"
+  },
+  {
+   "id": "boi-hoan",
+   "question": "Khi nào phải bồi hoàn tiền hỗ trợ sư phạm?",
+   "variants": [
+    "bồi hoàn nghị định 116",
+    "trả lại tiền sư phạm",
+    "ra trường không đi dạy"
+   ],
+   "answer": "Phải bồi hoàn khi:\n- Quá 2 năm từ ngày công nhận tốt nghiệp mà không làm trong ngành giáo dục.\n- Có làm trong ngành nhưng không đủ thời gian quy định.\n- Đang học mà chuyển sang ngành không phải sư phạm, tự thôi học hoặc bị buộc thôi học.",
+   "topic": "tai-chinh",
+   "source": "Nghị định 116/2020/NĐ-CP, Điều 6",
+   "url": "https://thuvienphapluat.vn/phap-luat/sinh-vien-su-pham-duoc-nha-nuoc-ho-tro-bao-nhieu-tien-de-chi-tra-chi-phi-sinh-hoat-trong-thoi-gian--166474-224136.html",
+   "route": ""
+  },
+  {
+   "id": "cdr-theo-khoa",
+   "question": "Khóa của em theo quyết định ngoại ngữ nào?",
+   "variants": [
+    "chuẩn đầu ra ngoại ngữ theo khóa",
+    "quyết định chuẩn đầu ra ngoại ngữ",
+    "2400",
+    "1470"
+   ],
+   "answer": "Khóa 2017 trở về trước theo QĐ 1128, khóa 2018–2020 theo QĐ 1470, khóa 2021–2023 theo QĐ 2400, từ khóa 2024 theo QĐ 2400 và QĐ 83 ngày 8/1/2025. Mức cụ thể của ngành bạn nằm trong từng quyết định, mở liên kết nguồn để xem.",
+   "topic": "tot-nghiep",
+   "source": "Phòng Đào tạo, quy định chuẩn đầu ra ngoại ngữ",
+   "url": "https://daotao.ued.udn.vn/quy-dinh-ve-chuan-dau-ra-ngoai-ngu/",
+   "route": ""
+  },
+  {
+   "id": "lech-qlht",
+   "question": "Điểm trong ứng dụng khác QLHT thì tin bên nào?",
+   "variants": [
+    "điểm sai so với qlht",
+    "CPA khác trên trang trường",
+    "ứng dụng tính sai điểm",
+    "điểm có chính xác không"
+   ],
+   "answer": "QLHT là số chính thức. Ứng dụng tính từ những gì bạn nhập, nên lệch thường do thiếu môn, nhập trùng, sai tín chỉ, hoặc môn thể chất, quốc phòng bị tính vào điểm. Mở Bảng điểm, phần Kiểm tra bảng điểm sẽ chỉ ra chỗ sai và sửa giúp bạn. Nếu QLHT mới là bên sai, hãy hỏi khoa hoặc Phòng Khảo thí.",
+   "topic": "diem",
+   "source": "Hướng dẫn của ứng dụng",
+   "url": "",
+   "route": "grades"
+  },
+  {
+   "id": "rieng-tu",
+   "question": "Điểm của em có bị gửi đi đâu không?",
+   "variants": [
+    "dữ liệu lưu ở đâu",
+    "bảo mật điểm",
+    "ai xem được điểm của em",
+    "riêng tư"
+   ],
+   "answer": "Bảng điểm và lịch nằm trên máy của bạn. Khi bạn hỏi về điểm ở đây, câu trả lời được tính ngay trên máy. Điểm chỉ rời máy khi bạn tự làm, ví dụ sao lưu, chia sẻ hoặc gửi câu hỏi có ghi điểm. Đổi máy hoặc xóa trình duyệt thì mất dữ liệu, nên hãy sao lưu ở phần Cài đặt.",
+   "topic": "khac",
+   "source": "Hướng dẫn của ứng dụng",
+   "url": "",
+   "route": "settings"
+  },
+  {
+   "id": "nhap-diem",
+   "question": "Nhập điểm vào ứng dụng thế nào?",
+   "variants": [
+    "thêm bảng điểm",
+    "chụp ảnh bảng điểm",
+    "nhập điểm từ qlht",
+    "nhập excel điểm"
+   ],
+   "answer": "Có ba cách trong Bảng điểm:\n- Bôi đen bảng điểm trên QLHT, chép rồi dán vào ứng dụng.\n- Chọn tệp Excel hoặc CSV.\n- Chụp ảnh bảng điểm.\nỨng dụng cho xem trước từng môn và có nút hoàn tác.",
+   "topic": "diem",
+   "source": "Hướng dẫn của ứng dụng",
+   "url": "",
+   "route": "grades"
   }
  ]
 }

@@ -1454,3 +1454,86 @@ table.data-table tr.row-danger { background: var(--red-soft); }
   .cv footer div { display: flex; gap: 10pt; align-items: center; break-inside: avoid; margin-bottom: 6pt; font-size: 9pt; }
   .cv footer img { width: 22mm; height: 22mm; }
 }
+
+/* Bảng điểm theo học kỳ */
+.gr-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.gr-tools { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.gr-filters { gap: 6px; margin-top: 10px; }
+.gr-term { margin-top: 20px; }
+.gr-term header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding-bottom: 8px; border-bottom: 2px solid var(--yellow); }
+.gr-term h3 { margin: 0; font-size: 15px; font-weight: 800; }
+.gr-term header b { color: var(--text); }
+.gr-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px 44px; align-items: center; gap: 12px; width: 100%; padding: 11px 6px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gr-row:hover, .gr-row:focus-visible { background: var(--muted); }
+.gr-name b, .gr-name small, .gr-up b, .gr-up small, .imp-name b, .imp-name small, .gr-way b, .gr-way small { display: block; }
+.gr-name b { font-weight: 600; line-height: 1.35; }
+.gr-name small, .gr-up small, .imp-name small, .gr-way small { color: var(--text-2); font-size: 12.5px; margin-top: 2px; }
+.gr-num { text-align: right; }
+.gr-four { color: var(--text-2); }
+.gr-letter { width: 44px; padding: 6px 0; border-radius: 10px; text-align: center; font-weight: 800; background: var(--muted); }
+.gr-letter.high { background: var(--green-soft); }
+.gr-letter.mid { background: var(--blue-light); }
+.gr-letter.low { background: var(--yellow-soft); }
+.gr-letter.fail { background: var(--red); color: #fff; }
+.gr-issue { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid var(--border); }
+.gr-issue p { margin: 3px 0 0; }
+.gr-issue .btn { flex-shrink: 0; max-width: 45%; white-space: normal; }
+.gr-issue.error strong::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--red); }
+.gr-facts { display: grid; gap: 14px; }
+.gr-facts div { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: baseline; }
+.gr-facts span { font-size: 13.5px; }
+.gr-facts b { font-size: 20px; grid-row: span 2; }
+.gr-facts small { color: var(--text-2); }
+.gr-up { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.gr-up .up { color: var(--green); font-weight: 800; }
+.gr-way { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gr-way:hover, .gr-way:focus-visible { border-color: var(--blue); }
+.gf-more { border-top: 1px solid var(--border); padding-top: 12px; }
+.gf-more summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.imp-list { max-height: 42vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 14px; }
+.imp-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 14px; cursor: pointer; }
+.imp-row:last-child { border-bottom: 0; }
+@media (max-width: 1180px) { .gr-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 820px) {
+  .gr-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .gr-facts div { display: block; }
+  .gr-facts span, .gr-facts small { display: block; font-size: 12px; line-height: 1.35; }
+  .gr-four { display: none; }
+  #gradeForm .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gr-issue { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .gr-issue .btn { max-width: none; }
+  .gr-row { grid-template-columns: minmax(0, 1fr) auto 44px; }
+  .imp-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .imp-row .badge { grid-column: 2; justify-self: start; }
+}
+
+/* Tính điểm dự kiến */
+.sim-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: 14px; background: var(--muted); }
+.sim-tabs button { padding: 10px 4px; border: 0; border-radius: 11px; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.sim-tabs button.active { background: var(--card); color: var(--accent-text); box-shadow: var(--shadow-sm); }
+.sim-out { padding: 18px; border-radius: 18px; background: var(--yellow); color: #182230; }
+.sim-out .big { font-size: 44px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sim-out p { margin: 4px 0 0; font-size: 14.5px; }
+.sim-out.no { background: var(--red-soft); color: var(--text); }
+.sim-way { padding: 16px 0; border-top: 1px solid var(--border); }
+.sim-way h3 { margin: 0 0 4px; font-size: 15px; }
+.sim-way p { margin: 0; }
+.sim-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); }
+.sim-row .select { width: 104px; }
+.sim-row label { display: flex; gap: 12px; align-items: center; cursor: pointer; }
+.sticky-out { position: sticky; top: calc(var(--topbar-h) + 8px); z-index: 3; }
+
+/* Trợ lý */
+.chat-top { padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+.chat-top[hidden], .chat-starters[hidden] { display: none; }
+.chat-starters { display: grid; gap: 16px; margin-bottom: 16px; }
+.chat-starters p { margin: 0 0 8px; }
+.chat-starters .chip { white-space: normal; text-align: left; height: auto; }
+.chat-vote { gap: 2px; align-items: center; }
+@media (max-width: 760px) {
+  .chat-form { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); padding: 10px 0; background: var(--card); z-index: 2; }
+  .msg { scroll-margin-top: calc(var(--topbar-h) + 12px); }
+}
+.btn-ghost { background: none; color: var(--text-2); }
+.btn-ghost:hover { background: var(--muted); color: var(--text); }
+.gr-letter[hidden] { display: none; }

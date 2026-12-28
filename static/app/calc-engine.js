@@ -114,7 +114,7 @@ export function downgradeRank(rank) {
     return rank;
 }
 
-function resolvePoints(course, rule = 'qd1586', useSim = false) {
+export function resolvePoints(course, rule = 'qd1586', useSim = false) {
     if (useSim && course.simGrade) {
         const ps = pointsFromLetter(course.simGrade, rule);
         if (ps !== null) return { letter: course.simGrade.toUpperCase(), pointsScaled: ps, source: 'sim' };
@@ -132,13 +132,13 @@ function resolvePoints(course, rule = 'qd1586', useSim = false) {
     return { letter: '', pointsScaled: null, source: 'none' };
 }
 
-function courseKey(c) {
+export function courseKey(c) {
     const code = String(c.courseCode || '').trim().toLowerCase();
     const name = String(c.courseName || '').trim().toLowerCase().replace(/\s+/g, ' ');
     return code || name || c.recordId;
 }
 
-function termOrder(semId, c) {
+export function termOrder(semId, c) {
     const ay = String(c.academicYear || (semId || '').split('__')[0] || '9999');
     const y = parseInt(ay.split('-')[0], 10) || 9999;
     const typeRaw = String(c.semesterType || ((semId || '').split('__')[1] || '').replace('hk', '') || '1').toLowerCase();
@@ -265,6 +265,8 @@ export function calculateAcademicStats(courses = [], options = {}) {
     }
 
     const cpa = totalGpaCredits > 0 ? roundHalfUp2(totalQuality / totalGpaCredits) : null;
+    // Chưa làm tròn: để so mức tăng rất nhỏ khi xếp hạng môn nên cải thiện.
+    const cpaExact = totalGpaCredits > 0 ? totalQuality / totalGpaCredits / 10000 : null;
     const totalAccumulated = passedCredits + passOnlyCredits;
     const remainingCredits = Math.max(0, programCredits - totalAccumulated);
     const fivePercentLimit = Math.round(programCredits * 0.05 * 10) / 10;
@@ -333,6 +335,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
         rule,
         ruleLabel: ruleLabel(rule),
         cpa,
+        cpaExact,
         classification: classifyGpa(cpa),
         graduationRank: baseRank,
         finalGraduationRank: finalRank,
@@ -360,7 +363,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
     };
 }
 
-export function requiredGpaForTarget(currentCpa, currentCredits, remainingCredits, targetCpa) {
+export function requiredGpaForTarget(currentCpa, currentCredits, remainingCredits, targetCpa, rule = 'qd1586') {
     const rem = Number(remainingCredits) || 0;
     if (rem <= 0) return null;
     const cur = Number(currentCpa) || 0;
@@ -373,7 +376,7 @@ export function requiredGpaForTarget(currentCpa, currentCredits, remainingCredit
         required: Math.max(0, raw),
         feasible: raw <= 4.0,
         alreadyReached: raw <= 0,
-        equivalentLetter: raw <= 4.0 ? nearestLetter(Math.max(0, raw)) : null,
+        equivalentLetter: raw <= 4.0 ? nearestLetter(Math.max(0, raw), rule) : null,
     };
 }
 

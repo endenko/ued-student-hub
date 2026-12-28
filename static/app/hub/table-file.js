@@ -5,8 +5,10 @@ const MAX_ROWS = 60000;
 
 export function parseCsv(text) {
     const s = text.replace(/^\ufeff/, '');
-    const first = s.slice(0, s.search(/[\r\n]|$/));
-    const sep = [';', '\t', ','].sort((a, b) => first.split(b).length - first.split(a).length)[0];
+    // Dòng đầu có thể chỉ là tiêu đề, nên đếm dấu tách trên nhiều dòng. Dấu phẩy xếp sau vì còn dùng trong "7,5".
+    const lines = s.split(/\r\n?|\n/, 15);
+    const used = (d) => lines.filter((l) => l.split(d).length > 2).length;
+    const sep = ['\t', ';', ','].sort((a, b) => used(b) - used(a) || lines[0].split(b).length - lines[0].split(a).length)[0];
     const rows = [];
     let row = [];
     let cell = '';
@@ -77,14 +79,15 @@ export async function parseXlsx(buffer) {
 const COLUMNS = {
     studentId: ['ma sv', 'mssv', 'ma sinh vien', 'masv'], name: ['ho ten', 'ho va ten', 'ten sinh vien', 'hoten'], className: ['lop', 'lop sinh hoat', 'ten lop'],
     cohort: ['khoa hoc', 'khoa tuyen sinh', 'nien khoa', 'nam nhap hoc'], email: ['email', 'thu dien tu'], faculty: ['khoa quan ly', 'ten khoa', 'don vi', 'khoa'], year: ['nam hoc'], term: ['hoc ky', 'hk'],
-    code: ['ma hp', 'ma hoc phan', 'ma mon', 'mahp'], course: ['ten hp', 'ten hoc phan', 'ten mon', 'hoc phan', 'mon hoc'], credits: ['so tc', 'so tin chi', 'tin chi', 'stc', 'tc'],
-    score: ['diem hp', 'diem he 10', 'diem 10', 'diem hoc phan', 'diem tong ket', 'tkhp'], letter: ['diem chu', 'chu', 'xep loai chu'],
+    code: ['ma hp', 'ma hoc phan', 'ma mon', 'mahp', 'ma lop hoc phan', 'ma mon hoc'], course: ['ten hp', 'ten hoc phan', 'ten mon', 'hoc phan', 'mon hoc', 'ten mon hoc', 'ten lop hoc phan'], credits: ['so tc', 'so tin chi', 'tin chi', 'stc', 'tc'],
+    score: ['diem hp', 'diem he 10', 'diem 10', 'diem hoc phan', 'diem tong ket', 'tkhp', 'tk 10', 'tk10', 'diem tk 10', 'diem so', 'tong ket', 'diem 10 hp', 'thang 10', 'he 10', 'diem'], letter: ['diem chu', 'chu', 'xep loai chu', 'tk ch', 'tk chu', 'diem tk chu'],
 };
 const NAMES = { studentId: 'Mã SV', name: 'Họ tên', year: 'Năm học', term: 'Học kỳ', course: 'Tên học phần', credits: 'Số tín chỉ' };
 
-/** Tìm dòng tiêu đề trong 15 dòng đầu rồi gom học phần theo sinh viên. */
-export function toStudents(rows) {
-    const norm = (v) => fold(v).replace(/[^a-z0-9]+/g, ' ').trim();
+export const norm = (v) => fold(v).replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Dòng tiêu đề là dòng khớp nhiều tên cột nhất trong 15 dòng đầu. */
+export function findHeader(rows) {
     let best = { hit: 0 };
     rows.slice(0, 15).forEach((row, at) => {
         const cells = row.map(norm);
@@ -93,6 +96,12 @@ export function toStudents(rows) {
         const hit = Object.keys(map).length;
         if (hit > best.hit) best = { hit, at, map };
     });
+    return best;
+}
+
+/** Gom học phần theo sinh viên. */
+export function toStudents(rows) {
+    const best = findHeader(rows);
     const missing = Object.keys(NAMES).filter((k) => best.map?.[k] === undefined);
     if (best.map?.score === undefined && best.map?.letter === undefined) missing.push('mark');
     if (missing.length) throw Error(`Tệp thiếu cột: ${missing.map((k) => NAMES[k] || 'Điểm hệ 10 hoặc Điểm chữ').join(', ')}.`);

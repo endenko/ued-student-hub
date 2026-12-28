@@ -41,7 +41,7 @@ export async function loadRisk() {
     const [courses, profile, semester, timetables, exams, attendance] = await Promise.all([
         getAll('student_courses'), getProfile(), getCurrentSemester(), getAll('timetables'), getAll('examinations'), getAll('attendance_logs'),
     ]);
-    return { ...assessRisk({ courses, profile: profile || {}, semester, timetables, exams, attendance }), profile, semester, courses, timetables, exams };
+    return { ...assessRisk({ courses, profile: profile || {}, semester, timetables, exams, attendance }), profile, semester, courses, timetables, exams, attendance };
 }
 
 export const dateVn = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');

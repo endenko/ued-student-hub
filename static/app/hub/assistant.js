@@ -1,101 +1,126 @@
-/** Mô-đun 4: Trợ lý 24/7. Trả lời theo kịch bản có nguồn; câu khó chuyển cho AI hoặc phòng ban. */
+/** Mô-đun 4: Trợ lý 24/7. Điểm và lịch trả lời ngay trên máy; quy định trả lời theo kịch bản có nguồn; câu khó chuyển cho AI hoặc phòng ban. */
 import { getAll, getProfile, putItem } from '../db.js';
-import { currentWeekNumber, formatVnNumber, toMinutes, vnDayFromDate, weekdayLabel } from '../calc-engine.js';
 import { closeModal, esc, icon, openModal, renderIcons, toast } from '../ui.js';
+import { respond } from './assistant-brain.js';
 import { dateVn, hubApi, loadFaq, loadProcedures, loadRisk } from './data.js';
-import { CRISIS, buildIndex, fold, personalIntent, search } from './knowledge.js';
+import { CRISIS, buildIndex, fold, search } from './knowledge.js';
 
-const START = ['Khi nào bị cảnh báo học tập?', 'Xin giấy xác nhận vay vốn ở đâu?', 'Em bị ốm không đi thi được', 'Hôm nay em học gì?', 'CPA của em bao nhiêu?', 'Bảo lưu cần giấy tờ gì?'];
-const ROUTE = { warnings: 'Xem cảnh báo của mình', grades: 'Mở bảng điểm', simulator: 'Mô phỏng điểm', targets: 'Tính điểm thi cần đạt', planner: 'Xếp tín chỉ', procedures: 'Xem thủ tục', drl: 'Mở phiếu rèn luyện' };
-let chat = [];
-
-async function personal(intent) {
-    const r = await loadRisk();
-    if (intent === 'cpa') return { text: r.stats.cpa === null ? 'Máy chưa có bảng điểm của bạn. Nhập bảng điểm rồi hỏi lại nhé.' : `Điểm tích lũy của bạn là ${formatVnNumber(r.stats.cpa)}/4, đã có ${r.stats.accumulatedCredits} tín chỉ.`, route: 'grades' };
-    if (intent === 'credits') return { text: `Bạn còn ${r.stats.remainingCredits} tín chỉ để đủ ${r.stats.programCredits}. ${r.forecast.semestersLeft ? `Theo tốc độ hiện tại, dự kiến xong vào ${r.forecast.label.toLowerCase()}.` : ''}`, route: 'warnings' };
-    if (intent === 'risk') return { text: r.items.length ? `Có ${r.items.length} việc cần để ý: ${r.items.slice(0, 3).map((i) => i.title.toLowerCase()).join('; ')}.` : 'Mình chưa thấy rủi ro nào trong dữ liệu trên máy.', route: 'warnings' };
-    if (intent === 'exams') {
-        const now = new Date();
-        const list = r.exams.filter((e) => e.status === 'upcoming' && new Date(`${e.examDate}T${e.startTime || '23:59'}`) >= now).sort((a, b) => (a.examDate + a.startTime).localeCompare(b.examDate + b.startTime)).slice(0, 4);
-        return { text: list.length ? `Lịch thi sắp tới:\n${list.map((e) => `- ${e.courseName}: ${dateVn(e.examDate)} lúc ${e.startTime || 'chưa rõ giờ'}, phòng ${e.classroom || 'chưa có'}`).join('\n')}` : 'Máy chưa có lịch thi nào sắp tới.', go: 'exams', goLabel: 'Mở lịch thi' };
-    }
-    const day = new Date();
-    if (intent === 'tomorrow') day.setDate(day.getDate() + 1);
-    const wk = currentWeekNumber(r.semester?.weekStartDate, day);
-    const list = r.timetables.filter((t) => t.semesterId === r.semester?.semesterId && Number(t.weekday) === vnDayFromDate(day) && (!t.studyWeeks?.length || t.studyWeeks.includes(wk))).sort((a, b) => (toMinutes(a.startTime) || 0) - (toMinutes(b.startTime) || 0));
-    const name = `${weekdayLabel(vnDayFromDate(day))} (tuần ${wk})`;
-    return { text: list.length ? `${name} bạn học:\n${list.map((t) => `- ${t.startTime} đến ${t.endTime}: ${t.courseName}, phòng ${t.classroom || 'chưa có'}`).join('\n')}` : `${name} bạn không có lịch học trên máy.`, go: 'timetable', goLabel: 'Mở thời khóa biểu' };
-}
+const GROUPS = [
+    ['Điểm của em', ['CPA của em bao nhiêu?', 'Em nên học lại môn nào?', 'Nếu kỳ này toàn A thì CPA bao nhiêu?', 'Quá trình 8, giữa kỳ 7 thì thi bao nhiêu để được B+?']],
+    ['Lịch và thi', ['Hôm nay em học gì?', 'Em sắp thi môn gì?', 'Em còn được vắng mấy tiết?']],
+    ['Quy định, thủ tục', ['Khi nào bị cảnh báo học tập?', 'Em bị ốm không đi thi được', 'Bảo lưu cần giấy tờ gì?', 'Sinh viên sư phạm được hỗ trợ bao nhiêu tiền?']],
+];
+const ROUTE = { warnings: 'Xem cảnh báo của mình', grades: 'Mở bảng điểm', simulator: 'Tính điểm dự kiến', targets: 'Tính điểm thi cần đạt', planner: 'Xếp tín chỉ', procedures: 'Xem thủ tục', drl: 'Mở phiếu rèn luyện', study: 'Ghi buổi vắng', timetable: 'Mở thời khóa biểu', settings: 'Mở cài đặt' };
+const STORE = 'ued_chat_v1';
+const KEEP = 40;
+const load = () => { try { const l = JSON.parse(localStorage.getItem(STORE)); return Array.isArray(l) ? l : []; } catch { return []; } };
+// Tin nhắn về khủng hoảng tâm lý không bao giờ được lưu lại trên máy.
+const save = (chat) => { try { localStorage.setItem(STORE, JSON.stringify(chat.filter((m) => !m.secret && !m.wait).slice(-KEEP))); } catch { /* Máy hết chỗ hoặc chặn lưu: cuộc trò chuyện chỉ mất khi đóng trang. */ } };
+let context = {};
 
 export async function renderAssistant(root, navigate, params = {}) {
     const [faq, procs, status, tickets] = await Promise.all([loadFaq(), loadProcedures(), hubApi('status').catch(() => null), getAll('hub_requests').then((l) => l.filter((r) => r.kind === 'ticket').sort((a, b) => b.createdAt.localeCompare(a.createdAt)))]);
     const index = buildIndex(faq, procs);
+    let chat = load();
     root.innerHTML = `
-        <section class="hero-blue"><div class="hero-meta">Trợ lý sinh viên</div><h1 class="hero-title">Hỏi gì cũng được, lúc nào cũng được</h1></section>
+        <section class="hero-blue"><div class="hero-meta">Trợ lý sinh viên</div><h1 class="hero-title">Hỏi về điểm, lịch, quy định</h1></section>
         <div class="grid assistant-grid">
-            <section class="card chat-card"><div id="log" class="chat-log" role="log" aria-live="polite"></div>
-                <div class="row" id="starters" style="gap:8px;margin-bottom:12px;">${START.map((s) => `<button class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+            <section class="card chat-card"><div class="row-between chat-top" id="chatTop"><span class="small muted">Cuộc trò chuyện chỉ lưu trên máy này</span><button class="btn btn-sm btn-ghost" id="clearChat">${icon('trash-2')} Xóa</button></div>
+                <div id="log" class="chat-log" role="log" aria-live="polite"></div>
+                <div id="starters" class="chat-starters">${GROUPS.map(([t, l]) => `<div><p class="small fw-800">${t}</p><div class="row" style="gap:8px;">${l.map((s) => `<button class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`).join('')}</div>
                 <form id="ask" class="chat-form"><input class="input" id="msg" maxlength="500" autocomplete="off" placeholder="Nhập câu hỏi" aria-label="Câu hỏi" enterkeyhint="send"><button class="btn btn-primary btn-icon" aria-label="Gửi">${icon('send')}</button></form></section>
             <aside class="stack"><section class="card"><div class="card-title"><span>Hỏi thẳng phòng ban</span></div>
                 <p class="small muted" style="margin:0 0 10px;">Cán bộ trả lời ngay trong ứng dụng. Bạn có thể ẩn tên.</p>
                 <button class="btn btn-soft" id="newTicket">${icon('mail-question')} Gửi câu hỏi</button>
                 ${tickets.map((t, i) => `<div class="file-row" style="margin-top:10px;"><strong class="small">${esc(t.question.slice(0, 90))}${t.question.length > 90 ? '…' : ''}</strong>
                     ${t.answer ? `<p class="small" style="margin:6px 0 0;white-space:pre-line;">${esc(t.answer.text)}<br><span class="muted">${esc(t.answer.by)}, ${dateVn(t.answer.at)}</span></p>` : `<div class="row-between"><span class="small muted">Gửi ngày ${dateVn(t.createdAt)}, chưa có trả lời</span><button class="btn btn-sm btn-outline" data-poll="${i}">Kiểm tra</button></div>`}</div>`).join('')}</section>
-                <section class="card small muted">Câu trả lời lấy từ quy định và trang của Trường, kiểm tra ngày ${dateVn(faq.checkedAt)}. Điểm và lịch của bạn được đọc ngay trên máy, không gửi đi.</section></aside>
+                <section class="card small muted">Quy định lấy từ văn bản và trang của Trường, kiểm tra ngày ${dateVn(faq.checkedAt)}. Điểm và lịch của bạn được đọc ngay trên máy, không gửi đi.</section></aside>
         </div>`;
     const log = root.querySelector('#log');
     const bubble = (m, i) => `<div class="msg ${m.me ? 'me' : ''}"><div class="msg-body">${esc(m.text)}</div>
-        ${m.source ? `<div class="xs muted">Nguồn: ${m.url ? `<a target="_blank" rel="noopener" href="${esc(m.url)}">${esc(m.source)}</a>` : esc(m.source)}</div>` : ''}
-        ${m.actions?.length ? `<div class="row" style="gap:6px;">${m.actions.map((a, k) => `<button class="btn btn-sm btn-soft" data-act="${i}:${k}">${esc(a.label)}</button>`).join('')}</div>` : ''}</div>`;
+        ${m.source ? `<div class="xs muted">Nguồn: ${/^https:/.test(m.url || '') ? `<a target="_blank" rel="noopener" href="${esc(m.url)}">${esc(m.source)}</a>` : esc(m.source)}</div>` : ''}
+        ${m.actions?.length ? `<div class="row" style="gap:6px;">${m.actions.map((a, k) => `<button class="btn btn-sm btn-soft" data-act="${i}:${k}">${esc(a.label)}</button>`).join('')}</div>` : ''}
+        ${m.about && i === chat.length - 1 ? `<div class="row chat-vote"><span class="xs muted">Câu trả lời đúng ý bạn chứ?</span><button class="btn btn-sm btn-ghost" data-vote="yes">Đúng</button><button class="btn btn-sm btn-ghost" data-vote="no">Chưa đúng</button></div>` : ''}</div>`;
     const draw = () => {
-        log.innerHTML = (chat.length ? chat : [{ text: 'Chào bạn. Bạn có thể hỏi về quy chế, thủ tục, lịch học, lịch thi hoặc điểm của mình. Câu nào mình không chắc, bạn gửi thẳng cho phòng phụ trách nhé.' }]).map(bubble).join('');
+        log.innerHTML = (chat.length ? chat : [{ text: 'Chào bạn. Mình tính được điểm, xem lịch học, lịch thi trên máy của bạn và trả lời theo quy định của Trường. Câu nào mình không chắc, bạn gửi thẳng cho phòng phụ trách nhé.' }]).map(bubble).join('');
         root.querySelector('#starters').hidden = chat.length > 0;
-        log.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => { const [i, k] = b.dataset.act.split(':'); chat[i].actions[k].run(); }; });
-        log.scrollTop = log.scrollHeight;
+        root.querySelector('#chatTop').hidden = !chat.length;
+        log.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => { const [i, k] = b.dataset.act.split(':'); run(chat[i].actions[k]); }; });
+        log.querySelectorAll('[data-vote]').forEach((b) => { b.onclick = () => vote(b.dataset.vote === 'yes'); });
+        // Câu trả lời dài thì cuộn tới đầu câu, không nhảy xuống cuối.
+        const last = log.lastElementChild;
+        const top = last && !last.classList.contains('me') ? last.previousElementSibling || last : last;
+        if (chat.length) log.scrollTop = top.offsetTop - log.offsetTop;
+        if (chat.length && getComputedStyle(log).maxHeight === 'none') top.scrollIntoView({ block: 'start' });
     };
-    const say = (m) => { chat.push(m); chat = chat.slice(-60); draw(); };
-    const open = (label, route, p) => ({ label, run: () => navigate(route, p) });
-    const ticket = (q) => ({ label: 'Gửi câu hỏi cho phòng', run: () => ticketForm(q) });
-    const ai = (q) => (status?.ai ? [{ label: 'Hỏi trợ lý AI', run: () => askAi(q) }] : []);
+    const say = (m) => { chat.push(m); save(chat); draw(); };
+    const ticket = (q) => ({ type: 'ticket', label: 'Gửi câu hỏi cho phòng', q });
+    const ai = (q) => (status?.ai ? [{ type: 'ai', label: 'Hỏi trợ lý AI', q }] : []);
+    const titleOf = (h) => h.ref.question || h.ref.title;
+    const pick = (h) => ({ type: 'hit', label: titleOf(h), kind: h.kind, id: h.ref.id });
 
+    function run(a) {
+        if (a.type === 'route') navigate(a.route, a.params);
+        else if (a.type === 'ask') answer(a.q);
+        else if (a.type === 'ticket') ticketForm(a.q);
+        else if (a.type === 'ai') askAi(a.q);
+        else if (a.type === 'tel') location.href = `tel:${a.tel}`;
+        else if (a.type === 'hit') {
+            const ref = (a.kind === 'faq' ? faq.entries : procs.procedures).find((x) => x.id === a.id);
+            if (!ref) return;
+            say({ me: true, text: a.label });
+            fromHit({ kind: a.kind, ref }, a.label, []);
+        }
+    }
     async function askAi(question) {
-        const wait = { text: 'Đang hỏi trợ lý AI…' };
+        const wait = { text: 'Đang hỏi trợ lý AI…', wait: true };
         say(wait);
         try {
-            const { answer } = await hubApi('ask', { method: 'POST', body: { question } });
-            Object.assign(wait, { text: answer, source: 'Trợ lý AI đọc từ tài liệu của Trường, có thể sai. Hãy kiểm tra lại với phòng phụ trách', actions: [ticket(question)] });
-        } catch (e) { Object.assign(wait, { text: e.message, actions: [ticket(question)] }); }
-        draw();
+            const { answer: text } = await hubApi('ask', { method: 'POST', body: { question } });
+            Object.assign(wait, { text, wait: false, source: 'Trợ lý AI đọc từ tài liệu của Trường, có thể sai. Hãy kiểm tra lại với phòng phụ trách', actions: [ticket(question)] });
+        } catch (e) { Object.assign(wait, { text: e.message, wait: false, actions: [ticket(question)] }); }
+        save(chat);
+        if (log.isConnected) draw();
     }
     function fromHit(hit, question, rest) {
-        const more = rest.map((r) => ({ label: r.ref.question || r.ref.title, run: () => { say({ me: true, text: r.ref.question || r.ref.title }); fromHit(r, question, []); } }));
+        const about = { q: question, id: hit.ref.id };
         if (hit.kind === 'faq') {
-            const f = hit.ref;
-            say({ text: f.answer, source: f.source, url: f.url, actions: [...(f.route ? [open(ROUTE[f.route], f.route === 'drl' ? 'conduct' : f.route)] : []), ...more, ticket(question)] });
+            const x = hit.ref;
+            say({ text: x.answer, source: x.source, url: x.url, about, actions: [...(x.route ? [{ type: 'route', label: ROUTE[x.route], route: x.route === 'drl' ? 'conduct' : x.route, params: x.route === 'study' ? { tab: 'attendance' } : {} }] : []), ...rest.map(pick)] });
         } else {
             const p = hit.ref;
-            say({ text: `${p.title}\nNơi nhận: ${p.office}\nThời gian: ${p.time}\n\n${p.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`, source: `Trang thủ tục của Trường, xem ngày ${dateVn(procs.checkedAt)}`, url: /^https:/.test(p.source) ? p.source : '', actions: [open(p.forms.length ? 'Xem chi tiết và tải mẫu đơn' : 'Xem chi tiết', 'procedures', { id: p.id }), ...more, ticket(question)] });
+            say({ text: `${p.title}\nNơi nhận: ${p.office}\nThời gian: ${p.time}\n\n${p.steps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`, source: `Trang thủ tục của Trường, xem ngày ${dateVn(procs.checkedAt)}`, url: p.source, about, actions: [{ type: 'route', label: p.forms.length ? 'Xem chi tiết và tải mẫu đơn' : 'Xem chi tiết', route: 'procedures', params: { id: p.id } }, ...rest.map(pick)] });
         }
     }
+    function vote(good) {
+        const m = chat[chat.length - 1];
+        const { q, id } = m.about;
+        delete m.about;
+        if (good) { save(chat); draw(); toast('Cảm ơn bạn.', 'success'); return; }
+        const other = search(index, q, 5).filter((h) => h.ref.id !== id).slice(0, 3);
+        say({ text: other.length ? 'Bạn xem có đúng một trong các mục này không, hoặc gửi câu hỏi để cán bộ trả lời.' : 'Vậy bạn gửi câu hỏi để cán bộ trả lời nhé.', actions: [...other.map(pick), ...ai(q), ticket(q)] });
+    }
     async function answer(question) {
-        say({ me: true, text: question });
         if (CRISIS.test(fold(question))) {
-            say({ text: 'Cảm ơn bạn đã nói ra. Bạn không phải chịu đựng chuyện này một mình.\n\nNếu bạn đang gặp nguy hiểm, hãy gọi 115 hoặc nhờ người đang ở gần bạn nhất ngay bây giờ. Nếu có thể, gọi cho một người bạn tin và nói với họ đúng điều bạn vừa viết.\n\nTrường có chuyên viên tham vấn tâm lý cho sinh viên.', actions: [{ label: 'Gọi 115', run: () => { location.href = 'tel:115'; } }, open('Gặp chuyên viên tham vấn', 'procedures', { id: 'tham-van' })] });
+            say({ me: true, text: question, secret: true });
+            say({ secret: true, text: 'Cảm ơn bạn đã nói ra. Bạn không phải chịu đựng chuyện này một mình.\n\nNếu bạn đang gặp nguy hiểm, hãy gọi 115 hoặc nhờ người đang ở gần bạn nhất ngay bây giờ. Nếu có thể, gọi cho một người bạn tin và nói với họ đúng điều bạn vừa viết.\n\nTrường có chuyên viên tham vấn tâm lý cho sinh viên.', actions: [{ type: 'tel', label: 'Gọi 115', tel: '115' }, { type: 'route', label: 'Gặp chuyên viên tham vấn', route: 'procedures', params: { id: 'tham-van' } }] });
             return;
         }
-        const intent = personalIntent(question);
-        if (intent) {
-            const p = await personal(intent);
-            say({ text: p.text, actions: [open(p.goLabel || ROUTE[p.route], p.go || p.route)] });
+        say({ me: true, text: question });
+        const mine = respond(question, await loadRisk(), context);
+        if (mine) {
+            context = mine.ctx || {};
+            say({ text: mine.text, source: mine.source, actions: mine.actions });
             return;
         }
-        const hits = search(index, question, 3);
-        if (!hits.length) { say({ text: 'Mình chưa có câu trả lời sẵn cho câu này. Bạn thử gõ cụ thể hơn, hoặc gửi cho phòng phụ trách.', actions: [...ai(question), ticket(question)] }); return; }
+        context = {};
+        const hits = search(index, question, 4);
+        if (!hits.length) { say({ text: 'Mình chưa có câu trả lời sẵn cho câu này. Bạn thử gõ cụ thể hơn, hoặc gửi cho phòng phụ trách.', actions: [{ type: 'ask', label: 'Xem mình hỏi được gì', q: 'Bạn làm được gì?' }, ...ai(question), ticket(question)] }); return; }
         if (hits[0].score < 0.5) {
-            say({ text: 'Có phải bạn muốn hỏi về một trong các mục này?', actions: [...hits.map((h) => ({ label: h.ref.question || h.ref.title, run: () => fromHit(h, question, []) })), ...ai(question), ticket(question)] });
+            say({ text: 'Có phải bạn muốn hỏi về một trong các mục này?', actions: [...hits.slice(0, 3).map(pick), ...ai(question), ticket(question)] });
             return;
         }
-        fromHit(hits[0], question, hits.slice(1).filter((h) => h.score > 0.5));
+        fromHit(hits[0], question, hits.slice(1, 3).filter((h) => h.score > 0.7));
     }
     function ticketForm(q = '') {
         getProfile().then((p) => openModal({
@@ -121,16 +146,20 @@ export async function renderAssistant(root, navigate, params = {}) {
         }));
     }
     root.querySelector('#newTicket').onclick = () => ticketForm();
+    const poll = async (t) => {
+        const got = await hubApi(`tickets/${t.id}`, { key: t.ownerKey });
+        if (got.answer) await putItem('hub_requests', { ...t, answer: got.answer }, true);
+        return Boolean(got.answer);
+    };
     root.querySelectorAll('[data-poll]').forEach((b) => {
         b.onclick = async () => {
-            const t = tickets[b.dataset.poll];
             b.disabled = true;
             try {
-                const got = await hubApi(`tickets/${t.id}`, { key: t.ownerKey });
-                if (got.answer) { await putItem('hub_requests', { ...t, answer: got.answer }, true); renderAssistant(root, navigate); } else { toast('Phòng chưa trả lời.', 'warning'); b.disabled = false; }
+                if (await poll(tickets[b.dataset.poll])) renderAssistant(root, navigate); else { toast('Phòng chưa trả lời.', 'warning'); b.disabled = false; }
             } catch (e) { toast(e.message, 'error'); b.disabled = false; }
         };
     });
+    root.querySelector('#clearChat').onclick = () => { chat = []; context = {}; localStorage.removeItem(STORE); draw(); toast('Đã xóa cuộc trò chuyện.', 'success'); };
     const input = root.querySelector('#msg');
     root.querySelector('#ask').onsubmit = (e) => { e.preventDefault(); const q = input.value.trim(); if (q) { input.value = ''; answer(q); } };
     root.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => answer(b.dataset.q); });

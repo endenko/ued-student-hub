@@ -11,7 +11,7 @@ const SYN = [
     [/\bduoi hoc\b/g, 'buoc thoi hoc'],
 ];
 
-const rawWords = (text) => String(text || '').normalize('NFC').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const rawWords = (text) => String(text || '').normalize('NFC').toLowerCase().replace(/ra trường/g, 'tốt nghiệp').replace(/ra truong/g, 'tot nghiep').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 export function tokens(text) {
     const raw = rawWords(text);
@@ -23,9 +23,9 @@ export function tokens(text) {
 
 export function buildIndex(faq, procedures) {
     const docs = [];
-    const add = (kind, ref, title, body) => docs.push({ kind, ref, title: tokens(title), body: tokens(body), raw: new Set(rawWords(`${title} ${body}`)) });
-    faq.entries.forEach((e) => add('faq', e, [e.question, ...e.variants].join(' '), e.answer));
-    procedures.procedures.forEach((p) => add('procedure', p, `${p.title} ${p.keywords}`, [p.office, p.note, ...p.documents, ...p.steps].join(' ')));
+    const add = (kind, ref, phrases, title, body) => docs.push({ kind, ref, phrases: phrases.map((p) => new Set(tokens(p))).filter((p) => p.size), title: tokens(title), body: tokens(body), raw: new Set(rawWords(`${title} ${body}`)) });
+    faq.entries.forEach((e) => add('faq', e, [e.question, ...e.variants], [e.question, ...e.variants].join(' '), e.answer));
+    procedures.procedures.forEach((p) => add('procedure', p, p.title.split(','), `${p.title} ${p.keywords}`, [p.office, p.note, ...p.documents, ...p.steps].join(' ')));
     const df = new Map();
     docs.forEach((d) => new Set([...d.title, ...d.body]).forEach((t) => df.set(t, (df.get(t) || 0) + 1)));
     return { docs, idf: (t) => Math.log(1 + docs.length / (df.get(t) || 0.5)) };
@@ -51,21 +51,13 @@ export function search(index, query, limit = 4) {
             if (title.has(t)) s += index.idf(t) * w; else if (body.has(t)) s += index.idf(t) * 0.3 * w;
         });
         const hit = qg.filter((g) => pairs.has(g)).length;
-        const score = (s / best) * 0.65 + (qg.length ? (hit / qg.length) * 0.35 : (s / best) * 0.35);
+        // Cùng khớp đủ từ thì ưu tiên mục có câu hỏi mẫu gần nhất với câu người dùng gõ.
+        const near = Math.max(0, ...d.phrases.map((p) => { const n = q.filter((t) => p.has(t)).length; return (2 * n) / (p.size + q.length); }));
+        const base = (s / best) * 0.65 + (qg.length ? (hit / qg.length) * 0.35 : (s / best) * 0.35);
+        // Một từ đơn lẻ như "khoa" chưa đủ để trả lời thẳng, chỉ nên gợi ý.
+        const score = q.length === 1 && near < 1 ? base * 0.45 : base + near * 0.2;
         return { kind: d.kind, ref: d.ref, score };
     }).filter((r) => r.score > 0.24).sort((a, b) => b.score - a.score).slice(0, limit);
-}
-
-/** Câu hỏi về số liệu cá nhân được trả lời từ dữ liệu trong máy, không gửi đi đâu. */
-export function personalIntent(query) {
-    const s = fold(query);
-    const mine = /\b(em|minh|toi|cua)\b/.test(s);
-    if (/(hom nay|ngay mai|mai) .*(hoc|lich)|(hoc|lich) .*(hom nay|ngay mai)/.test(s)) return /mai/.test(s) ? 'tomorrow' : 'today';
-    if (/(sap thi|lich thi|thi mon gi|khi nao thi)/.test(s) && !/(hoan|xem lich thi o dau)/.test(s)) return 'exams';
-    if (mine && /(cpa|gpa|diem tich luy|diem trung binh)/.test(s) && /(bao nhieu|may|hien tai|xem)/.test(s)) return 'cpa';
-    if (mine && /(con thieu|con bao nhieu|con may) .*(tin chi|tin)/.test(s)) return 'credits';
-    if (mine && /(co bi canh bao|nguy co|rui ro)/.test(s)) return 'risk';
-    return null;
 }
 
 export const CRISIS = /(tu tu|tu sat|khong muon song|muon chet|tu hai|ket thuc cuoc doi|chan song)/;

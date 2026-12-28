@@ -21,6 +21,9 @@ aliases:
 | Lớp, tư vấn, thông báo, thủ tục, báo cáo | `hub_people.py` | `hub/advisor.js`, `hub/school.js`, `hub/support.js` |
 | Phiếu rèn luyện, CV, câu hỏi, trợ lý AI | `hub.py` | `hub/conduct.js`, `hub/portfolio.js`, `hub/assistant.js`, `hub/staff.js` |
 | Kho dữ liệu, chỉ mục, kiểm tra đầu vào | `hub_core.py` | `hub/data.js` |
+| Bảng điểm: lỗi nhập, học cải thiện, đường tới mục tiêu | không có, tính ở trình duyệt | `hub/grade-insights.js`, `views/grades.js`, `views/simulator.js` |
+| Dán bảng điểm từ QLHT, Excel | không có | `hub/transcript-import.js`, `hub/table-file.js`, `views/grade-forms.js` |
+| Trợ lý hiểu câu hỏi về điểm và lịch | không có, trả lời trên máy | `hub/assistant-brain.js` (ý định), `hub/knowledge.js` (tìm trong `data/faq.json`) |
 | Tính mức học vụ | không có, tính ở trình duyệt | `hub/risk-engine.js` |
 | Thẻ, biểu đồ dùng chung | | `hub/portal-ui.js`, `css/portal.css` |
 | Giới hạn số lần gọi | `limits_config.py` | `device.js` |
@@ -40,6 +43,9 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
 
 ## Quyết định cần nhớ
 
+- Trợ lý trả lời câu hỏi về điểm ngay trên máy. Chỉ gửi AI khi sinh viên tự bấm, và chỉ gửi đúng câu đã gõ. Tin nhắn về khủng hoảng tâm lý không được lưu.
+- Gợi ý học cải thiện dừng trước 5% chương trình khi mục tiêu là Giỏi hoặc Xuất sắc, vì vượt mức đó thì bị hạ một mức bằng.
+- Thêm câu hỏi cho trợ lý: sửa `data/faq.json`. `tests/test_student_ai.py` bắt buộc mỗi câu mẫu phải tìm ra đúng mục của nó.
 - Điểm từng môn không rời máy cán bộ. Máy chủ chỉ giữ tóm tắt, xem `students_import`.
 - Sinh viên vẫn dùng được mọi mô-đun khi chưa đăng nhập, xem [[02-System-and-Data-Architecture]].
 - Không giới hạn theo IP như một người, vì cả trường đi chung một IP khi dùng Wi-Fi.
