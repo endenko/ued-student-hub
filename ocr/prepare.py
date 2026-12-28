@@ -14,7 +14,7 @@ from PIL import Image, ImageOps
 
 PHOTO_SIDE = int(os.environ.get("OCR_PHOTO_SIDE", "3200"))
 SCAN_WIDTH = int(os.environ.get("OCR_SCAN_WIDTH", "1900"))
-SCAN_PIXELS = int(os.environ.get("OCR_SCAN_PIXELS", "2400000"))
+SCAN_PIXELS = int(os.environ.get("OCR_SCAN_PIXELS", "1700000"))
 MAX_PIXELS = 50_000_000  # JPEG được giải mã ở cỡ nhỏ sẵn, các loại khác phải mở hết ra RAM
 _HEIC_MESSAGE = (
     "Ảnh HEIC/HEIF chưa đọc được. Trên iPhone hãy gửi dạng JPEG: "

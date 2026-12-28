@@ -1,6 +1,6 @@
 # Student Hub trên AWS
 
-> Muốn rẻ nhất thì xem [deploy/vps](../../vps/README.md): cùng phần mềm này trên một máy 2 nhân, từ khoảng 12 USD mỗi tháng. Cách dưới đây dành cho lúc cần ổ dữ liệu tách riêng, đặt máy ở Hà Nội hoặc quét nhiều ảnh.
+> Muốn rẻ nhất thì xem [deploy/vps](../../vps/README.md): cùng phần mềm này trên một máy 2 nhân, từ khoảng 12 USD mỗi tháng. Cách dưới đây dành cho lúc cần ổ dữ liệu tách riêng hoặc đặt máy ở Hà Nội.
 
 Một máy EC2 chạy web, quét ảnh, Redis, MongoDB và HTTPS bằng Docker Compose. MongoDB có thể chuyển sang Atlas. Ổ dữ liệu tách riêng, mã hóa, chụp lại mỗi đêm và giữ 14 bản. Không mở cổng SSH, vào máy bằng SSM Session Manager.
 
@@ -24,10 +24,10 @@ Một máy EC2 chạy web, quét ảnh, Redis, MongoDB và HTTPS bằng Docker C
    MONGO_PASSWORD=<openssl rand -hex 24>
    HUB_ADMIN_LOGIN=quantri
    HUB_ADMIN_PASSWORD=<openssl rand -hex 12>
-   OCR_ENABLED=0
+   OCR_ENABLED=1
    ```
 
-   `MONGO_PASSWORD` chỉ dùng chữ và số vì nằm trong địa chỉ kết nối. Bật quét ảnh thì đặt `OCR_ENABLED=1`.
+   `MONGO_PASSWORD` chỉ dùng chữ và số vì nằm trong địa chỉ kết nối. Tắt quét ảnh thì đặt `OCR_ENABLED=0`.
 3. Cất vào SSM rồi xóa tệp: `aws ssm put-parameter --region ap-southeast-1 --name /ued-hub/env --type SecureString --value file://hub.env`
 4. Tạo stack: `aws cloudformation deploy --region ap-southeast-1 --stack-name ued-hub --template-file deploy/aws/hub/template.yml --capabilities CAPABILITY_IAM --parameter-overrides Domain=hub.example.edu.vn`
 5. Lấy `ElasticIP` trong phần Outputs, trỏ tên miền về đó. Caddy tự xin chứng chỉ khi tên miền đã trỏ đúng.
@@ -52,7 +52,7 @@ Nhật ký cài đặt nằm ở `/var/log/ued-hub.log` trên máy.
 
 1000 sinh viên có tài khoản cùng bấm đăng nhập trong một giây (`tests/load/login.js`) thì người cuối vào được sau khoảng 32 giây vì băm mật khẩu tốn CPU, và trong lúc đó các trang khác vẫn trả lời trong 0,07 giây. Sinh viên giữ đăng nhập 30 ngày nên việc này hiếm khi lặp lại.
 
-Các con số này chưa tính đường truyền mạng. Quét ảnh xử lý khoảng một ảnh mỗi giây và xếp hàng tối đa 200 ảnh.
+Các con số này chưa tính đường truyền mạng. Quét ảnh mất khoảng 4 giây một ảnh trên 2 nhân và xếp hàng tối đa 200 ảnh, xem [số đo](../../vps/README.md).
 
 Những chỗ đã xử lý:
 

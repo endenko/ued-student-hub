@@ -26,6 +26,7 @@ aliases:
 | Trợ lý hiểu câu hỏi về điểm và lịch | không có, trả lời trên máy | `hub/assistant-brain.js` (ý định), `hub/knowledge.js` (tìm trong `data/faq.json`) |
 | Lịch 7 ngày tới, buổi kế tiếp, đếm ngày | không có | `hub/agenda.js` (tính), `hub/agenda-view.js` (vẽ), dùng ở `views/dashboard.js`, `timetable.js`, `exams.js` |
 | Xếp tín chỉ, nhận ngành, trần tín chỉ theo khóa | `api_v2.py` (`academic_planner_recommend`, `_credit_limits`) | `hub/study-path.js`, `views/credit-planner.js`, `views/roadmap.js` |
+| Quét ảnh QLHT | `ocr/prepare.py` (nắn thẳng, cắt, chỉnh sáng), `ocr/engines.py`, `schedule_ocr.py` (lịch), `ocr_summary.py`, `app.py` (bảng điểm), `ocr_queue.py` (hàng chờ) | `views/ocr-center.js`, `image-editor.js` |
 | Tính mức học vụ | không có, tính ở trình duyệt | `hub/risk-engine.js` |
 | Thẻ, biểu đồ dùng chung | | `hub/portal-ui.js`, `css/portal.css` |
 | Giới hạn số lần gọi | `limits_config.py` | `device.js` |
@@ -58,3 +59,5 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
 - Trần đăng ký: khóa 2021 đến 2024 từ 10 đến 25 TC, khóa 2025 trở đi từ 8 đến 20 TC, xem [[quy-che-nguon]]. CTĐT khóa 2024 không ghi học kỳ và chưa tách tự chọn, nên thứ tự môn mượn của khóa trước cùng ngành và trang có ghi rõ điều đó.
 - Kế hoạch tín chỉ tự lưu. Đổi mức tín chỉ không ghi đè phần sinh viên đã sửa tay.
 - Kiểm tra trình duyệt: `tests/browser_plan.js` chạy với đồng hồ cố định ở tuần 9 của học kỳ.
+- Quét ảnh: đo lại sau mỗi lần sửa bằng `tests/ocr_bench` (dựng 75 ảnh giống QLHT rồi so từng ô). Hai bẫy đã gặp: thu ảnh xuống 960 điểm làm chữ mất nét, và lọc bilateral làm rơi gần một phần năm mã môn.
+- Hàng chờ quét ảnh nằm trong bộ nhớ, nên dịch vụ `ocr` chỉ được chạy đúng một tiến trình. Ảnh bị xóa ngay sau khi đọc.

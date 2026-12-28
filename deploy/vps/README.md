@@ -15,8 +15,22 @@ Một máy Ubuntu, một lệnh cài. Cùng phần mềm với `deploy/aws/hub`,
 
 1000 tài khoản cùng bấm đăng nhập trong một giây trên máy 2 nhân (`tests/load/login.js`): tất cả vào được, một nửa sau 29 giây, người cuối sau 56 giây. Trong lúc đó các trang khác trả lời trong 0,03 giây. Sinh viên giữ đăng nhập 30 ngày nên việc này hiếm khi lặp lại.
 
-Vì vậy cần **2 nhân và 2 GB RAM trở lên**. Quét ảnh cần 4 GB RAM. Nhân của máy thuê có thể yếu hơn máy đo, nên hãy chạy lại bài đo trên máy thật trước khi mở cho cả trường.
+Vì vậy cần **2 nhân và 2 GB RAM trở lên**. Nhân của máy thuê có thể yếu hơn máy đo, nên hãy chạy lại bài đo trên máy thật trước khi mở cho cả trường.
 
+### Quét ảnh cho 100 người dùng thử
+
+Đo cùng ngày bằng `tests/load/scan.js` chạy chung với `hub.js` (100 người dùng bình thường ở nền), ảnh là ảnh chụp màn hình bằng điện thoại, máy 2 nhân và 1,7 GB RAM, MongoDB nằm trên máy:
+
+| | 30 người gửi ảnh trong 10 giây | 100 người gửi ảnh trong 60 giây |
+|---|---|---|
+| Đọc một ảnh | 4 giây | 3,8 giây |
+| Chờ kết quả, một nửa số người / người cuối | 58 giây / 1 phút 55 | 2 phút 43 / 5 phút 32 |
+| Yêu cầu lỗi | 0 | 0 |
+| Trang khác, 95% số lần dưới | 0,01 giây | 0,01 giây |
+| RAM cao nhất của cả hệ thống | 989 MB | 1.026 MB |
+
+Máy 2 nhân 2 GB đủ cho cả quét ảnh, mỗi phút khoảng 15 ảnh. Tắt quét ảnh thì đặt `OCR_ENABLED=0`.
+Khi Lightsail đã dùng hết phần tăng tốc (0,4 nhân), 20 người cùng gửi ảnh vẫn không lỗi nhưng mỗi ảnh mất 24 giây và người cuối chờ 8 phút. Trang khác vẫn trả lời trong 0,2 giây. VPS cho dùng hết nhân liên tục thì không gặp cảnh này.
 Lightsail 12 và 24 USD chạy hết 2 nhân nhờ phần tăng tốc tích lũy, còn mức chạy liên tục chỉ là 20% mỗi nhân. Phần tích lũy đầy đủ tương đương 24 giờ ở mức 20%, ước tính được khoảng 9 giờ liền có 1000 người dùng dồn dập như bài đo (bài đo dùng 1,4 nhân). Gói Compute 42 USD không có giới hạn này.
 
 ## Cài

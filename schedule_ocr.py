@@ -710,12 +710,12 @@ def attach_catalog(rows):
 
 def fix_room(text):
     """D5-404 hay bị đọc thành DS-404, B2-207 thành 82-207. Phòng UED: một chữ, một số, gạch, ba số."""
-    m = re.fullmatch(r"([A-Z0-9])\s*([0-9SOIBZ])\s*[-–.]\s*([0-9SOIBZ]{3})", str(text or "").strip().upper())
+    m = re.fullmatch(r"([A-Z0-9])\s*([0-9SOIBZ])\s*([-–.])\s*([0-9SOIBZ]{3})", str(text or "").strip().upper())
     if not m:
         return text
     digit = str.maketrans("SOIBZ", "50182")
     block = {"8": "B", "0": "D", "4": "A", "6": "C"}.get(m[1], m[1])
-    return f"{block}{m[2].translate(digit)}-{m[3].translate(digit)}" if block.isalpha() else text
+    return f"{block}{m[2].translate(digit)}{'.' if m[3] == '.' else '-'}{m[4].translate(digit)}" if block.isalpha() else text
 
 
 def _separators(red, top, bottom):
