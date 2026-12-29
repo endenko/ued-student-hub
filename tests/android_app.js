@@ -217,7 +217,10 @@ const step = async (name, run) => {
         assert.equal(await courses(), before);
     });
     await step('không có lỗi mã trong app', async () => assert.deepEqual(errors, []));
-    await step('app không bị dừng đột ngột', async () => assert.doesNotMatch(adb('logcat', '-d', '-b', 'crash').toString(), new RegExp(PKG)));
+    await step('app không bị dừng đột ngột', async () => {
+        assert.doesNotMatch(adb('logcat', '-d', '-b', 'crash').toString(), new RegExp(PKG));
+        assert.ok(!fs.existsSync(`${OUT}/app-treo.txt`), 'app bị treo');
+    });
     console.log(bad.length ? `Hỏng ${bad.length} mục: ${bad.join('; ')}` : 'Đạt tất cả');
     process.exit(bad.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
