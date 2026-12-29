@@ -1,17 +1,17 @@
 # Graph Report - ued-student-hub  (2026-12-29)
 
 ## Corpus Check
-- 226 files · ~325,345 words
+- 227 files · ~325,906 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 40 file(s) not represented in the graph (top: (none) 10, .xml 10, .onnx 5)
 
 ## Summary
-- 4425 nodes · 11518 edges · 218 communities (183 shown, 35 thin omitted)
+- 4435 nodes · 11536 edges · 238 communities (192 shown, 46 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 388 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6bbbeb66`
+- Built from commit: `18d6d8ba`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -23,14 +23,14 @@
 - Js
 - _col
 - esc
-- unittest
+- hub_core.py
 - putItem
 - opencv.js
 - Ns
 - ortWasmThreaded
 - app.py
 - va
-- seed_from_csv
+- LookupTests
 - readLatin1String
 - Zt
 - browser_roles.js
@@ -41,10 +41,10 @@
 - ocr_summary.py
 - timetable.js
 - studio.js
-- main.js
+- icon
 - summarize
 - An
-- no
+- a
 - script.js
 - solver.py
 - study-hub.js
@@ -76,7 +76,7 @@
 - renderCreditPlanner
 - crop.js
 - rs
-- sn
+- no
 - Properties
 - rapid_words
 - assistant-brain.js
@@ -84,7 +84,7 @@
 - hub_auth.py
 - mongo
 - Properties
-- _iso
+- os
 - _strftime
 - UED Student Hub
 - prepare
@@ -117,11 +117,11 @@
 - ApiV2Tests
 - healthcheck
 - Cs
-- api_v2.py
+- roadmap.py
 - schedule-ui.js
 - _this
 - browser_workflow.js
-- GunicornQueueTests
+- test_queue_gunicorn.py
 - Alarm
 - Test Report & Deployment
 - sign_in
@@ -132,10 +132,10 @@
 - UED Student Hub
 - template.yml
 - Address
-- os
-- VpcId
+- test_scan_quality.py
+- abort
 - Structured Backend APIs (`api_v2.py` + `app.py`)
-- SecretName
+- Parameters
 - Zone
 - createWasm
 - sw.js
@@ -145,7 +145,7 @@
 - DistributionConfig
 - DataVolumeGb
 - Properties
-- conduct.js
+- simulator.js
 - parse_plan
 - Properties
 - Outputs
@@ -154,34 +154,35 @@
 - System & Data Architecture
 - Deep Focus 40-20, Focus Lock & UED Campus Map
 - MongoDB Atlas (PyMongo) Migration
+- native-bridge.js
 - registerType
-- table-file.js
-- Ebs
+- make.py
+- ws
 - Đóng gói app Android
 - browser_app_shell.js
 - Rules
-- Outputs
+- bn
 - browser_hub.js
-- AlarmEmail
-- BorderGroup
+- api_v2.py
+- .register
 - ref_node_fs
 - callRuntimeCallbacks
 - install.sh
 - ref_node_assert
 - worker.js
 - backup.sh
-- test_bad_requests.py
+- unittest
 - _col
 - makeClassHandle
 - SummaryTests
 - wa
-- openModal
+- grade-forms.js
 - l
-- Domain
-- aws/build.py
+- grade-insights.js
+- u
 - Statement
-- Parameters
-- limits_config.py
+- academic_planner_recommend
+- .notifyPlugins
 - hd
 - Repository Audit & Feature Mapping
 - _run_ocr_file
@@ -194,12 +195,12 @@
 - Properties
 - Variables
 - OriginAccessControlConfig
-- InstanceType
+- bt
 - ScanHeaders
 - Properties
-- RepoRef
+- build_guide_figures.py
 - test_calc_parity.py
-- RepoUrl
+- build_qlht_assets.py
 - template.yaml
 - Origins
 - ReadSite
@@ -216,11 +217,31 @@
 - Domain
 - MongoUri
 - OriginSecret
+- solve
+- session.js
+- fold
 - export_xlsx.py
-- RealOcrSamplesTests
+- ref
+- paint
+- build_ued_courses.py
+- _client_id
+- _timetable_columns
+- browser_scan.js
+- StudioRouteTests
+- Chạy Student Hub trên máy rẻ
 - browser_advising.js
+- _open_pil
 - Flashcards, Global Quick Search & Roadmap Registration
 - PhoneScanTests
+- _json_shape
+- test_student_hub.py
+- Properties
+- .buildOrUpdateControllers
+- academic_courses
+- procedure_states
+- _Later
+- _bad_numbers
+- EnhancedScheduleOcrTests
 
 ## God Nodes (most connected - your core abstractions)
 1. `esc()` - 160 edges
@@ -239,57 +260,57 @@
   docs/obsidian/07-Focus-Lock-and-UED-Campus-Map.md → static/app/ued-campus.js
 - `New Capabilities` --references--> `decodeUedRoom()`  [INFERRED]
   docs/obsidian/08-Flashcards-Quick-Search-and-Registration.md → static/app/ued-campus.js
-- `Quyết định cần nhớ` --references--> `advanceSemester()`  [INFERRED]
-  docs/obsidian/11-Student-Hub-Roles-and-Server.md → static/app/db.js
-- `Quyết định cần nhớ` --references--> `clearDemoData()`  [INFERRED]
-  docs/obsidian/11-Student-Hub-Roles-and-Server.md → static/app/db.js
-- `Giới hạn cần biết` --references--> `cloudOcr()`  [INFERRED]
-  deploy/aws/serverless/README.md → static/app/views/ocr-center.js
+- `Quyết định cần nhớ` --references--> `ensure_catalog()`  [INFERRED]
+  docs/obsidian/11-Student-Hub-Roles-and-Server.md → db.py
+- `Quyết định cần nhớ` --references--> `students_import()`  [INFERRED]
+  docs/obsidian/11-Student-Hub-Roles-and-Server.md → hub_people.py
+- `Quyết định cần nhớ` --references--> `measure_portal_grid()`  [INFERRED]
+  docs/obsidian/11-Student-Hub-Roles-and-Server.md → schedule_ocr.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (218 total, 35 thin omitted)
+## Communities (238 total, 46 thin omitted)
 
 ### Community 0 - "hub.py"
-Cohesion: 0.08
-Nodes (24): _ai_system(), _ask_ai(), log_in_limits(), _hub_error(), _load(), _public(), storage_ready(), working_days() (+16 more)
+Cohesion: 0.09
+Nodes (25): _ai_system(), _ask_ai(), log_in_limits(), _load(), _public(), storage_ready(), working_days(), cv_delete() (+17 more)
 
 ### Community 1 - "chart.umd.min.js"
-Cohesion: 0.02
-Nodes (104): addElements(), ai(), an(), ao(), at(), be(), beforeDatasetDraw(), beforeDatasetsDraw() (+96 more)
+Cohesion: 0.03
+Nodes (88): ai(), an(), ao(), beforeDatasetDraw(), beforeDatasetsDraw(), beforeDraw(), beforeLayout(), Bo() (+80 more)
 
 ### Community 2 - "cv2"
-Cohesion: 0.06
-Nodes (51): _blue(), _contrast(), _crop_content(), _deskew(), _downscale(), _even_light(), _find_quad(), _fit_area() (+43 more)
+Cohesion: 0.17
+Nodes (15): _blue(), _contrast(), _crop_content(), _deskew(), _downscale(), _even_light(), _find_quad(), _fit_area() (+7 more)
 
 ### Community 3 - "engines.py"
-Cohesion: 0.09
-Nodes (23): computer_words(), engine_status(), _get_hybrid(), _get_paddle_ocr(), _google_is_available(), google_words(), handwriting_words(), _hybrid_once() (+15 more)
+Cohesion: 0.10
+Nodes (22): computer_words(), engine_status(), _get_hybrid(), _get_paddle_ocr(), _google_is_available(), google_words(), handwriting_words(), _hybrid_once() (+14 more)
 
 ### Community 4 - "Js"
 Cohesion: 0.06
-Nodes (9): Ae(), buildTicks(), d(), init(), Js, po(), x(), Xs() (+1 more)
+Nodes (8): Ae(), buildTicks(), d(), init(), Js, po(), qs(), Xs()
 
 ### Community 5 - "_col"
 Cohesion: 0.07
-Nodes (38): advisors(), _my_lecturers(), _public_slot(), slots_create(), slots_list(), students_search(), _waits(), class_key() (+30 more)
+Nodes (41): advisors(), _my_lecturers(), _public_slot(), slots_delete(), slots_list(), students_search(), _waits(), class_key() (+33 more)
 
 ### Community 6 - "esc"
-Cohesion: 0.11
-Nodes (81): bulkForm(), day(), lateTasks(), planBlock(), printCase(), slotsTab(), templateField(), TEMPLATES (+73 more)
+Cohesion: 0.09
+Nodes (93): bulkForm(), day(), lateTasks(), planBlock(), printCase(), slotsTab(), templateField(), TEMPLATES (+85 more)
 
-### Community 7 - "unittest"
-Cohesion: 0.14
-Nodes (5): sign_in(), student(), DirectoryTests, FakeApi, vn()
+### Community 7 - "hub_core.py"
+Cohesion: 0.08
+Nodes (8): _hub_error(), client_key(), _device(), per_student(), _wide(), sign_in(), LimitTests, FakeApi
 
 ### Community 8 - "putItem"
-Cohesion: 0.08
-Nodes (76): RFC-5545, buildIcsText(), downloadBlob(), exportIcsCalendar(), exportJsonBackup(), icsEscape(), icsStamp(), importJsonBackup() (+68 more)
+Cohesion: 0.07
+Nodes (86): RFC-5545, Nhắc giờ trên Android 14 trở lên, Quyết định cần nhớ, buildIcsText(), downloadBlob(), exportGradesExcel(), exportIcsCalendar(), exportJsonBackup() (+78 more)
 
 ### Community 9 - "opencv.js"
 Cohesion: 0.03
-Nodes (47): abort(), _abort(), addFunctionWasm(), alignUp(), allocate(), assert(), Circle(), _clock_gettime() (+39 more)
+Nodes (19): alignUp(), Circle(), demangleAll(), doCallback(), done(), _emscripten_get_environ(), _emscripten_get_heap_size(), emscripten_realloc_buffer() (+11 more)
 
 ### Community 10 - "Ns"
 Cohesion: 0.06
@@ -300,20 +321,16 @@ Cohesion: 0.07
 Nodes (47): ortWasmThreaded(), ac(), $b(), bc(), cc(), db(), dc(), eb() (+39 more)
 
 ### Community 12 - "app.py"
-Cohesion: 0.05
-Nodes (43): api_academics(), api_export_xlsx(), api_gpa_series(), api_lookup(), api_match(), api_ocr_auto(), api_ocr_cpa(), api_ocr_examination() (+35 more)
+Cohesion: 0.06
+Nodes (52): api_academics(), api_advise(), api_components(), api_drl(), api_export_xlsx(), api_faculties(), api_gpa_series(), api_lookup() (+44 more)
 
 ### Community 13 - "va"
 Cohesion: 0.07
-Nodes (16): _a(), f(), generateLabels(), getCenterPoint(), gs(), Hs, Ie(), ki() (+8 more)
-
-### Community 14 - "seed_from_csv"
-Cohesion: 0.13
-Nodes (15): health(), clear_lookup_cache(), connect_mongo(), db_status(), get_db_name(), get_mongo_db(), get_mongo_uri(), init_db() (+7 more)
+Nodes (15): _a(), f(), generateLabels(), getCenterPoint(), Hs, Ie(), ki(), Oi() (+7 more)
 
 ### Community 15 - "readLatin1String"
 Cohesion: 0.12
-Nodes (34): craftInvokerFunction(), __embind_finalize_value_array(), __embind_finalize_value_object(), __embind_register_class(), __embind_register_class_class_function(), unboundTypesHandler(), __embind_register_class_constructor(), __embind_register_class_function() (+26 more)
+Nodes (35): craftInvokerFunction(), __embind_finalize_value_array(), __embind_finalize_value_object(), __embind_register_class(), __embind_register_class_class_function(), unboundTypesHandler(), __embind_register_class_constructor(), __embind_register_class_function() (+27 more)
 
 ### Community 16 - "Zt"
 Cohesion: 0.09
@@ -332,64 +349,60 @@ Cohesion: 0.15
 Nodes (41): addPicked(), badge(), bestReachable(), bind(), blank(), closeEditor(), collectKeys(), cpa() (+33 more)
 
 ### Community 20 - "parse_computer"
-Cohesion: 0.07
-Nodes (32): _attach_detection(), auto_correct_universal(), _build_handwriting_payload(), _build_schedule_payload(), _build_summary_payload(), _build_transcript_payload(), _clean_raw_name(), expand_abbr() (+24 more)
+Cohesion: 0.06
+Nodes (29): _attach_detection(), auto_correct_universal(), _build_handwriting_payload(), _build_summary_payload(), _build_transcript_payload(), _clean_raw_name(), expand_abbr(), extract_term() (+21 more)
 
 ### Community 21 - "re"
-Cohesion: 0.08
-Nodes (36): lookup_courses(), search_subjects(), attach_catalog(), _blob(), _code(), _day(), _detect_exam_type(), _explode() (+28 more)
+Cohesion: 0.10
+Nodes (31): _build_schedule_payload(), attach_catalog(), _blob(), _code(), _day(), _detect_exam_type(), _explode(), fix_room() (+23 more)
 
 ### Community 22 - "ocr_summary.py"
-Cohesion: 0.09
-Nodes (15): annotate_transcript_rows(), _avg_conf(), detect_screenshot_type(), _extract_classification(), _fold_keep_punct(), _num_from(), parse_component_scores(), grab() (+7 more)
+Cohesion: 0.13
+Nodes (14): annotate_transcript_rows(), _avg_conf(), detect_screenshot_type(), _extract_classification(), _fold_keep_punct(), _num_from(), parse_component_scores(), grab() (+6 more)
 
 ### Community 23 - "timetable.js"
 Cohesion: 0.13
-Nodes (54): Quyết định cần nhớ, googleCalendarLink(), currentWeekNumber(), detectConflicts(), detectExamConflictsWithTimetable(), parseNumberList(), toMinutes(), vnDayFromDate() (+46 more)
+Nodes (56): googleCalendarLink(), BANDS_1473, BANDS_1586, currentWeekNumber(), detectConflicts(), detectExamConflictsWithTimetable(), parseNumberList(), PERIODS (+48 more)
 
 ### Community 24 - "studio.js"
 Cohesion: 0.13
 Nodes (33): addClass(), addExam(), addProfile(), applyProfile(), applyTheme(), courseLine(), deleteProfile(), emptySchedule() (+25 more)
 
-### Community 25 - "main.js"
-Cohesion: 0.15
-Nodes (32): accountPage(), changePassword(), logout(), renderLogin(), ROLES, applyRole(), getSession(), homeOf() (+24 more)
+### Community 25 - "icon"
+Cohesion: 0.17
+Nodes (35): deleteItem(), nudge(), askReason(), SEND_SIDE, navigate(), openGlobalSearch(), decodeUedRoom(), foldText() (+27 more)
 
 ### Community 26 - "summarize"
-Cohesion: 0.20
-Nodes (19): _attempt_sort(), _bands(), _course_key(), _d(), _downgrade(), hang_tot_nghiep(), hoc_luc(), _merge_summer_warnings() (+11 more)
+Cohesion: 0.16
+Nodes (22): _attempt_sort(), _bands(), _course_key(), _d(), _downgrade(), hang_tot_nghiep(), hoc_luc(), _is_condition() (+14 more)
 
-### Community 27 - "An"
+### Community 28 - "a"
 Cohesion: 0.06
-Nodes (10): An, dt(), fe(), ke(), ks(), Mn(), Sn(), Tn() (+2 more)
-
-### Community 28 - "no"
-Cohesion: 0.04
-Nodes (21): a(), bo, configure(), determineDataLimits(), Di(), eo(), Fo(), _getTimestampsForTable() (+13 more)
+Nodes (20): a(), aa(), afterDatasetsUpdate(), bo, determineDataLimits(), Di(), getValueForPixel(), H() (+12 more)
 
 ### Community 29 - "script.js"
 Cohesion: 0.11
 Nodes (23): addManualSubject(), beginScanFile(), calculateStats(), canDecodeImage(), clearAllData(), confirmOCR(), downscale(), escapeHtml() (+15 more)
 
 ### Community 30 - "solver.py"
-Cohesion: 0.10
-Nodes (21): api_semester_options(), _assign(), _best_under_cap(), _ck_for(), component_score(), cpa(), _d(), _downgrade() (+13 more)
+Cohesion: 0.14
+Nodes (17): _assign(), _best_under_cap(), _ck_for(), cpa(), _d(), _downgrade(), _gpa_value(), _label() (+9 more)
 
 ### Community 31 - "study-hub.js"
 Cohesion: 0.19
 Nodes (27): setFocusLock(), acquireWakeLock(), addDaysIso(), AMBIENT_MODES, computeFocusScore(), computeStreak(), currentPhaseTotalMin(), formatClock() (+19 more)
 
 ### Community 32 - "advising.py"
-Cohesion: 0.15
-Nodes (14): _cpa(), _credits(), _credits_at_four(), _groups(), retake_suggestions(), scholarship_report(), _tier_for(), warning_report() (+6 more)
+Cohesion: 0.14
+Nodes (13): _cpa(), _credits(), _credits_at_four(), _groups(), retake_suggestions(), scholarship_report(), _tier_for(), warning_report() (+5 more)
 
 ### Community 33 - "NativeBridge.java"
 Cohesion: 0.07
 Nodes (3): MainActivity, OnBackPressedCallback, NativeBridge
 
 ### Community 34 - "calendar_feed.py"
-Cohesion: 0.10
-Nodes (28): calendar_ics(), google_calendar_callback(), google_calendar_start(), google_calendar_status(), google_calendar_sync(), auth_url(), build_ics(), _clock() (+20 more)
+Cohesion: 0.12
+Nodes (23): calendar_ics(), auth_url(), build_ics(), _clock(), ensure_tables(), ensure_ued_calendar(), exchange_code(), google_session() (+15 more)
 
 ### Community 35 - "android_app.js"
 Cohesion: 0.21
@@ -397,7 +410,7 @@ Nodes (11): adb(), { _android }, assert, bad, { execFileSync }, fs, sh(), shot()
 
 ### Community 36 - "newsfeed.py"
 Cohesion: 0.12
-Nodes (14): api_news(), build_board(), categorize(), _clean(), extract_dates(), _fetch_wp(), _fold(), get_board() (+6 more)
+Nodes (13): build_board(), categorize(), _clean(), extract_dates(), _fetch_wp(), _fold(), get_board(), _load() (+5 more)
 
 ### Community 37 - "_LocalMongoCollection"
 Cohesion: 0.12
@@ -408,16 +421,12 @@ Cohesion: 0.10
 Nodes (25): command, image, logging, restart, driver, options, logging, name (+17 more)
 
 ### Community 39 - "LocalOCR.py"
-Cohesion: 0.20
-Nodes (12): auto_correct_universal(), get_db_connection(), home(), no_accent_vietnamese(), parse_computer(), parse_handwriting(), perform_local_ocr_computer(), process_ocr() (+4 more)
+Cohesion: 0.16
+Nodes (16): auto_correct_universal(), get_db_connection(), home(), no_accent_vietnamese(), parse_computer(), parse_handwriting(), perform_cloud_ocr_handwriting(), perform_local_ocr_computer() (+8 more)
 
 ### Community 40 - "phat-hanh"
 Cohesion: 0.17
 Nodes (12): GH_REPO, GH_TOKEN, SHA, TAG, phat-hanh, permissions, contents, env (+4 more)
-
-### Community 41 - "OcrQueue"
-Cohesion: 0.14
-Nodes (5): _mean(), OcrQueue, _save_recent(), _trim_memory(), QueueTests
 
 ### Community 42 - "environment"
 Cohesion: 0.20
@@ -432,24 +441,20 @@ Cohesion: 0.19
 Nodes (19): addDeadline(), b64url(), b64urlDecode(), checkReminders(), decodeShare(), enableReminders(), encodeShare(), esc() (+11 more)
 
 ### Community 45 - "renderOcrCenter"
-Cohesion: 0.16
-Nodes (29): semesterOfCodes(), weekStartFits(), shrinkForUpload(), canScanHere(), lessonKey(), markReviewTable(), modeMetaById(), renderOcrCenter() (+21 more)
+Cohesion: 0.26
+Nodes (17): semesterOfCodes(), shrinkForUpload(), canScanHere(), renderOcrCenter(), callOcrApi(), cloudOcr(), hydrateResult(), loadQueueItemToReview() (+9 more)
 
 ### Community 46 - "package.json"
 Cohesion: 0.11
 Nodes (20): dependencies, @capacitor/android@^9.0.0, @capacitor/core@^9.0.0, @capacitor/local-notifications@^9.0.0, description, devDependencies, @capacitor/cli@^9.0.0, engines (+12 more)
-
-### Community 47 - "tn"
-Cohesion: 0.10
-Nodes (5): ce(), de, he(), Qs, tn
 
 ### Community 48 - "Properties"
 Cohesion: 0.11
 Nodes (20): DeletionPolicy, Properties, Type, UpdateReplacePolicy, AvailabilityZone, CidrBlock, EnableDnsHostnames, Encrypted (+12 more)
 
 ### Community 49 - "Resources"
-Cohesion: 0.11
-Nodes (18): Properties, Type, Type, Properties, Type, AllocationId, InstanceId, Roles (+10 more)
+Cohesion: 0.12
+Nodes (18): Type, Properties, Type, Properties, Type, InternetGatewayId, Roles, VpcId (+10 more)
 
 ### Community 50 - "Statement"
 Cohesion: 0.12
@@ -464,20 +469,20 @@ Cohesion: 0.11
 Nodes (18): 1. Thang điểm 10 → chữ → thang 4, 2. Điểm trung bình học kỳ, năm học, tích lũy, 3. Xếp loại học lực, 4. Xếp loại tốt nghiệp và hạ một bậc, 5. Cảnh báo học tập và buộc thôi học, 6. Học lại và học cải thiện, 7. Trọng số điểm thành phần, năm học 2025–2026, 8. Điểm rèn luyện (+10 more)
 
 ### Community 53 - ".ok"
-Cohesion: 0.15
-Nodes (6): Advising, Base, CaseTests, ConductTests, DataTests, TicketTests
+Cohesion: 0.12
+Nodes (9): Advising, student(), Base, CaseTests, ConductTests, DataTests, DirectoryTests, TicketTests (+1 more)
 
 ### Community 54 - "round1"
-Cohesion: 0.15
-Nodes (11): api_components(), api_drl(), _classify_drl(), component_result(), drl_result(), letter_from_score10(), round1(), letter_of() (+3 more)
+Cohesion: 0.21
+Nodes (6): _classify_drl(), component_result(), drl_result(), ComponentTests, DrlTests, LetterTests
 
 ### Community 55 - "Properties"
 Cohesion: 0.12
 Nodes (17): Properties, Type, ResourceLocations, ResourceTypes, Schedules, TargetTags, Description, ExecutionRoleArn (+9 more)
 
 ### Community 56 - "student_directory.py"
-Cohesion: 0.12
-Nodes (7): handler(), DirectoryDown, enabled(), _fetch(), lookup(), _NoRedirect, _pick()
+Cohesion: 0.14
+Nodes (7): student_profile(), DirectoryDown, _fetch(), lookup(), _NoRedirect, _pick(), student_key()
 
 ### Community 57 - "renderCreditPlanner"
 Cohesion: 0.24
@@ -487,41 +492,41 @@ Nodes (20): programsFor(), creditLimits(), loadLevel(), matchProgram(), nextTerm
 Cohesion: 0.35
 Nodes (16): bindOnce(), clamp(), close(), exportJpeg(), fitScale(), onDown(), onMove(), onUp() (+8 more)
 
-### Community 60 - "sn"
-Cohesion: 0.39
-Nodes (3): nn(), on(), sn
+### Community 60 - "no"
+Cohesion: 0.09
+Nodes (9): buildLookupTable(), configure(), eo(), Fo(), _getTimestampsForTable(), initOffsets(), no, nt() (+1 more)
 
 ### Community 61 - "Properties"
-Cohesion: 0.12
-Nodes (16): HttpPutResponseHopLimit, HttpTokens, IamInstanceProfile, ImageId, InstanceType, MetadataOptions, SecurityGroupIds, UserData (+8 more)
+Cohesion: 0.09
+Nodes (22): DeviceName, Ebs, Encrypted, VolumeSize, VolumeType, HttpPutResponseHopLimit, HttpTokens, BlockDeviceMappings (+14 more)
 
 ### Community 62 - "rapid_words"
-Cohesion: 0.12
-Nodes (10): _get_rapid(), rapid_words(), _release_ocr_memory(), parse_exam(), _load_font(), OcrQaSuiteTests, ExamParseTests, TimetableImageTests (+2 more)
+Cohesion: 0.19
+Nodes (6): _get_rapid(), rapid_words(), _release_ocr_memory(), parse_exam(), _load_font(), OcrQaSuiteTests
 
 ### Community 63 - "assistant-brain.js"
 Cohesion: 0.09
-Nodes (36): allCourses(), ask(), classesOn(), classLine(), COMMON, dayIn(), daysTo(), detect() (+28 more)
+Nodes (37): graduationRank(), allCourses(), ask(), classesOn(), classLine(), COMMON, dayIn(), daysTo() (+29 more)
 
 ### Community 64 - "portfolio.js"
-Cohesion: 0.08
-Nodes (53): context, GROUPS, load(), renderAssistant(), answer(), askAi(), drawTickets(), fromHit() (+45 more)
+Cohesion: 0.10
+Nodes (46): context, GROUPS, load(), renderAssistant(), answer(), askAi(), drawTickets(), fromHit() (+38 more)
 
 ### Community 65 - "hub_auth.py"
-Cohesion: 0.20
-Nodes (14): accounts_list(), auth_login(), auth_logout(), auth_me(), auth_password(), check_password(), current(), _first_admin() (+6 more)
+Cohesion: 0.15
+Nodes (22): accounts_create(), accounts_list(), accounts_update(), auth_login(), auth_logout(), auth_me(), auth_password(), check_password() (+14 more)
 
 ### Community 66 - "mongo"
 Cohesion: 0.15
 Nodes (13): ulimits, MONGO_INITDB_ROOT_PASSWORD, MONGO_INITDB_ROOT_USERNAME, command, environment, image, profiles, restart (+5 more)
 
 ### Community 67 - "Properties"
-Cohesion: 0.24
-Nodes (14): Name, Value, AlarmActions, AlarmDescription, ComparisonOperator, Dimensions, EvaluationPeriods, MetricName (+6 more)
+Cohesion: 0.18
+Nodes (17): Name, Value, AlarmActions, AlarmDescription, ComparisonOperator, Dimensions, EvaluationPeriods, MetricName (+9 more)
 
-### Community 68 - "_iso"
-Cohesion: 0.23
-Nodes (12): cases_bulk(), slots_book(), _classes(), create_account(), temp_password(), _iso(), _new(), cases_create() (+4 more)
+### Community 68 - "os"
+Cohesion: 0.09
+Nodes (9): handler(), CampusAndFocusTests, draw_exam(), draw_timetable(), ExamParseTests, _font(), TimetableImageTests, TimetableParseTests (+1 more)
 
 ### Community 69 - "_strftime"
 Cohesion: 0.11
@@ -540,8 +545,8 @@ Cohesion: 0.31
 Nodes (12): docker_ready(), ensure_swap(), fetch_app(), install_docker(), install_python_packages(), os_id(), python_bin(), user-data.sh script (+4 more)
 
 ### Community 73 - "transcript-import.js"
-Cohesion: 0.28
-Nodes (16): isConditionCourse(), letterFromScore10(), roundHalfUp1(), findHeader(), norm(), toStudents(), guessRow(), kindOf() (+8 more)
+Cohesion: 0.23
+Nodes (18): isConditionCourse(), COLUMNS, findHeader(), NAMES, norm(), parseXlsx(), toStudents(), unzip() (+10 more)
 
 ### Community 74 - "test_hub_risk.py"
 Cohesion: 0.06
@@ -564,12 +569,12 @@ Cohesion: 0.17
 Nodes (11): key, value, services, buildCommand, envVars, healthCheckPath, name, plan (+3 more)
 
 ### Community 79 - "__emval_register"
-Cohesion: 0.13
-Nodes (19): createNamedFunction(), __embind_register_enum_value(), __emval_addMethodCaller(), __emval_as(), __emval_call_void_method(), __emval_get_method_caller(), __emval_get_property(), __emval_lookupTypes() (+11 more)
+Cohesion: 0.14
+Nodes (18): createNamedFunction(), __embind_register_enum_value(), __emval_addMethodCaller(), __emval_as(), __emval_call_void_method(), __emval_get_method_caller(), __emval_get_property(), __emval_lookupTypes() (+10 more)
 
 ### Community 80 - "ocr-center.js"
-Cohesion: 0.22
-Nodes (12): CannotScanHere, pixels(), readerSaved(), readImage(), SCAN_VERSION, scanHere(), stop(), EXTRA (+4 more)
+Cohesion: 0.39
+Nodes (7): CannotScanHere, pixels(), readerSaved(), readImage(), SCAN_VERSION, scanHere(), stop()
 
 ### Community 81 - "a"
 Cohesion: 0.25
@@ -615,6 +620,10 @@ Nodes (12): 1. Credit Planner & Course Recommender (`POST /api/academic/planner/
 Cohesion: 0.17
 Nodes (5): agenda(), AgendaTests, js(), lesson(), StudyPathTests
 
+### Community 95 - "HubTests"
+Cohesion: 0.17
+Nodes (3): personal_backup(), get_collection(), HubTests
+
 ### Community 96 - "v"
 Cohesion: 0.16
 Nodes (15): ab(), bb(), cb(), lb(), Nb(), pb(), qa(), qb() (+7 more)
@@ -631,21 +640,17 @@ Nodes (17): with, api-level, arch, cache, disable-animations, distribution, emul
 Cohesion: 0.50
 Nodes (8): healthcheck, interval, retries, start_period, test, timeout, healthcheck, healthcheck
 
-### Community 101 - "Cs"
-Cohesion: 0.12
-Nodes (3): bt, Cs, Os
-
-### Community 102 - "api_v2.py"
-Cohesion: 0.05
-Nodes (49): academic_courses(), academic_grades_calculate(), academic_grades_simulate(), academic_planner_recommend(), academic_roadmap(), academic_semesters(), api_calendar_ics_export(), api_timetable_conflicts() (+41 more)
+### Community 102 - "roadmap.py"
+Cohesion: 0.13
+Nodes (14): is_pe_or_defense(), build_roadmap(), _completion(), course_in_progress(), course_passed(), _khoa(), _letter(), list_programs() (+6 more)
 
 ### Community 103 - "schedule-ui.js"
 Cohesion: 0.36
 Nodes (4): esc(), paintReview(), poll(), scan()
 
 ### Community 105 - "browser_workflow.js"
-Cohesion: 0.18
-Nodes (6): assert, { chromium }, errors, fs, PHONE, WIDE
+Cohesion: 0.14
+Nodes (10): enter(), enter(), signIn(), assert, { chromium }, enter(), errors, fs (+2 more)
 
 ### Community 107 - "Alarm"
 Cohesion: 0.29
@@ -656,8 +661,8 @@ Cohesion: 0.29
 Nodes (7): Automated Backend & OCR Suite (`pytest`), Browser E2E Verification (Playwright Headless Edge), Deployment, Knowledge Graph, Local & Live Production (`https://uedcalculate.vercel.app`), Test Report & Deployment, Visual Polish Fixes Applied After Screenshot Review
 
 ### Community 110 - "db.py"
-Cohesion: 0.10
-Nodes (26): api_faculties(), api_stats(), all_subjects(), _build_course_index(), by_code(), _catalog(), clean_course_name(), _codes() (+18 more)
+Cohesion: 0.07
+Nodes (35): all_subjects(), _build_course_index(), by_code(), _catalog(), clean_course_name(), clear_lookup_cache(), _codes(), connect_mongo() (+27 more)
 
 ### Community 112 - "app.py"
 Cohesion: 0.25
@@ -668,32 +673,32 @@ Cohesion: 0.40
 Nodes (4): ADMIN_PASSWORD, BASE, OUT, android_app.sh script
 
 ### Community 114 - "UED Student Hub"
-Cohesion: 0.10
-Nodes (17): Chọn MongoDB, Các bước, Cập nhật và khôi phục, Nối API mã sinh viên, Student Hub trên AWS, Sức chịu tải, Chạy bản 0 đồng: Vercel Hobby và MongoDB Atlas Free, Giới hạn cần biết (+9 more)
+Cohesion: 0.14
+Nodes (11): Chọn MongoDB, Các bước, Cập nhật và khôi phục, Nối API mã sinh viên, Student Hub trên AWS, Sức chịu tải, Chạy bản 0 đồng: Vercel Hobby và MongoDB Atlas Free, Giới hạn cần biết (+3 more)
 
 ### Community 115 - "template.yml"
-Cohesion: 0.33
-Nodes (5): AWSTemplateFormatVersion, Conditions, HasAlarm, InLocalZone, Description
+Cohesion: 0.17
+Nodes (11): AWSTemplateFormatVersion, Conditions, HasAlarm, InLocalZone, Description, Description, Value, Value (+3 more)
 
 ### Community 116 - "Address"
 Cohesion: 0.33
 Nodes (6): DependsOn, Properties, Type, Domain, NetworkBorderGroup, Address
 
-### Community 117 - "os"
-Cohesion: 0.04
-Nodes (21): files(), main(), _load_recent(), main(), main(), scan(), score(), CampusAndFocusTests (+13 more)
+### Community 117 - "test_scan_quality.py"
+Cohesion: 0.08
+Nodes (12): build(), files(), main(), main(), main(), scan(), score(), test_every_cell_is_read() (+4 more)
 
-### Community 118 - "VpcId"
-Cohesion: 0.25
-Nodes (8): Properties, Type, InternetGatewayId, VpcId, GatewayAttachment, Routes, Properties, Type
+### Community 118 - "abort"
+Cohesion: 0.09
+Nodes (28): abort(), _abort(), addFunctionWasm(), allocate(), assert(), _clock_gettime(), convertJsFunctionToWasm(), dynamicAlloc() (+20 more)
 
 ### Community 119 - "Structured Backend APIs (`api_v2.py` + `app.py`)"
 Cohesion: 0.33
 Nodes (6): Academic APIs, API Contracts & Technical Risks, OCR APIs (shared queue + rate limit), Schedule, Exam, Reminder & Export APIs, Structured Backend APIs (`api_v2.py` + `app.py`), Technical Risks & Mitigations
 
-### Community 120 - "SecretName"
-Cohesion: 0.40
-Nodes (5): SecretName, AllowedPattern, Default, Description, Type
+### Community 120 - "Parameters"
+Cohesion: 0.06
+Nodes (33): Default, Description, Type, Default, Description, Type, AllowedPattern, Description (+25 more)
 
 ### Community 121 - "Zone"
 Cohesion: 0.40
@@ -708,16 +713,16 @@ Cohesion: 0.40
 Nodes (3): firedKeys, PRECACHE, reminderItems
 
 ### Community 124 - "schedule-paste.js"
-Cohesion: 0.36
-Nodes (11): dayOf(), DAYS, exam(), headerOf(), numbersIn(), pastedRows(), readSchedule(), runs() (+3 more)
+Cohesion: 0.33
+Nodes (12): dayOf(), DAYS, exam(), headerOf(), numbersIn(), pastedRows(), readSchedule(), runs() (+4 more)
 
 ### Community 125 - "browser_data.js"
 Cohesion: 0.30
 Nodes (13): assert, at(), backup(), { chromium }, db(), errors, firstRun(), go() (+5 more)
 
 ### Community 126 - "n"
-Cohesion: 0.06
-Nodes (33): logLevel(), b(), bn, ca(), dn(), Do(), e(), ei() (+25 more)
+Cohesion: 0.09
+Nodes (29): logLevel(), addElements(), at(), b(), Do(), e(), ei(), es() (+21 more)
 
 ### Community 127 - "DistributionConfig"
 Cohesion: 0.12
@@ -731,9 +736,9 @@ Nodes (4): Default, MinValue, Type, DataVolumeGb
 Cohesion: 0.14
 Nodes (14): Condition, Properties, Type, ApiId, IntegrationType, IntegrationUri, PayloadFormatVersion, RouteKey (+6 more)
 
-### Community 130 - "conduct.js"
-Cohesion: 0.13
-Nodes (35): classList(), identity, renderConduct(), calculate(), evidence(), finalBox(), reviewBox(), save() (+27 more)
+### Community 130 - "simulator.js"
+Cohesion: 0.20
+Nodes (22): bandsForRule(), nearestLetter(), requiredGpaForTarget(), examTargets(), compareWithPortal(), lettersFor(), markOf(), optionsOf() (+14 more)
 
 ### Community 131 - "parse_plan"
 Cohesion: 0.29
@@ -771,13 +776,13 @@ Nodes (4): Collections & Indexes, Environment Variables, MongoDB Atlas (PyMongo)
 Cohesion: 0.19
 Nodes (11): __embind_register_bool(), __embind_register_enum(), __embind_register_float(), __embind_register_integer(), __embind_register_memory_view(), __embind_register_void(), enumReadValueFromPointer(), floatReadValueFromPointer() (+3 more)
 
-### Community 141 - "table-file.js"
-Cohesion: 0.43
-Nodes (6): COLUMNS, NAMES, parseCsv(), parseXlsx(), readTable(), unzip()
+### Community 141 - "make.py"
+Cohesion: 0.19
+Nodes (11): make(), catalog(), cells(), exam(), letter(), main(), monitor_photo(), page() (+3 more)
 
-### Community 142 - "Ebs"
-Cohesion: 0.33
-Nodes (6): DeviceName, Ebs, Encrypted, VolumeSize, VolumeType, BlockDeviceMappings
+### Community 142 - "ws"
+Cohesion: 0.14
+Nodes (12): be(), ct(), ge(), gs(), ms(), pe(), ps(), _s() (+4 more)
 
 ### Community 143 - "Đóng gói app Android"
 Cohesion: 0.67
@@ -791,25 +796,25 @@ Nodes (7): assert, { chromium }, fs, http, ORIGIN, path, TYPES
 Cohesion: 0.17
 Nodes (12): Rules, LifecycleConfiguration, PublicAccessBlockConfiguration, BlockPublicAcls, BlockPublicPolicy, IgnorePublicAcls, RestrictPublicBuckets, ExpirationInDays (+4 more)
 
-### Community 156 - "Outputs"
-Cohesion: 0.33
-Nodes (6): Description, Value, Value, Outputs, ElasticIP, InstanceId
+### Community 156 - "bn"
+Cohesion: 0.15
+Nodes (4): bn, dn(), pn(), un()
 
 ### Community 157 - "browser_hub.js"
 Cohesion: 0.15
 Nodes (8): assert, { chromium }, errors, fs, activate(), api, call(), crypto
 
-### Community 158 - "AlarmEmail"
-Cohesion: 0.50
-Nodes (4): Default, Description, Type, AlarmEmail
+### Community 158 - "api_v2.py"
+Cohesion: 0.23
+Nodes (14): academic_grades_calculate(), academic_grades_simulate(), academic_roadmap(), academic_semesters(), api_calendar_ics_export(), api_timetable_conflicts(), _d(), detect_timetable_conflicts() (+6 more)
 
-### Community 159 - "BorderGroup"
-Cohesion: 0.50
-Nodes (4): Default, Description, Type, BorderGroup
+### Community 159 - ".register"
+Cohesion: 0.19
+Nodes (4): ce(), de, he(), Qs
 
 ### Community 160 - "ref_node_fs"
-Cohesion: 0.09
-Nodes (16): html, origin, calendarFile(), assert, { chromium }, assert, { chromium }, fs (+8 more)
+Cohesion: 0.12
+Nodes (10): html, origin, assert, { chromium }, fs, index, path, { chromium } (+2 more)
 
 ### Community 161 - "callRuntimeCallbacks"
 Cohesion: 0.31
@@ -827,9 +832,13 @@ Nodes (11): assert, { chromium }, errors, fs, SCALE, assert, { chromium }, error
 Cohesion: 0.31
 Nodes (8): BUNDLED, load(), PARTS, prepare(), queue, say(), startOpenCv(), TOTAL
 
+### Community 166 - "unittest"
+Cohesion: 0.07
+Nodes (5): _load_recent(), _mean(), _save_recent(), _trim_memory(), BadRequestTests
+
 ### Community 167 - "_col"
-Cohesion: 0.14
-Nodes (39): advisor_nudge(), case_plan(), slots_delete(), student_profile(), ask(), accounts_create(), accounts_update(), audit() (+31 more)
+Cohesion: 0.17
+Nodes (35): advisor_nudge(), case_plan(), cases_bulk(), slots_book(), slots_create(), ask(), audit(), _certifier() (+27 more)
 
 ### Community 168 - "makeClassHandle"
 Cohesion: 0.29
@@ -839,37 +848,37 @@ Nodes (8): downcastPointer(), getBasestPointer(), getInheritedInstance(), makeCl
 Cohesion: 0.29
 Nodes (7): J(), Ka(), kc(), La(), Na(), wa(), a()
 
-### Community 171 - "openModal"
-Cohesion: 0.08
-Nodes (85): exportGradesExcel(), BANDS_1473, BANDS_1586, bandsForRule(), calculateAcademicStats(), classifyGpa(), courseKey(), downgradeRank() (+77 more)
+### Community 171 - "grade-forms.js"
+Cohesion: 0.09
+Nodes (53): calculateAcademicStats(), classifyGpa(), downgradeRank(), formatVnNumber(), roundHalfUp2(), ruleForCohort(), termOrder(), assessRisk() (+45 more)
 
 ### Community 172 - "l"
-Cohesion: 0.09
-Nodes (14): aa(), afterDatasetsUpdate(), Fn(), getMaxOverflow(), Gn(), jn, l(), $n (+6 more)
+Cohesion: 0.07
+Nodes (17): Fn(), getMaxOverflow(), Gn(), jn, l(), $n, ne(), nn() (+9 more)
 
-### Community 173 - "Domain"
-Cohesion: 0.50
-Nodes (4): AllowedPattern, Description, Type, Domain
+### Community 173 - "grade-insights.js"
+Cohesion: 0.26
+Nodes (15): courseKey(), letterFromScore10(), pointsFromLetter(), resolvePoints(), roundHalfUp1(), blank(), checkGrades(), combineParts() (+7 more)
+
+### Community 174 - "u"
+Cohesion: 0.17
+Nodes (4): dt(), u(), vn(), wn()
 
 ### Community 175 - "Statement"
 Cohesion: 0.22
 Nodes (11): Statement, Version, Statement, AssumeRolePolicyDocument, ManagedPolicyArns, Properties, Action, Condition (+3 more)
 
-### Community 176 - "Parameters"
-Cohesion: 0.50
-Nodes (4): Default, Type, Parameters, Image
-
-### Community 177 - "limits_config.py"
-Cohesion: 0.14
-Nodes (5): client_key(), _device(), per_student(), _wide(), LimitTests
+### Community 176 - "academic_planner_recommend"
+Cohesion: 0.16
+Nodes (8): academic_planner_recommend(), _credit_limits(), _load_status(), _term_of(), Bản đồ tệp, Các bước công việc, Quyền, Student Hub: ba vai trò và máy chủ
 
 ### Community 179 - "hd"
 Cohesion: 0.67
 Nodes (3): dd(), hd(), jd()
 
 ### Community 181 - "_run_ocr_file"
-Cohesion: 0.14
-Nodes (14): _run_ocr_file(), Core God Nodes (Graphify AST), IndexedDB v2 New Object Stores, OCR Benchmark & Student Feature Expansion, Real-Image OCR Benchmark (Before vs After), Single-Pass `/api/ocr/auto` Flow, PhotoPrepareError, prepare_exif_image() (+6 more)
+Cohesion: 0.19
+Nodes (10): _run_ocr_file(), Core God Nodes (Graphify AST), PhotoPrepareError, prepare_exif_image(), prepare_phone_image(), _camera_photo(), _mobile_screenshot(), PhoneOcrTests (+2 more)
 
 ### Community 185 - "test_lambda.py"
 Cohesion: 0.24
@@ -895,10 +904,6 @@ Nodes (9): Variables, Environment, HUB_ADMIN_LOGIN, HUB_ADMIN_PASSWORD, MONGODB_
 Cohesion: 0.22
 Nodes (9): Condition, Properties, Type, Name, OriginAccessControlOriginType, SigningBehavior, SigningProtocol, OriginAccessControlConfig (+1 more)
 
-### Community 191 - "InstanceType"
-Cohesion: 0.50
-Nodes (4): Default, Description, Type, InstanceType
-
 ### Community 192 - "ScanHeaders"
 Cohesion: 0.25
 Nodes (8): Items, ResponseHeadersPolicyConfig, ScanHeaders, CustomHeadersConfig, Name, Condition, Properties, Type
@@ -907,17 +912,17 @@ Nodes (8): Items, ResponseHeadersPolicyConfig, ScanHeaders, CustomHeadersConfig,
 Cohesion: 0.25
 Nodes (8): Condition, Properties, Type, Action, FunctionName, Principal, SourceArn, InvokeWeb
 
-### Community 194 - "RepoRef"
-Cohesion: 0.50
-Nodes (4): RepoRef, AllowedPattern, Default, Type
+### Community 194 - "build_guide_figures.py"
+Cohesion: 0.47
+Nodes (11): browser(), crops(), font(), main(), save(), step_computer(), step_login(), step_menu() (+3 more)
 
 ### Community 195 - "test_calc_parity.py"
-Cohesion: 0.22
-Nodes (6): _by_hand(), CalcParityTests, _random_transcript(), _run_js_calc(), _run_js_many(), _to_py_courses()
+Cohesion: 0.15
+Nodes (11): _by_hand(), CalcParityTests, _random_transcript(), _run_js_calc(), _run_js_many(), _to_py_courses(), _catalog(), main() (+3 more)
 
-### Community 196 - "RepoUrl"
-Cohesion: 0.50
-Nodes (4): RepoUrl, AllowedPattern, Default, Type
+### Community 196 - "build_qlht_assets.py"
+Cohesion: 0.37
+Nodes (11): badge(), crop_mark(), example_card(), font(), formula_card(), highlight_menu(), main(), redact_menu() (+3 more)
 
 ### Community 197 - "template.yaml"
 Cohesion: 0.29
@@ -975,33 +980,85 @@ Nodes (4): Default, NoEcho, Type, MongoUri
 Cohesion: 0.50
 Nodes (4): Default, NoEcho, Type, OriginSecret
 
+### Community 213 - "solve"
+Cohesion: 0.23
+Nodes (4): component_score(), solve(), ComponentTests, SolveTests
+
+### Community 214 - "session.js"
+Cohesion: 0.38
+Nodes (11): accountPage(), changePassword(), logout(), renderLogin(), ROLES, applyRole(), homeOf(), initials() (+3 more)
+
+### Community 215 - "fold"
+Cohesion: 0.33
+Nodes (10): buildIndex(), CRISIS, fold(), grams(), rawWords(), search(), STOP, STOP_VN (+2 more)
+
 ### Community 216 - "export_xlsx.py"
 Cohesion: 0.11
-Nodes (9): build_xlsx(), _cell(), _col(), grade_sheets(), _sheet_name(), _sheet_xml(), perform_cloud_ocr_handwriting(), XlsxTests (+1 more)
+Nodes (9): build_xlsx(), _cell(), _col(), grade_sheets(), _sheet_name(), _sheet_xml(), XlsxTests, _post_image() (+1 more)
+
+### Community 217 - "ref"
+Cohesion: 0.20
+Nodes (4): calendarFile(), assert, {chromium}, fs
+
+### Community 218 - "paint"
+Cohesion: 0.24
+Nodes (10): weekStartFits(), markReviewTable(), modeMetaById(), activeEffectiveMode(), addLookup(), paint(), renderBatchStrip(), syncBackToActiveQueue() (+2 more)
+
+### Community 219 - "build_ued_courses.py"
+Cohesion: 0.29
+Nodes (4): clean_name(), main(), parse_page(), strip()
+
+### Community 220 - "_client_id"
+Cohesion: 0.57
+Nodes (8): _attach_cid(), _bucket(), _client_id(), _register_crud(), _create(), _delete(), _list(), _update()
+
+### Community 221 - "_timetable_columns"
+Cohesion: 0.33
+Nodes (4): _separators(), _timetable_columns(), fit(), peak()
+
+### Community 222 - "browser_scan.js"
+Cohesion: 0.29
+Nodes (5): assert, { chromium }, fs, path, truth
+
+### Community 224 - "Chạy Student Hub trên máy rẻ"
+Cohesion: 0.33
+Nodes (6): Chạy Student Hub trên máy rẻ, Chọn MongoDB, Chọn máy, Cài, Quét ảnh cho 100 người dùng thử, Sao lưu
 
 ### Community 225 - "browser_advising.js"
-Cohesion: 0.14
-Nodes (10): assert, { chromium }, enter(), errors, fs, PHONE, WIDE, enter() (+2 more)
+Cohesion: 0.18
+Nodes (6): assert, { chromium }, errors, fs, PHONE, WIDE
+
+### Community 226 - "_open_pil"
+Cohesion: 0.33
+Nodes (3): _is_heic(), looks_like_phone_capture(), _open_pil()
+
+### Community 231 - "Properties"
+Cohesion: 0.40
+Nodes (5): Properties, Type, AllocationId, InstanceId, AddressLink
+
+### Community 233 - "academic_courses"
+Cohesion: 0.50
+Nodes (3): academic_courses(), _term_hints(), load_plans()
 
 ## Knowledge Gaps
-- **4 isolated node(s):** `RFC-5545`, `ADMIN_PASSWORD`, `BASE`, `OUT`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1275 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **35 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **4 isolated node(s):** `ADMIN_PASSWORD`, `BASE`, `OUT`, `RFC-5545`
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1281 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **46 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Quyết định cần nhớ` connect `timetable.js` to `_col`, `putItem`, `re`, `renderOcrCenter`, `api_v2.py`, `db.py`?**
-  _High betweenness centrality (0.081) - this node is a cross-community bridge._
+- **Why does `Quyết định cần nhớ` connect `putItem` to `_col`, `re`, `timetable.js`, `db.py`, `academic_planner_recommend`, `paint`?**
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
 - **Are the 24 inferred relationships involving `ortWasmThreaded()` (e.g. with `ab()` and `bb()`) actually correct?**
   _`ortWasmThreaded()` has 24 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `RFC-5545`, `ADMIN_PASSWORD`, `BASE` to the rest of the system?**
+- **What connects `ADMIN_PASSWORD`, `BASE`, `OUT` to the rest of the system?**
   _4 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `hub.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08181818181818182 - nodes in this community are weakly interconnected._
-- **Why does `ortWasmThreaded()` connect `ortWasmThreaded` to `opencv.js`, `a`, `v`, `wa`, `ort-wasm-simd-threaded.mjs`, `hd`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
+  _Cohesion score 0.08846153846153847 - nodes in this community are weakly interconnected._
+- **Why does `ortWasmThreaded()` connect `ortWasmThreaded` to `a`, `v`, `wa`, `ort-wasm-simd-threaded.mjs`, `hd`, `ref`?**
+  _High betweenness centrality (0.044) - this node is a cross-community bridge._
 - **Should `chart.umd.min.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.023407775020678246 - nodes in this community are weakly interconnected._
-- **Why does `IndexedDB v2 New Object Stores` connect `_run_ocr_file` to `parse_computer`, `openModal`?**
-  _High betweenness centrality (0.033) - this node is a cross-community bridge._
+  _Cohesion score 0.027045225002805522 - nodes in this community are weakly interconnected._
+- **Why does `students_import()` connect `_col` to `putItem`, `student_directory.py`, `hub_auth.py`, `_col`?**
+  _High betweenness centrality (0.029) - this node is a cross-community bridge._

@@ -128,6 +128,17 @@ const step = async (name, run) => {
             await d.putItem('examinations', { examId: 'thu-nhac', semesterId: '2026-2027__hk1', courseName: 'Môn thử nhắc', examDate: at.toISOString().slice(0, 10), startTime: '09:00' });
         });
         await until('lịch nhắc trong máy', async () => (await page.evaluate(async () => (await window.capacitorLocalNotifications.LocalNotifications.getPending()).notifications.map((n) => n.title + n.body).join())).includes('Môn thử nhắc'));
+        await wait(1500);
+        assert.ok(front().includes(PKG), 'đặt lịch nhắc làm mở trang Cài đặt của máy');
+        await go('dashboard'); await go('settings');
+        await page.click('#btnExact');
+        await page.getByRole('button', { name: 'Mở Cài đặt' }).click();
+        await until('trang cho phép báo đúng giờ', () => !front().includes(PKG) || /settings/i.test(front()));
+        shot('05-bao-dung-gio');
+        sh(`appops set ${PKG} SCHEDULE_EXACT_ALARM allow`); sh('input keyevent 4');
+        await until('về lại app', () => front().includes(PKG));
+        await page.waitForFunction(() => document.querySelector('#exactRow')?.hidden !== false);
+        await until('lịch nhắc vẫn còn sau khi cho phép', async () => (await page.evaluate(async () => (await window.capacitorLocalNotifications.LocalNotifications.getPending()).notifications.length)) > 0);
         await page.evaluate(async () => (await import('/static/app/db.js')).deleteItem('examinations', 'thu-nhac'));
     });
     await step('quét ảnh thời khóa biểu trong máy', async () => {

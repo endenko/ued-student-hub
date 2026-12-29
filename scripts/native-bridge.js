@@ -41,9 +41,12 @@
             const now = await plugin.checkPermissions();
             return (now.display === 'granted' ? now : await plugin.requestPermissions()).display === 'granted';
         },
+        /** Từ Android 14 quyền "Chuông báo và lời nhắc" mặc định tắt; thiếu nó thì lời nhắc có thể đến trễ. */
+        async exact() { return (await plugin.checkExactNotificationSetting()).exact_alarm === 'granted'; },
+        async askExact() { return (await plugin.changeExactNotificationSetting()).exact_alarm === 'granted'; },
         async show(item) {
             if ((await plugin.checkPermissions()).display !== 'granted') return;
-            await plugin.schedule({ notifications: [{ id: 1.5e9 + Math.floor(Math.random() * 5e8), ...item }] });
+            await plugin.schedule({ notifications: [{ id: 1.5e9 + Math.floor(Math.random() * 5e8), isExactNotification: false, ...item }] });
         },
         /** Đặt lại toàn bộ lịch nhắc. Chỉ xóa lịch do hàm này đặt (id dưới 1000). */
         async replace(items) {
@@ -51,7 +54,9 @@
             const old = notifications.filter((n) => n.id < 1000).map(({ id }) => ({ id }));
             if (old.length) await plugin.cancel({ notifications: old });
             if (!items.length || (await plugin.checkPermissions()).display !== 'granted') return;
-            await plugin.schedule({ notifications: items.slice(0, 200).map((it, i) => ({ id: i + 1, title: it.title, body: it.body, extra: { url: it.url }, schedule: { at: new Date(it.at - it.lead), allowWhileIdle: true } })) });
+            // Đòi báo đúng phút khi chưa có quyền thì plugin tự mở trang Cài đặt, mà hàm này chạy mỗi lần dữ liệu đổi.
+            const isExactNotification = await this.exact();
+            await plugin.schedule({ notifications: items.slice(0, 200).map((it, i) => ({ id: i + 1, title: it.title, body: it.body, isExactNotification, extra: { url: it.url }, schedule: { at: new Date(it.at - it.lead), allowWhileIdle: true } })) });
         },
     };
 })();

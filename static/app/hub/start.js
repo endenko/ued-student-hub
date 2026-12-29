@@ -63,11 +63,19 @@ export function bindProgramFields(root, profile, programs) {
     };
 }
 
+/** Hỏi quyền báo đúng phút, có giải thích trước khi mở trang Cài đặt. Trả về true khi đã có quyền. */
+export async function allowExact() {
+    if (await window.UedNotify.exact()) return true;
+    if (!await confirmDialog('Báo đúng giờ', 'Điện thoại cần bạn cho phép "Chuông báo và lời nhắc" thì mới báo đúng phút. Nếu chưa cho phép, lời nhắc vẫn có nhưng có thể đến trễ.', 'Mở Cài đặt')) return false;
+    return window.UedNotify.askExact();
+}
+
 /** Bật nhắc giờ. Máy chưa cho phép thì vẫn bật phần nhắc trong ứng dụng và nói rõ. */
 export async function setReminders(on) {
     const settings = await getSettings();
     if (on && window.UedNotify) {
         if (!await window.UedNotify.allow()) toast('Máy chưa cho phép thông báo. Bật trong Cài đặt của điện thoại.', 'warning');
+        else await allowExact();
     } else if (on && 'Notification' in window && Notification.permission !== 'granted') {
         if (await Notification.requestPermission() !== 'granted') toast('Trình duyệt chưa cho phép thông báo. Ứng dụng chỉ nhắc khi đang mở.', 'warning');
     }

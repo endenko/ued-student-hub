@@ -97,3 +97,7 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
 - Đọc ảnh trên điện thoại: sửa `measure_portal_grid`, `prepare.py` thì sửa cả bản JavaScript rồi chạy `tests/ocr_bench/phone.js`. Đổi tệp trong `public/scan` thì tăng `SCAN_VERSION`. Bẫy đã gặp: chia cột tiết lệch vài điểm ảnh làm mất một dấu x, nên khi hai cách chia ngang điểm phải chọn cách khớp nhiều vạch kẻ hơn. Đừng bật COEP vì mất bản đồ OpenStreetMap, dùng `Document-Isolation-Policy`.
 - Máy chủ mới mở nhiều bản cùng lúc trên MongoDB trống: `db.ensure_catalog` khóa để chỉ một bản nạp danh mục môn.
 - Hàng chờ quét ảnh nằm trong bộ nhớ, nên dịch vụ `ocr` chỉ được chạy đúng một tiến trình. Ảnh bị xóa ngay sau khi đọc.
+
+### Nhắc giờ trên Android 14 trở lên
+
+Quyền "Chuông báo và lời nhắc" mặc định tắt. Plugin thông báo tự mở trang Cài đặt mỗi lần được yêu cầu đặt lịch đúng phút mà chưa có quyền, trong khi app đặt lại lịch mỗi lần dữ liệu đổi. Vì vậy `scripts/native-bridge.js` chỉ yêu cầu đúng phút khi đã có quyền; app hỏi quyền một lần lúc bật nhắc, và trong Cá nhân có nút Cho phép. Thử bằng `tests/browser_notify.js` và `tests/android_app.js`.

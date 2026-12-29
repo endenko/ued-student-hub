@@ -8,5 +8,7 @@ from app import app, limiter
 limiter.enabled = False
 app.run(port=5055, threaded=True)" > out/server.log 2>&1 &
 trap 'kill $! 2>/dev/null || true; adb logcat -d -t 3000 > out/logcat.txt || true' EXIT
+# Màn hình chính của máy ảo hay bị đơ và hộp báo của nó che mất app. Lỗi của app vẫn được bài cuối đọc từ logcat.
+adb shell settings put global hide_error_dialogs 1
 curl -fsS --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null $BASE/
 APK=$(ls apk/*.apk | head -1) node tests/android_app.js

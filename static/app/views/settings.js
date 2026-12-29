@@ -7,7 +7,7 @@ import {
     clearAllStores, ensureBootstrap, getProfile, getSettings,
     loadDemoData, putItem, exportAllData,
 } from '../db.js';
-import { bindProgramFields, loadPrograms, programFields, removeDemo, setReminders } from '../hub/start.js';
+import { allowExact, bindProgramFields, loadPrograms, programFields, removeDemo, setReminders } from '../hub/start.js';
 import { ruleForCohort, ruleLabel } from '../calc-engine.js';
 import {
     exportGradesExcel, exportIcsCalendar, exportJsonBackup,
@@ -88,6 +88,10 @@ export async function renderSettings(container, navigate) {
                             <button type="button" class="btn btn-outline btn-sm" id="btnTestNotif">${icon('bell-ring')} Gửi thử</button>
                         </div>
                     </div>
+                    <div class="row-between" style="flex-wrap:wrap;gap:8px;" id="exactRow" hidden>
+                        <span class="xs muted fw-700">Lời nhắc có thể đến trễ vì máy chưa cho phép báo đúng giờ.</span>
+                        <button type="button" class="btn btn-soft btn-sm" id="btnExact">Cho phép</button>
+                    </div>
                     <div style="border-top:1px solid var(--border);padding-top:10px;" id="settingsThemePanel">
                         ${renderThemeControlsHtml({ theme: settings?.theme, accentId: settings?.accentId, customColor: settings?.customColor })}
                     </div>
@@ -161,6 +165,15 @@ export async function renderSettings(container, navigate) {
         };
     });
 
+    const exactRow = container.querySelector('#exactRow');
+    if (window.UedNotify && settings?.notificationPreferences?.enabled) window.UedNotify.exact().then((ok) => { exactRow.hidden = ok; }).catch(() => {});
+    container.querySelector('#btnExact').onclick = async () => {
+        if (!await allowExact()) return;
+        exactRow.hidden = true;
+        // Ghi lại cài đặt để lịch nhắc được đặt lại theo quyền mới.
+        await putItem('app_settings', await getSettings());
+        toast('Điện thoại sẽ báo đúng giờ.', 'success');
+    };
     container.querySelector('#btnTestNotif').onclick = async () => {
         // Trong app điện thoại, thử đúng đường thông báo của máy mà nhắc giờ dùng.
         if (window.UedNotify) {
