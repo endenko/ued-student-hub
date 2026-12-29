@@ -2,7 +2,7 @@
  * UED Calculate Dashboard (Tổng quan học tập)
  * Matches Screenshot 6 & Section 3.1 with real IndexedDB data (zero hardcoded mock records).
  */
-import { getAll, getCurrentSemester, getProfile, getSettings, putItem } from '../db.js';
+import { getAll, getCurrentSemester, getProfile, getSettings } from '../db.js';
 import {
     calculateAcademicStats, currentWeekNumber, formatVnNumber,
     toMinutes, vnDayFromDate, weekdayLabel,
@@ -10,10 +10,11 @@ import {
 import { esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
 import { decodeUedRoom } from '../ued-campus.js';
 import { assessRisk } from '../hub/risk-engine.js';
-import { initials } from '../hub/session.js';
+import { initials, signedStudent } from '../hub/session.js';
 import { buildAgenda, classesOn, dayTitle, fromIso, lastClassWeek, localIso, nextClass, vnDate } from '../hub/agenda.js';
 import { agendaDay, agendaRow, markClashes } from '../hub/agenda-view.js';
 import { latestNotice } from '../hub/support.js';
+import { backupStrip, bindStart, demoStrip, startCard, startSteps, wantsBackup } from '../hub/start.js';
 
 let miniChart = null;
 
@@ -92,17 +93,13 @@ export async function renderDashboard(container, navigate) {
     const finished = semClasses.length > 0 && !upcoming && weekNum > lastClassWeek(classesAll, sem);
     const nextExam = agenda.open.find((x) => x.kind === 'exam');
 
-    // Onboarding checklist
-    const checks = [
-        { done: Boolean(profile?.major || profile?.faculty), label: 'Cập nhật ngành & khóa học', route: 'settings' },
-        { done: Boolean(sem), label: 'Thiết lập học kỳ hiện tại', route: 'semesters' },
-        { done: classesAll.length > 0, label: 'Nhập thời khóa biểu (quét ảnh hoặc gõ tay)', route: 'ocr', param: { type: 'timetable' } },
-        { done: courses.length > 0 || Boolean(summaryFallback), label: 'Nhập bảng điểm / CPA', route: 'ocr', param: { type: 'transcript' } },
-        { done: Boolean(settings?.notificationPreferences?.enabled), label: 'Bật nhắc trước giờ học, giờ thi', route: 'settings' },
-    ];
-    const doneCount = checks.filter((c) => c.done).length;
-    const nextCheck = checks.find((c) => !c.done);
-    const showChecklist = !settings?.onboardingDismissed && doneCount < checks.length;
+    // Đã đăng nhập mà chưa điền hồ sơ thì lấy tên và mã của tài khoản.
+    const account = signedStudent();
+    const me = { ...profile, ...(!profile?.studentId && account.studentId ? { fullName: account.name, studentId: account.studentId } : {}) };
+    const steps = startSteps({ profile, classes: classesAll, courses, settings });
+    const fresh = !classesAll.length && !courses.length && !examsAll.length && !reminders.length && !summaryFallback;
+    const start = fresh || (!settings?.onboardingDismissed && steps.some((x) => !x.done)) ? startCard(steps, fresh) : '';
+    const hasMarks = courses.length > 0 || displayCpa !== null;
 
     const progressPct = Math.min(100, Math.round((displayCredits / (stats.programCredits || 130)) * 100));
     const dateStr = now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -114,24 +111,25 @@ export async function renderDashboard(container, navigate) {
                 <div>
                     <div class="hero-meta">${esc(weekdayLabel(todayVn))}, ${esc(dateStr)} · ${sem?.weekStartDate && now < fromIso(sem.weekStartDate) ? 'Chưa vào học kỳ' : `Tuần ${weekNum}`} · ${esc(semesterFullLabel(sem))}</div>
                     <h1 class="hero-title">Hôm nay</h1>
-                    <div class="small" style="opacity:.92;">${todayLine ? `Còn ${todayLine}` : today.length ? 'Đã xong việc của hôm nay' : 'Không có lịch hôm nay'}</div>
+                    <div class="small" style="opacity:.92;">${todayLine ? `Còn ${todayLine}` : today.length ? 'Đã xong việc của hôm nay' : fresh ? 'Làm bốn bước dưới đây, trang này sẽ hiện lịch và điểm của bạn.' : 'Không có lịch hôm nay'}</div>
                 </div>
                 <button class="hero-pill-btn" data-nav="ocr">${icon('camera')} Quét ảnh</button>
             </div>
-            <div class="day-timeline-bar" role="img" aria-label="Tiến độ học hôm nay">
+            ${fresh ? '' : `<div class="day-timeline-bar" role="img" aria-label="Tiến độ học hôm nay">
                 ${timelineSegs}
                 ${nowMin >= startWindow && nowMin <= startWindow + spanWindow ? `<div class="day-timeline-pin" style="left:${pinPct.toFixed(1)}%;"></div>` : ''}
             </div>
-            <div class="day-timeline-ticks"><span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span></div>
+            <div class="day-timeline-ticks"><span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span></div>`}
         </section>
 
-        <section class="id-card">
-            <span class="pt-avatar">${esc(initials(profile?.fullName))}</span>
-            <div class="id-text"><strong>${esc(profile?.fullName || 'Sinh viên UED')}</strong><span class="tabular">${esc(profile?.studentId || 'Chưa có mã sinh viên')}</span><span>${esc([profile?.major, profile?.faculty].filter(Boolean).join(', ') || 'Thêm ngành và khoa ở mục Cá nhân')}</span></div>
-            <button class="id-qr" id="btnMyQr" aria-label="Mã QR của tôi">${icon('qr-code')}</button>
-        </section>
         <button class="notice-strip" id="noticeStrip" data-nav="support" hidden>${icon('bell')}<span></span>${icon('chevron-right')}</button>
-
+        ${settings?.demo ? demoStrip() : ''}
+        ${fresh && !me.studentId ? '' : `<section class="id-card">
+            <span class="pt-avatar">${esc(initials(me.fullName))}</span>
+            <div class="id-text"><strong>${esc(me.fullName || 'Sinh viên UED')}</strong><span class="tabular">${esc(me.studentId || 'Chưa có mã sinh viên')}</span><span>${esc([me.major, me.faculty].filter(Boolean).join(', ') || 'Thêm ngành và khoa ở mục Cá nhân')}</span></div>
+            <button class="id-qr" id="btnMyQr" aria-label="Mã QR của tôi">${icon('qr-code')}</button>
+        </section>`}
+        ${fresh ? start : `
         <!-- Active / Next Class Yellow Card -->
         ${activeClass ? `
             <section class="card-yellow" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:14px;">
@@ -178,26 +176,9 @@ export async function renderDashboard(container, navigate) {
             ${agenda.later.length ? `<p class="small muted ag-later">Sau đó: ${agenda.later.slice(0, 3).map((x) => `${esc(x.title)} (${esc(vnDate(x.date))})`).join(', ')}${agenda.later.length > 3 ? ` và ${agenda.later.length - 3} việc khác` : ''}.</p>` : ''}
         </section>
 
-        ${showChecklist ? `
-            <section class="card" style="margin-bottom:16px;">
-                <div class="row-between" style="flex-wrap:nowrap;align-items:center;">
-                    <div class="row" style="flex-wrap:nowrap;min-width:0;">
-                        <div style="width:46px;height:46px;flex-shrink:0;border-radius:50%;border:4px solid var(--blue);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px;" class="tabular">${doneCount}/${checks.length}</div>
-                        <div style="min-width:0;">
-                            <div class="fw-800">Thiết lập học kỳ</div>
-                            <div class="xs muted">Làm một lần, trang Tổng quan sẽ tự đầy đủ thông tin</div>
-                        </div>
-                    </div>
-                    <button class="btn btn-outline btn-icon btn-sm" id="btnDismissCheck" aria-label="Ẩn" style="flex-shrink:0;">${icon('x')}</button>
-                </div>
-                ${nextCheck ? `
-                    <button class="btn btn-soft" id="btnNextCheck" style="width:100%;justify-content:space-between;margin-top:12px;">
-                        <span class="row" style="gap:8px;">${icon('sparkles')} ${esc(nextCheck.label)}</span>
-                        ${icon('chevron-right')}
-                    </button>
-                ` : ''}
-            </section>
-        ` : ''}
+        ${start}
+        ${wantsBackup(settings, courses.length + classesAll.length) ? backupStrip() : ''}
+        `}
 
         <section style="margin-bottom:18px;">
             <div class="quick-grid">
@@ -233,7 +214,7 @@ export async function renderDashboard(container, navigate) {
             ` : ''}
         </section>
 
-        <!-- Academic Overview KPI Grid -->
+        ${hasMarks ? `
         <section class="grid grid-4 kpi-pair" style="margin-bottom:18px;">
             <div class="kpi-card" data-nav="grades">
                 <div class="kpi-label">${icon('award')} CPA tích lũy ${isSummaryOnly ? '(tóm tắt)' : ''}</div>
@@ -270,12 +251,12 @@ export async function renderDashboard(container, navigate) {
                     </div>
                 `}
             </div>
-        </section>
-
+        </section>` : ''}
     `;
 
     renderIcons(container);
-    container.querySelector('#btnMyQr').onclick = () => myQr(profile);
+    const qr = container.querySelector('#btnMyQr');
+    if (qr) qr.onclick = () => myQr(me);
     latestNotice().then((n) => {
         const strip = container.querySelector('#noticeStrip');
         if (!n || !strip) return;
@@ -302,19 +283,7 @@ export async function renderDashboard(container, navigate) {
         };
     });
 
-    const dismiss = container.querySelector('#btnDismissCheck');
-    if (dismiss) {
-        dismiss.onclick = async () => {
-            const st = await getSettings();
-            st.onboardingDismissed = true;
-            await putItem('app_settings', st);
-            renderDashboard(container, navigate);
-        };
-    }
-    const nextBtn = container.querySelector('#btnNextCheck');
-    if (nextBtn && nextCheck) {
-        nextBtn.onclick = () => navigate(nextCheck.route, nextCheck.param || {});
-    }
+    bindStart(container, navigate, () => renderDashboard(container, navigate));
 
     if (stats.semesters.length && window.Chart) {
         const ctx = container.querySelector('#dashGpaChart');

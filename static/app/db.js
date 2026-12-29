@@ -545,6 +545,12 @@ export async function getSettings() {
  * Never loaded automatically on first boot.
  */
 export async function loadDemoData() {
+    // Giữ hồ sơ và học kỳ thật để Xóa mẫu trả lại đúng như cũ.
+    const settings = await getSettings();
+    if (!settings.demo) {
+        const [profile, sem, sems, years] = await Promise.all([getProfile(), getCurrentSemester(), getAll('semesters'), getAll('academic_years')]);
+        await putItem('app_settings', { ...settings, demo: { profile, semesterId: sem?.semesterId || '', semesters: sems.map((s) => s.semesterId), years: years.map((y) => y.academicYearId) } }, true);
+    }
     await ensureSemesterExists('2025-2026', '1');
     await ensureSemesterExists('2025-2026', '2');
     await ensureSemesterExists('2026-2027', '1');
@@ -556,6 +562,8 @@ export async function loadDemoData() {
     profile.faculty = 'Toán – Tin';
     profile.major = 'Sư phạm Tin học';
     profile.cohort = 'K2024';
+    profile.programId = '';
+    profile.summarySnapshot = null;
     profile.programCredits = 130;
     profile.targetCPA = 3.20;
     profile.targetClassification = 'Giỏi';
@@ -605,4 +613,26 @@ export async function loadDemoData() {
     ], true);
 
     emitChange('*', 'loadDemo');
+}
+
+/** Chỉ xóa những gì loadDemoData đã thêm. Dữ liệu sinh viên tự nhập trong lúc xem thử vẫn còn. */
+export async function clearDemoData() {
+    const settings = await getSettings();
+    const before = settings.demo;
+    for (const [store, key] of [['student_courses', 'recordId'], ['timetables', 'timetableId'], ['examinations', 'examId'], ['reminders', 'reminderId']]) {
+        for (const row of await getAll(store)) if (/^demo_/.test(row[key])) await deleteItem(store, row[key], true);
+    }
+    if (before) {
+        const profile = await getProfile();
+        if (profile.studentId === '312400123') await putItem('student_profile', before.profile, true);
+        const used = new Set((await Promise.all(['student_courses', 'timetables', 'examinations'].map((s) => getAll(s)))).flat().map((r) => r.semesterId));
+        const extra = (await getAll('semesters')).filter((s) => !before.semesters.includes(s.semesterId) && !used.has(s.semesterId));
+        for (const s of extra) await deleteItem('semesters', s.semesterId, true);
+        const kept = new Set((await getAll('semesters')).map((s) => s.academicYearId));
+        for (const y of await getAll('academic_years')) if (!before.years.includes(y.academicYearId) && !kept.has(y.academicYearId)) await deleteItem('academic_years', y.academicYearId, true);
+        if (before.semesterId) await setCurrentSemester(before.semesterId);
+        const { demo, ...rest } = await getSettings();
+        await putItem('app_settings', rest, true);
+    }
+    emitChange('*', 'clearDemo');
 }

@@ -122,6 +122,54 @@ async function termEdges(browser) {
     await next.context().close();
 }
 
+async function firstRun(browser) {
+    // Máy mới: bốn bước, chọn ngành, xem thử rồi trở lại đúng như cũ.
+    const page = await open(browser);
+    const steps = () => page.locator('.start-list li:not(.done)').count();
+    assert.equal(await steps(), 4);
+    assert.equal(await page.locator('main .kpi-card').count(), 0);
+    await page.click('[data-start=who]');
+    await page.waitForSelector('#pfProgram option:nth-child(2)', { state: 'attached' });
+    await page.selectOption('#pfCohort', 'K2023');
+    await page.selectOption('#pfProgram', { label: 'Sư phạm Tin học' });
+    await page.selectOption('#pfCohort', 'K2025');
+    assert.equal(await page.inputValue('#pfProgram'), 'Sư phạm Tin học (khóa 2024)', 'đổi khóa phải đổi sang chương trình của khóa đó');
+    await page.fill('#pfName', 'Trần Thử');
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.start-list li:not(.done)').length === 3);
+    const mine = () => db(page, async (d) => { const [p, s] = [await d.getProfile(), await d.getCurrentSemester()]; return [p.fullName, p.major, p.faculty, p.cohort, p.programId, s.semesterId, (await d.getAll('semesters')).length, (await d.getAll('academic_years')).length].join('|'); });
+    const before = await mine();
+    assert.match(before, /Trần Thử\|Sư phạm Tin học\|[^|]+\|K2025\|Sư phạm Tin học \(khóa 2024\)/);
+    await page.click('[data-start=demo]');
+    await page.waitForSelector('.demo-strip');
+    assert.match(await page.locator('.id-card').innerText(), /Nguyễn Minh Anh/);
+    // Buổi học tự thêm trong lúc xem thử phải còn.
+    await db(page, (d) => d.putItem('timetables', { timetableId: 'cua-toi', semesterId: '2026-2027__hk2', courseCode: 'X', courseName: 'Môn của tôi', weekday: 2, startTime: '07:00', endTime: '08:00', studyWeeks: [1] }));
+    await page.click('[data-start=undemo]');
+    await page.getByRole('button', { name: 'Xóa mẫu', exact: true }).last().click();
+    await page.waitForSelector('.demo-strip', { state: 'detached' });
+    assert.equal(await mine(), before);
+    assert.deepEqual(await db(page, async (d) => [(await d.getAll('student_courses')).length, (await d.getAll('examinations')).length, (await d.getAll('timetables')).map((t) => t.timetableId).join()]), [0, 0, 'cua-toi']);
+    // Đi thẳng tới ô dán, không phải tìm.
+    await go(page, 'exams');
+    await page.click('#empPasteEx');
+    await page.waitForSelector('details[open] textarea[aria-label="Bảng lịch thi đã chép"]');
+    // Cá nhân: ngành tự gõ vẫn lưu được.
+    await go(page, 'settings');
+    await page.selectOption('#pfProgram', 'own');
+    await page.fill('#pfMajor', 'Ngành mới mở');
+    await page.click('#profileForm [type=submit]');
+    await toast(page, 'Đã lưu hồ sơ');
+    assert.equal(await db(page, async (d) => { const p = await d.getProfile(); return p.major + p.programId; }), 'Ngành mới mở');
+    // Nhắc sao lưu khi đã có nhiều dữ liệu, lưu xong thì thôi.
+    await db(page, (d) => d.bulkPut('student_courses', Array.from({ length: 8 }, (_, i) => ({ recordId: `b${i}`, semesterId: '2026-2027__hk1', academicYear: '2026-2027', semesterType: '1', courseCode: `T${i}`, courseName: `Môn ${i}`, credits: 2, score10: 8, letterGrade: 'B+', courseStatus: 'completed' }))));
+    await go(page, 'dashboard');
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-start=backup]')]);
+    assert.match(file.suggestedFilename(), /\.json$/);
+    await page.waitForSelector('[data-start=backup]', { state: 'detached' });
+    await page.context().close();
+}
+
 async function stickyParts(browser) {
     // Ô hỏi trợ lý phải bấm được ngay khi mở trang, không nằm dưới thanh điều hướng.
     const page = await open(browser);
@@ -146,7 +194,7 @@ async function stickyParts(browser) {
 
 (async () => {
     const browser = await chromium.launch();
-    for (const [name, run] of Object.entries({ backup, calendarFile, typing, termEdges, stickyParts })) { await run(browser); console.log('ok', name); }
+    for (const [name, run] of Object.entries({ backup, calendarFile, typing, termEdges, firstRun, stickyParts })) { await run(browser); console.log('ok', name); }
     assert.deepEqual(errors, []);
     console.log('Đạt');
     await browser.close();

@@ -90,6 +90,7 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
   - Khôi phục sao lưu xóa và ghi trong một giao dịch, tệp hỏng thì dữ liệu cũ còn nguyên.
   - Ngày tuần 1 luôn đưa về Thứ Hai (`mondayOf`). Mọi nơi hỏi "hôm nay học gì" dùng chung `classesOn`, trước ngày vào học kỳ trả rỗng.
   - `body` phải là `overflow-x: clip`. Đặt `hidden` thì mọi phần `position: sticky` (thanh trên cùng, ô hỏi trợ lý, dải kết quả) mất tác dụng.
+- Máy mới: `hub/start.js` lo bốn bước đầu, ô chọn ngành theo khóa (dùng chung với Cá nhân), nhắc sao lưu. Dữ liệu mẫu có mã bắt đầu bằng `demo_`; `clearDemoData` chỉ xóa phần đó và trả lại hồ sơ, học kỳ cũ.
 - Kế hoạch tín chỉ tự lưu. Đổi mức tín chỉ không ghi đè phần sinh viên đã sửa tay.
 - Kiểm tra trình duyệt: `tests/browser_plan.js` chạy với đồng hồ cố định ở tuần 9 của học kỳ.
 - Quét ảnh: đo lại sau mỗi lần sửa bằng `tests/ocr_bench` (dựng 75 ảnh giống QLHT rồi so từng ô). Hai bẫy đã gặp: thu ảnh xuống 960 điểm làm chữ mất nét, và lọc bilateral làm rơi gần một phần năm mã môn.

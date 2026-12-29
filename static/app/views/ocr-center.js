@@ -227,6 +227,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         const box = document.createElement('details');
         box.className = 'card';
         box.style.marginTop = '14px';
+        box.open = Boolean(params.paste);
         box.innerHTML = `<summary style="cursor:pointer;font-weight:700">Dán bảng từ QLHT, không cần ảnh</summary>
             <p class="small muted">Mở ${title} trên QLHT, bôi đen cả bảng, chép rồi dán vào đây. Có tệp Excel thì chọn tệp. Máy bạn tự đọc, không gửi đi đâu.</p>
             <textarea class="textarea" rows="5" aria-label="Bảng ${title} đã chép"></textarea>
@@ -235,6 +236,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             <p class="small" role="alert" style="color:var(--red,#c0392b);margin:10px 0 0"></p>`;
         stage.append(box);
         renderIcons(box);
+        if (params.paste) { params.paste = false; box.scrollIntoView({ block: 'center' }); box.querySelector('textarea').focus({ preventScroll: true }); }
         const use = async (rows) => {
             const json = readSchedule(rows, kind);
             if (!json.rows.length) { box.querySelector('[role=alert]').textContent = `Chưa thấy môn nào. Hãy chép cả bảng ${title}, gồm cột mã học phần.`; return; }

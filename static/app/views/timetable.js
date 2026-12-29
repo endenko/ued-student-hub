@@ -502,15 +502,17 @@ export async function renderTimetable(container, navigate, params = {}) {
                 <div class="card empty-state">
                     <div class="empty-icon">${icon('calendar-days')}</div>
                     <h4>Chưa có thời khóa biểu cho học kỳ này</h4>
-                    <p>Chụp ảnh thời khóa biểu từ cổng sinh viên để tự nhận diện thứ, tiết và các tuần học rời rạc, hoặc tự thêm buổi học.</p>
+                    <p>Chụp màn hình thời khóa biểu trên QLHT, hoặc chép cả bảng rồi dán. Ứng dụng tự xếp thứ, tiết và tuần học.</p>
                     <div class="row" style="justify-content:center;">
                         <button class="btn btn-primary" id="empOcr">${icon('camera')} Quét ảnh TKB</button>
+                        <button class="btn btn-soft" id="empPaste">${icon('clipboard-paste')} Dán từ QLHT</button>
                         <button class="btn btn-soft" id="empAdd">${icon('plus')} Thêm thủ công</button>
                     </div>
                 </div>
             `;
             renderIcons(body);
             body.querySelector('#empOcr').onclick = () => navigate('ocr', { type: 'timetable' });
+            body.querySelector('#empPaste').onclick = () => navigate('ocr', { type: 'timetable', paste: true });
             body.querySelector('#empAdd').onclick = () => openClassForm(null);
             return;
         }

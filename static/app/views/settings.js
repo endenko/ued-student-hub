@@ -7,6 +7,7 @@ import {
     clearAllStores, ensureBootstrap, getProfile, getSettings,
     loadDemoData, putItem, exportAllData,
 } from '../db.js';
+import { bindProgramFields, loadPrograms, programFields, removeDemo, setReminders } from '../hub/start.js';
 import { ruleForCohort, ruleLabel } from '../calc-engine.js';
 import {
     exportGradesExcel, exportIcsCalendar, exportJsonBackup,
@@ -17,7 +18,7 @@ import { bindThemeControls, renderThemeControlsHtml } from '../theme.js';
 import { openCalendarSyncModal } from './timetable.js';
 
 export async function renderSettings(container, navigate) {
-    const [profile, settings] = await Promise.all([getProfile(), getSettings()]);
+    const [profile, settings, programs] = await Promise.all([getProfile(), getSettings(), loadPrograms()]);
     const currentRule = ruleForCohort(profile?.cohort);
 
     container.innerHTML = `
@@ -29,7 +30,7 @@ export async function renderSettings(container, navigate) {
                 </div>
                 <span class="badge badge-yellow">${icon('shield-check')} Lưu trên máy</span>
             </div>
-            <div class="small" style="opacity:0.9;margin-top:6px;">Mặc định lưu trên thiết bị. Chỉ gửi bản sao lên Atlas khi bạn chọn sao lưu cá nhân.</div>
+            <div class="small" style="opacity:0.9;margin-top:6px;">Điểm và lịch chỉ nằm trên máy này. Đổi máy thì lưu tệp dự phòng ở cuối trang.</div>
         </section>
 
         <nav class="me-links" aria-label="Các trang khác">
@@ -53,13 +54,7 @@ export async function renderSettings(container, navigate) {
                     <div class="form-grid">
                         <div class="field"><label>Họ và tên</label><input class="input" id="pfName" value="${esc(profile?.fullName || '')}" /></div>
                         <div class="field"><label>Mã sinh viên (tùy chọn)</label><input class="input tabular" id="pfId" value="${esc(profile?.studentId || '')}" /></div>
-                        <div class="field"><label>Khoa</label><input class="input" id="pfFaculty" value="${esc(profile?.faculty || '')}" placeholder="vd: Toán – Tin" /></div>
-                        <div class="field"><label>Ngành học</label><input class="input" id="pfMajor" value="${esc(profile?.major || '')}" placeholder="vd: Sư phạm Tin học" /></div>
-                        <div class="field"><label>Khóa học (chọn quy chế)</label>
-                            <select class="select" id="pfCohort">
-                                ${['K2019', 'K2020', 'K2021', 'K2022', 'K2023', 'K2024', 'K2025', 'K2026'].map((k) => `<option value="${k}" ${profile?.cohort === k ? 'selected' : ''}>${k}</option>`).join('')}
-                            </select>
-                        </div>
+                        ${programFields(profile)}
                         <div class="field"><label>Tổng tín chỉ CTĐT</label><input class="input tabular" type="number" id="pfCr" min="60" max="220" value="${esc(profile?.programCredits || 130)}" /></div>
                         <div class="field"><label>CPA mục tiêu</label><input class="input tabular" type="number" step="0.01" min="2" max="4" id="pfTarget" value="${esc(profile?.targetCPA || 3.20)}" /></div>
                         <div class="field"><label>Xếp loại mục tiêu</label>
@@ -101,15 +96,15 @@ export async function renderSettings(container, navigate) {
                 <section class="card stack">
                     <div class="card-title" style="margin-bottom:4px;"><span>Sao lưu &amp; Khôi phục dữ liệu</span></div>
                     <div class="grid grid-2" style="gap:8px;">
-                        <button class="btn btn-soft btn-sm" id="btnExpJson">${icon('download')} Xuất JSON</button>
-                        <label class="btn btn-soft btn-sm" style="cursor:pointer;">${icon('upload')} Nhập JSON<input type="file" id="fileImpJson" accept="application/json" hidden /></label>
+                        <button class="btn btn-soft btn-sm" id="btnExpJson">${icon('download')} Lưu tệp dự phòng</button>
+                        <label class="btn btn-soft btn-sm" style="cursor:pointer;">${icon('upload')} Khôi phục từ tệp<input type="file" id="fileImpJson" accept="application/json" hidden /></label>
                         <button class="btn btn-outline btn-sm" id="btnExpXlsx">${icon('file-spreadsheet')} Xuất Excel</button>
-                        <button class="btn btn-outline btn-sm" id="btnExpIcs">${icon('calendar')} Đồng bộ / .ics</button>
-                        <button class="btn btn-outline btn-sm" id="btnRestoreSnap">${icon('history')} Khôi phục tạm</button>
-                        <button class="btn btn-outline btn-sm" id="btnLoadDemo">${icon('database')} Nạp mẫu thử</button>
+                        <button class="btn btn-outline btn-sm" id="btnExpIcs">${icon('calendar')} Đưa vào Lịch</button>
+                        <button class="btn btn-outline btn-sm" id="btnRestoreSnap">${icon('history')} Hoàn tác khôi phục</button>
+                        <button class="btn btn-outline btn-sm" id="btnLoadDemo">${settings?.demo ? `${icon('trash-2')} Xóa dữ liệu mẫu` : `${icon('eye')} Xem thử dữ liệu mẫu`}</button>
                     </div>
                     <details><summary>Sao lưu cá nhân trên MongoDB Atlas</summary>
-                        <p class="small">Dành cho chủ ứng dụng. Dùng khóa riêng do bạn cấu hình trên máy chủ. Lưu hai bản gần nhất, tối đa 3 MB mỗi bản. Tải về rồi chọn Nhập JSON để khôi phục.</p>
+                        <p class="small">Dành cho chủ ứng dụng. Dùng khóa riêng do bạn cấu hình trên máy chủ. Lưu hai bản gần nhất, tối đa 3 MB mỗi bản. Tải về rồi chọn Khôi phục từ tệp.</p>
                         <input class="input" type="password" autocomplete="off" id="ownerKey" aria-label="Khóa sao lưu cá nhân" placeholder="Khóa sao lưu cá nhân">
                         <div class="row" style="flex-wrap:wrap;margin-top:10px">
                             <button class="btn btn-soft" data-backup="save">Lưu lên Atlas</button>
@@ -118,7 +113,6 @@ export async function renderSettings(container, navigate) {
                         </div><p id="cloudState" role="status"></p>
                     </details>
                     <button class="btn btn-danger btn-sm" id="btnClearAll">${icon('trash-2')} Xóa toàn bộ dữ liệu trên máy</button>
-                    <div class="xs muted">Chế độ mẫu thử chỉ nạp khi bạn tự bấm để trải nghiệm thử biểu đồ; có thể xóa bất cứ lúc nào.</div>
                 </section>
             </div>
         </div>
@@ -130,13 +124,12 @@ export async function renderSettings(container, navigate) {
         el.onclick = () => navigate(el.dataset.go);
     });
 
+    const readProgram = bindProgramFields(container, profile, programs);
     container.querySelector('#profileForm').onsubmit = async (ev) => {
         ev.preventDefault();
         profile.fullName = container.querySelector('#pfName').value.trim() || 'Sinh viên UED';
         profile.studentId = container.querySelector('#pfId').value.trim();
-        profile.faculty = container.querySelector('#pfFaculty').value.trim();
-        profile.major = container.querySelector('#pfMajor').value.trim();
-        profile.cohort = container.querySelector('#pfCohort').value;
+        readProgram(profile);
         profile.programCredits = Number(container.querySelector('#pfCr').value) || 130;
         profile.targetCPA = Number(container.querySelector('#pfTarget').value) || 3.2;
         profile.targetClassification = container.querySelector('#pfTargetRank').value;
@@ -146,18 +139,7 @@ export async function renderSettings(container, navigate) {
     };
 
     container.querySelector('#btnToggleNotif').onclick = async () => {
-        const nextEnabled = !settings.notificationPreferences?.enabled;
-        if (nextEnabled && window.UedNotify) {
-            if (!await window.UedNotify.allow()) toast('Máy chưa cho phép thông báo. Bật trong Cài đặt của điện thoại.', 'warning');
-        } else if (nextEnabled && 'Notification' in window && Notification.permission !== 'granted') {
-            const perm = await Notification.requestPermission();
-            if (perm !== 'granted') {
-                toast('Trình duyệt chưa cấp quyền thông báo. Ứng dụng vẫn nhắc bằng biểu ngữ trong app.', 'warning');
-            }
-        }
-        settings.notificationPreferences = { ...(settings.notificationPreferences || {}), enabled: nextEnabled };
-        await putItem('app_settings', settings);
-        toast(nextEnabled ? 'Đã bật nhắc nhở!' : 'Đã tắt nhắc nhở', 'success');
+        await setReminders(!settings.notificationPreferences?.enabled);
         renderSettings(container, navigate);
     };
 
@@ -179,7 +161,14 @@ export async function renderSettings(container, navigate) {
         };
     });
 
-    container.querySelector('#btnTestNotif').onclick = () => {
+    container.querySelector('#btnTestNotif').onclick = async () => {
+        // Trong app điện thoại, thử đúng đường thông báo của máy mà nhắc giờ dùng.
+        if (window.UedNotify) {
+            if (!await window.UedNotify.allow()) { toast('Máy chưa cho phép thông báo. Bật trong Cài đặt của điện thoại.', 'warning'); return; }
+            await window.UedNotify.show({ title: 'Nhắc giờ đã chạy', body: 'Điện thoại sẽ báo như thế này trước giờ học, giờ thi.', extra: { url: '#dashboard' } });
+            toast('Đã gửi. Kéo thanh thông báo xuống để xem.', 'success');
+            return;
+        }
         if ('Notification' in window && Notification.permission === 'granted') {
             try {
                 new Notification('UED Calculate — Thử thông báo', {
@@ -203,13 +192,13 @@ export async function renderSettings(container, navigate) {
         });
     }
 
-    container.querySelector('#btnExpJson').onclick = () => exportJsonBackup().then(() => toast('Đã xuất file sao lưu JSON!', 'success'));
+    container.querySelector('#btnExpJson').onclick = () => exportJsonBackup().then(() => toast('Đã lưu tệp dự phòng. Hãy cất ở Google Drive hoặc gửi cho chính bạn.', 'success'));
     container.querySelector('#fileImpJson').onchange = async (e) => {
         const file = e.target.files?.[0];
         e.target.value = ''; // chọn lại đúng tệp đó lần nữa vẫn chạy
         if (!file) return;
         try {
-            const ok = await confirmDialog('Khôi phục dữ liệu', 'Thao tác này sẽ thay thế toàn bộ dữ liệu hiện tại bằng file sao lưu JSON (bạn có thể khôi phục tạm nếu đổi ý).', 'Khôi phục');
+            const ok = await confirmDialog('Khôi phục dữ liệu', 'Thao tác này sẽ thay thế toàn bộ dữ liệu hiện tại bằng tệp dự phòng. Đổi ý thì bấm Hoàn tác khôi phục.', 'Khôi phục');
             if (!ok) return;
             await importJsonBackup(file, 'replace');
             toast('Đã khôi phục dữ liệu thành công!', 'success');
@@ -230,14 +219,15 @@ export async function renderSettings(container, navigate) {
         }
     };
     container.querySelector('#btnLoadDemo').onclick = async () => {
-        const ok = await confirmDialog('Nạp dữ liệu mẫu dùng thử', 'Thêm một bộ học kỳ, TKB, lịch thi và bảng điểm mẫu để trải nghiệm thử biểu đồ? Bạn có thể xóa lại bất cứ lúc nào.', 'Nạp mẫu');
+        if (settings?.demo) { if (await removeDemo()) navigate('dashboard'); return; }
+        const ok = await confirmDialog('Xem thử dữ liệu mẫu', 'Ứng dụng thêm một sinh viên mẫu có lịch, điểm và nhắc nhở. Dữ liệu của bạn vẫn còn, bấm Xóa mẫu là trở lại như cũ.', 'Xem thử');
         if (!ok) return;
         await loadDemoData();
-        toast('Đã nạp dữ liệu mẫu! Hãy mở Tổng quan, Lịch học & Bảng điểm.', 'success');
+        toast('Đã thêm dữ liệu mẫu.', 'success');
         navigate('dashboard');
     };
     container.querySelector('#btnClearAll').onclick = async () => {
-        const ok = await confirmDialog('Xóa toàn bộ dữ liệu', 'Mọi bảng điểm, thời khóa biểu, lịch thi và nhắc nhở trên thiết bị này sẽ bị xóa vĩnh viễn. Hãy xuất JSON trước nếu cần!', 'Xóa tất cả', true);
+        const ok = await confirmDialog('Xóa toàn bộ dữ liệu', 'Mọi bảng điểm, thời khóa biểu, lịch thi và nhắc nhở trên thiết bị này sẽ bị xóa vĩnh viễn. Hãy lưu tệp dự phòng trước nếu cần.', 'Xóa tất cả', true);
         if (!ok) return;
         await clearAllStores();
         localStorage.removeItem('ued_chat_v1');

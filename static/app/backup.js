@@ -3,7 +3,7 @@
  * Preserves exact studyWeeks in RFC 5545 .ics export and works offline client-side.
  */
 import { localIso } from './hub/agenda.js';
-import { exportAllData, importAllData, getAll } from './db.js';
+import { exportAllData, getSettings, importAllData, getAll, putItem } from './db.js';
 
 function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
@@ -21,6 +21,7 @@ export async function exportJsonBackup() {
     const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json;charset=utf-8' });
     const stamp = localIso();
     downloadBlob(blob, `ued-calculate-backup-${stamp}.json`);
+    await putItem('app_settings', { ...await getSettings(), lastBackupAt: Date.now() }, true);
     return dump;
 }
 

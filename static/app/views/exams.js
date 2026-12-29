@@ -295,15 +295,17 @@ export async function renderExams(container, navigate, params = {}) {
                 <div class="card empty-state">
                     <div class="empty-icon">${icon('clock-alert')}</div>
                     <h4>Chưa có lịch thi nào</h4>
-                    <p>Tải ảnh chụp lịch thi từ cổng thông tin sinh viên để tự nhận diện môn, ngày thi, giờ thi và phòng thi.</p>
+                    <p>Chụp màn hình lịch thi trên QLHT, hoặc chép cả bảng rồi dán. Ứng dụng tự đọc môn, ngày, giờ và phòng thi.</p>
                     <div class="row" style="justify-content:center;">
                         <button class="btn btn-primary" id="empOcrEx">${icon('camera')} Quét ảnh lịch thi</button>
+                        <button class="btn btn-soft" id="empPasteEx">${icon('clipboard-paste')} Dán từ QLHT</button>
                         <button class="btn btn-soft" id="empAddEx">${icon('plus')} Thêm thủ công</button>
                     </div>
                 </div>
             `;
             renderIcons(body);
             body.querySelector('#empOcrEx').onclick = () => navigate('ocr', { type: 'exam' });
+            body.querySelector('#empPasteEx').onclick = () => navigate('ocr', { type: 'exam', paste: true });
             body.querySelector('#empAddEx').onclick = () => openExamModal(null);
             return;
         }

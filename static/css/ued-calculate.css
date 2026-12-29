@@ -1615,6 +1615,21 @@ button.plan-course:hover strong { color: var(--accent-text); }
 
 /* ===== Dòng thời gian: tổng quan, lịch học ===== */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.start-card { margin-bottom: 16px; }
+.start-list { list-style: none; margin: 0; padding: 0; }
+.start-list li { display: flex; gap: 12px; padding: 14px 0; }
+.start-list li + li { border-top: 1px solid var(--border); }
+.start-list li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+.start-list .row { flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.start-list .done strong { color: var(--text-2); font-weight: 600; }
+.start-mark { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: var(--muted); font-weight: 800; }
+.start-mark svg { width: 18px; height: 18px; }
+.start-list .next .start-mark { background: var(--yellow); color: #182230; }
+.start-list .done .start-mark { background: var(--green-soft); color: var(--green-text); }
+.start-demo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--border); }
+.start-demo .btn { flex-shrink: 0; }
+.demo-strip { margin-bottom: 16px; align-items: center; }
+.demo-strip span { flex: 1; min-width: 0; }
 .next-card { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .next-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ag-card { margin-bottom: 16px; }

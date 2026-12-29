@@ -20,7 +20,7 @@ export async function renderNews(root) {
         box.innerHTML=visible.map(p=>`<article class="card stack">
             <div class="small muted">${esc(p.date)} · ${esc(p.category_label)}</div>
             <strong>${esc(p.title)}</strong><div class="small">${esc(p.excerpt)}</div>
-            <a href="${esc(p.url)}" target="_blank" rel="noopener">Đọc toàn văn và tệp đính kèm ↗</a></article>`).join('') || '<p>Chưa có tin phù hợp.</p>';
+            <a href="${esc(p.url)}" target="_blank" rel="noopener">Đọc toàn văn và tệp đính kèm ↗</a></article>`).join('') || (posts.length ? '<p>Chưa có tin phù hợp.</p>' : '');
     }
     q.oninput=category.onchange=paint;
     async function load(){

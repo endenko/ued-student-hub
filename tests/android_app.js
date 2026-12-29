@@ -114,6 +114,19 @@ const step = async (name, run) => {
         await page.click('#sample');
         await until('tệp trong Tải về', () => /mau-diem-qlht/.test(sh('ls /sdcard/Download || true')));
     });
+    await step('nhắc giờ hiện trên thanh thông báo và đặt lịch với máy', async () => {
+        await go('settings');
+        await page.click('#btnTestNotif');
+        await until('thông báo thử', () => /Nhắc giờ đã chạy/.test(sh('dumpsys notification --noredact')));
+        await page.evaluate(async () => {
+            const d = await import('/static/app/db.js');
+            const at = new Date(Date.now() + 3 * 864e5);
+            await d.putItem('app_settings', { ...await d.getSettings(), notificationPreferences: { enabled: true, classLeads: ['15m'] } });
+            await d.putItem('examinations', { examId: 'thu-nhac', semesterId: '2026-2027__hk1', courseName: 'Môn thử nhắc', examDate: at.toISOString().slice(0, 10), startTime: '09:00' });
+        });
+        await until('lịch nhắc trong máy', async () => (await page.evaluate(async () => (await window.capacitorLocalNotifications.LocalNotifications.getPending()).notifications.map((n) => n.title + n.body).join())).includes('Môn thử nhắc'));
+        await page.evaluate(async () => (await import('/static/app/db.js')).deleteItem('examinations', 'thu-nhac'));
+    });
     await step('quét ảnh thời khóa biểu trong máy', async () => {
         await go('ocr');
         await page.setInputFiles('#fileGallery', { name: 'tkb.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync('tests/fixtures/scan/timetable0-zalo.jpg') });
