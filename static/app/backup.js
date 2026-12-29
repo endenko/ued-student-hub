@@ -26,12 +26,20 @@ export async function exportJsonBackup() {
 
 export async function importJsonBackup(file, mode = 'replace') {
     const text = await file.text();
-    const data = JSON.parse(text);
+    let data;
+    try {
+        data = JSON.parse(text);
+    } catch (_e) {
+        throw new Error('Tệp này không phải bản sao lưu của ứng dụng.');
+    }
     // Create local safety snapshot in sessionStorage before destructive replace
     try {
         const snap = await exportAllData();
         sessionStorage.setItem('uedcalc_last_snapshot', JSON.stringify(snap));
-    } catch (_e) { /* ignore quota */ }
+    } catch (_e) {
+        // Máy hết chỗ: bỏ bản chụp cũ, để nút hoàn tác không đưa về dữ liệu của lần trước.
+        sessionStorage.removeItem('uedcalc_last_snapshot');
+    }
     await importAllData(data, mode);
     return data;
 }
@@ -60,7 +68,7 @@ function weekMonday(weekStartStr, week, vnDay) {
     return d;
 }
 
-export function buildIcsText({ classes = [], exams = [], reminders = [], weekStartDate = '2026-08-17' }) {
+export function buildIcsText({ classes = [], exams = [], reminders = [], weekStartDate = '2026-08-17', totalWeeks = 16 }) {
     const lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
@@ -69,14 +77,16 @@ export function buildIcsText({ classes = [], exams = [], reminders = [], weekSta
         'X-WR-CALNAME:UED Calculate',
     ];
     for (const cl of classes) {
-        const weeks = Array.isArray(cl.studyWeeks) && cl.studyWeeks.length ? cl.studyWeeks : [1];
-        const [sh, sm] = String(cl.startTime || '07:00').split(':').map(Number);
-        const [eh, em] = String(cl.endTime || '08:45').split(':').map(Number);
+        if (!cl.startTime) continue;
+        const weeks = Array.isArray(cl.studyWeeks) && cl.studyWeeks.length ? cl.studyWeeks : Array.from({ length: totalWeeks }, (_, i) => i + 1);
+        const [sh, sm] = String(cl.startTime).split(':').map(Number);
+        const [eh, em] = String(cl.endTime || cl.startTime).split(':').map(Number);
         for (const w of weeks) {
             const start = weekMonday(weekStartDate, w, cl.weekday || 2);
-            start.setHours(sh || 7, sm || 0, 0, 0);
+            start.setHours(sh, sm || 0, 0, 0);
             const end = new Date(start);
-            end.setHours(eh || 8, em || 45, 0, 0);
+            end.setHours(eh, em || 0, 0, 0);
+            if (end <= start) end.setTime(start.getTime() + 50 * 60000);
             lines.push(
                 'BEGIN:VEVENT',
                 `UID:${icsEscape(cl.timetableId)}-w${w}@uedcalculate`,
@@ -98,8 +108,11 @@ export function buildIcsText({ classes = [], exams = [], reminders = [], weekSta
         if (!ex.examDate) continue;
         const [hh, mm] = String(ex.startTime || '07:30').split(':').map(Number);
         const start = new Date(`${ex.examDate}T00:00:00`);
-        start.setHours(hh || 7, mm || 30, 0, 0);
-        const end = new Date(start.getTime() + 90 * 60000);
+        start.setHours(hh, mm || 0, 0, 0);
+        const [eh, em] = String(ex.endTime || '').split(':').map(Number);
+        const until = new Date(start);
+        until.setHours(eh, em || 0, 0, 0);
+        const end = until > start ? until : new Date(start.getTime() + 90 * 60000);
         lines.push(
             'BEGIN:VEVENT',
             `UID:${icsEscape(ex.examId)}@uedcalculate`,
@@ -147,6 +160,7 @@ export async function exportIcsCalendar(semesterId = null) {
         exams,
         reminders,
         weekStartDate: (sem && sem.weekStartDate) || '2026-08-17',
+        totalWeeks: Number(sem?.totalWeeks) || 16,
     });
     downloadBlob(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), 'ued-calculate-lich-hoc.ics');
 }

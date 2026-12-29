@@ -6,7 +6,7 @@
 import { deleteItem, getAll, getCurrentSemester, putItem, uid } from '../db.js';
 import { decodeUedRoom } from '../ued-campus.js';
 import {
-    PERIODS, currentWeekNumber, detectConflicts, shortDayLabel,
+    PERIODS, currentWeekNumber, detectConflicts, parseNumberList, shortDayLabel,
     toMinutes, vnDayFromDate, weekdayLabel,
 } from '../calc-engine.js';
 import { exportIcsCalendar } from '../backup.js';
@@ -57,11 +57,12 @@ export async function openCalendarSyncModal(semesterId = null) {
             end: c.endTime,
             room: c.classroom,
             lecturer: c.lecturer,
-            weeks: c.studyWeeks,
+            weeks: c.studyWeeks?.length ? c.studyWeeks : Array.from({ length: Number(sem?.totalWeeks) || 16 }, (_, i) => i + 1),
         })),
         exams: exams.map((e) => ({
             id: e.examId,
             name: e.courseName,
+            end: e.endTime,
             at: e.examDate ? `${e.examDate}T${e.startTime || '07:30'}` : '',
             room: e.classroom,
             hinh_thuc: e.examMethod,
@@ -252,8 +253,8 @@ export async function renderTimetable(container, navigate, params = {}) {
                                 <option value="Thực hành" ${item.classType === 'Thực hành' ? 'selected' : ''}>Thực hành</option>
                             </select>
                         </div>
-                        <div class="field"><label>Tiết học (vd: 1,2,3)</label><input class="input tabular" id="fPeriods" value="${esc((item.periods || []).join(','))}" /></div>
-                        <div class="field"><label>Tuần học (vd: 2,3,4,6,8)</label><input class="input tabular" id="fWeeks" value="${esc((item.studyWeeks || []).join(','))}" /></div>
+                        <div class="field"><label>Tiết học (vd: 1-3)</label><input class="input tabular" id="fPeriods" value="${esc((item.periods || []).join(','))}" /></div>
+                        <div class="field"><label>Tuần học (vd: 1-8, 10)</label><input class="input tabular" id="fWeeks" value="${esc((item.studyWeeks || []).join(','))}" /></div>
                         <div class="field"><label>Giờ bắt đầu</label><input class="input tabular" type="time" id="fStart" value="${esc(item.startTime || '07:00')}" /></div>
                         <div class="field"><label>Giờ kết thúc</label><input class="input tabular" type="time" id="fEnd" value="${esc(item.endTime || '08:45')}" /></div>
                         <div class="field"><label>Nhóm HP</label><input class="input" id="courseGroup" value="${esc(item.courseGroup || item.group || '')}" /></div>
@@ -277,7 +278,7 @@ export async function renderTimetable(container, navigate, params = {}) {
                     root.querySelector('#fCode').value = picked.ma_hp || '';
                 });
                 root.querySelector('#fPeriods').addEventListener('change', (e) => {
-                    const ps = e.target.value.split(',').map((n) => parseInt(n.trim(), 10)).filter((n) => PERIODS[n]).sort((a, b) => a - b);
+                    const ps = (parseNumberList(e.target.value, 20) || []).filter((n) => PERIODS[n]);
                     if (ps.length) {
                         root.querySelector('#fStart').value = PERIODS[ps[0]][0];
                         root.querySelector('#fEnd').value = PERIODS[ps[ps.length - 1]][1];
@@ -296,8 +297,16 @@ export async function renderTimetable(container, navigate, params = {}) {
                 }
                 root.querySelector('#ttForm').onsubmit = async (ev) => {
                     ev.preventDefault();
-                    const periods = root.querySelector('#fPeriods').value.split(',').map((n) => parseInt(n.trim(), 10)).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b);
-                    const weeks = root.querySelector('#fWeeks').value.split(',').map((n) => parseInt(n.trim(), 10)).filter((n) => !Number.isNaN(n) && n >= 1 && n <= 30).sort((a, b) => a - b);
+                    const periods = parseNumberList(root.querySelector('#fPeriods').value, Math.max(...Object.keys(PERIODS).map(Number)));
+                    const weeks = parseNumberList(root.querySelector('#fWeeks').value, 30);
+                    const from = toMinutes(root.querySelector('#fStart').value);
+                    const to = toMinutes(root.querySelector('#fEnd').value);
+                    const wrong = !root.querySelector('#fCourseName').value.trim() ? 'Nhập tên học phần.'
+                        : !periods ? 'Tiết học chưa đúng. Ghi như 1-3 hoặc 1, 2, 3.'
+                            : !weeks ? 'Tuần học chưa đúng. Ghi như 1-8, 10.'
+                                : from === null || to === null ? 'Nhập đủ giờ bắt đầu và giờ kết thúc.'
+                                    : to <= from ? 'Giờ kết thúc phải sau giờ bắt đầu.' : '';
+                    if (wrong) return toast(wrong, 'warning');
                     await putItem('timetables', {
                         ...item,
                         timetableId: existing ? existing.timetableId : uid('tt'),
@@ -438,7 +447,7 @@ export async function renderTimetable(container, navigate, params = {}) {
                     ${icon('alert-triangle')}
                     <div>
                         <strong>Phát hiện ${conflicts.length} trùng lịch học!</strong>
-                        ${conflicts.map((cf) => `<div>${esc(cf.aName)} ↔ ${esc(cf.bName)} (${weekdayLabel(cf.weekday)}${cf.sharedWeeks.length ? `, tuần ${cf.sharedWeeks.join(', ')}` : ''})</div>`).join('')}
+                        ${conflicts.slice(0, 5).map((cf) => `<div>${esc(cf.aName)} ↔ ${esc(cf.bName)} (${weekdayLabel(cf.weekday)}${cf.sharedWeeks.length ? `, tuần ${cf.sharedWeeks.join(', ')}` : ''})</div>`).join('')}${conflicts.length > 5 ? `<div>và ${conflicts.length - 5} chỗ trùng khác</div>` : ''}
                     </div>
                 </div>
             ` : ''}

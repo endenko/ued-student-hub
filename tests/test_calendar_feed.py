@@ -6,6 +6,18 @@ import calendar_feed
 
 
 class CalendarFeedTests(unittest.TestCase):
+    def test_exam_end_and_bad_rows(self):
+        body = calendar_feed.build_ics({"week_start": "2026-12-28", "classes": [
+            {"id": "a", "name": "Đúng", "day": 4, "start": "08:00", "end": "10:00", "weeks": [2, "x", None]},
+            {"id": "b", "name": "Ngày lạ", "day": "x", "weeks": [1]},
+            {"id": "c", "name": "Giờ lạ", "day": 2, "start": "7h30", "end": "99:99", "weeks": [1]},
+        ], "exams": [{"id": "e", "name": "Lý", "at": "2027-01-05T08:00", "end": "10:00"}, {"id": "f", "name": "Hóa", "at": 5}]})
+        self.assertIn("DTSTART:20270106T080000\r\nDTEND:20270106T100000", body)
+        self.assertIn("DTSTART:20270105T080000\r\nDTEND:20270105T100000", body)
+        self.assertNotIn("Ngày lạ", body)
+        self.assertIn("DTSTART:20261228T070000\r\nDTEND:20261228T075000", body)
+        self.assertEqual(body.count("BEGIN:VEVENT"), 3)
+
     def setUp(self):
         self.client = app.test_client()
 

@@ -86,6 +86,9 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
   - QLHT tính môn chưa có điểm là 0 trong điểm học kỳ đang dở. Ứng dụng bỏ qua môn đó và chưa xét cảnh báo, học bổng cho kỳ đó.
   - Dòng "Tuần 1 bắt đầu từ" luôn là của học kỳ hiện hành dù đang xem học kỳ khác, nên `weekStartFits` chỉ nhận khi đúng mùa.
   - Học kỳ 2 năm 2026-2027 bắt đầu 28/12/2026. `advanceSemester` tự chuyển học kỳ hiện tại một lần khi tới ngày.
+- Kiểm thử dữ liệu trên máy: `tests/browser_data.js` (sao lưu, tệp lịch, nhập tay, ngày giao học kỳ); máy chủ nhận dữ liệu bậy: `tests/test_bad_requests.py`; 600 bảng điểm ngẫu nhiên: `tests/test_calc_parity.py`.
+  - Khôi phục sao lưu xóa và ghi trong một giao dịch, tệp hỏng thì dữ liệu cũ còn nguyên.
+  - Ngày tuần 1 luôn đưa về Thứ Hai (`mondayOf`). Mọi nơi hỏi "hôm nay học gì" dùng chung `classesOn`, trước ngày vào học kỳ trả rỗng.
 - Kế hoạch tín chỉ tự lưu. Đổi mức tín chỉ không ghi đè phần sinh viên đã sửa tay.
 - Kiểm tra trình duyệt: `tests/browser_plan.js` chạy với đồng hồ cố định ở tuần 9 của học kỳ.
 - Quét ảnh: đo lại sau mỗi lần sửa bằng `tests/ocr_bench` (dựng 75 ảnh giống QLHT rồi so từng ô). Hai bẫy đã gặp: thu ảnh xuống 960 điểm làm chữ mất nét, và lọc bilateral làm rơi gần một phần năm mã môn.

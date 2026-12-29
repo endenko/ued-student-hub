@@ -206,6 +206,7 @@ export async function renderSettings(container, navigate) {
     container.querySelector('#btnExpJson').onclick = () => exportJsonBackup().then(() => toast('Đã xuất file sao lưu JSON!', 'success'));
     container.querySelector('#fileImpJson').onchange = async (e) => {
         const file = e.target.files?.[0];
+        e.target.value = ''; // chọn lại đúng tệp đó lần nữa vẫn chạy
         if (!file) return;
         try {
             const ok = await confirmDialog('Khôi phục dữ liệu', 'Thao tác này sẽ thay thế toàn bộ dữ liệu hiện tại bằng file sao lưu JSON (bạn có thể khôi phục tạm nếu đổi ý).', 'Khôi phục');

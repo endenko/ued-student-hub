@@ -223,17 +223,29 @@ export async function exportAllData() {
 
 export async function importAllData(dump, mode = 'replace') {
     if (!dump || !dump.stores || typeof dump.stores !== 'object') {
-        throw new Error('File sao lưu không đúng định dạng UED Calculate JSON.');
+        throw new Error('Tệp này không phải bản sao lưu của ứng dụng.');
     }
-    if (mode === 'replace') {
-        await clearAllStores();
-    }
-    for (const s of STORES) {
-        const arr = dump.stores[s];
-        if (Array.isArray(arr) && arr.length) {
-            await bulkPut(s, arr, true);
+    const rows = Object.fromEntries(STORES.map((s) => [s, (Array.isArray(dump.stores[s]) ? dump.stores[s] : []).filter((r) => r && typeof r === 'object' && !Array.isArray(r))]));
+    if (!Object.values(rows).some((list) => list.length)) throw new Error('Tệp sao lưu không có dữ liệu nào. Dữ liệu trên máy được giữ nguyên.');
+    const db = await openDB();
+    const stamp = nowIso();
+    // Xóa và ghi trong cùng một giao dịch: tệp hỏng giữa chừng thì dữ liệu cũ còn nguyên.
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORES, 'readwrite');
+        const fail = () => reject(new Error('Tệp sao lưu bị hỏng. Dữ liệu trên máy được giữ nguyên.'));
+        tx.oncomplete = resolve;
+        tx.onerror = fail;
+        tx.onabort = fail;
+        try {
+            for (const s of STORES) {
+                const os = tx.objectStore(s);
+                if (mode === 'replace') os.clear();
+                for (const r of rows[s]) os.put({ ...r, [KEY_PATHS[s]]: r[KEY_PATHS[s]] || uid(s.slice(0, 3)), createdAt: r.createdAt || stamp, updatedAt: stamp });
+            }
+        } catch (_e) {
+            tx.abort();
         }
-    }
+    });
     await ensureBootstrap(true);
     emitChange('*', 'import');
 }

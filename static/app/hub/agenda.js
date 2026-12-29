@@ -9,6 +9,12 @@ export const localIso = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth
 export const fromIso = (iso) => { const [y, m, d] = String(iso || '').slice(0, 10).split('-').map(Number); return y && m && d ? new Date(y, m - 1, d) : null; };
 export const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
+/** Tuần 1 tính từ Thứ Hai: ngày lệch được đưa về Thứ Hai của tuần đó, nếu không mọi buổi học sẽ lệch ngày. */
+export function mondayOf(iso) {
+    const d = fromIso(iso);
+    return d ? localIso(addDays(d, -((d.getDay() + 6) % 7))) : '';
+}
+
 /** Số ngày theo tờ lịch: tối nay tới sáng mai là 1. */
 export function daysUntil(iso, now = new Date()) {
     const d = fromIso(iso);

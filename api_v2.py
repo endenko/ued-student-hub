@@ -12,7 +12,7 @@ import threading
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request
 
 import advising
 import calendar_feed
@@ -104,6 +104,15 @@ def _normalize_course_input(course: dict) -> dict:
 # ========================================================
 # Academic metadata & catalog
 # ========================================================
+@api_v2.errorhandler(TypeError)
+@api_v2.errorhandler(ValueError)
+@api_v2.errorhandler(ArithmeticError)
+def _bad_numbers(exc):
+    """Các đường dẫn ở đây chỉ tính trên số người gọi đưa vào, nên số sai kiểu là lỗi của yêu cầu."""
+    current_app.logger.warning("Dữ liệu tính toán không hợp lệ: %s", exc, exc_info=exc)
+    return jsonify({"success": False, "error": "Dữ liệu gửi lên không hợp lệ."}), 400
+
+
 @api_v2.route("/api/academic/semesters", methods=["GET"])
 def academic_semesters():
     now_year = datetime.now().year

@@ -2,7 +2,7 @@
  * UED Calculate Shared UI Helpers: escaping, icons, toast, focus-lock, modal/bottom-sheet, autocomplete, notifications.
  */
 import { decodeUedRoom } from './ued-campus.js';
-import { currentWeekNumber, vnDayFromDate } from './calc-engine.js';
+import { classesOn } from './hub/agenda.js';
 
 export function setFocusLock(active, untilMs = 0, allowUrgent = true) {
     window.__uedFocusLock = {
@@ -236,16 +236,11 @@ export function syncServiceWorkerReminders(exams = [], reminders = [], settings 
     // Pre-class room reminders for today and tomorrow (strictly honoring active studyWeeks)
     if (Array.isArray(classes) && classes.length) {
         const classLeads = (settings?.notificationPreferences?.classLeads) || ['15m'];
-        const semClasses = currentSem ? classes.filter((c) => c.semesterId === currentSem.semesterId) : classes;
         for (let dayOffset = 0; dayOffset <= (phone ? 13 : 1); dayOffset++) {
             const targetDate = new Date();
             targetDate.setDate(targetDate.getDate() + dayOffset);
-            const vnDay = vnDayFromDate(targetDate);
-            const wk = currentWeekNumber(currentSem?.weekStartDate, targetDate);
             const dateStr = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
-            for (const cl of semClasses) {
-                if (Number(cl.weekday) !== vnDay) continue;
-                if (Array.isArray(cl.studyWeeks) && cl.studyWeeks.length && !cl.studyWeeks.includes(wk)) continue;
+            for (const cl of classesOn(targetDate, classes, currentSem)) {
                 if (!cl.startTime) continue;
                 const [hh, mm] = String(cl.startTime).split(':').map(Number);
                 const at = new Date(`${dateStr}T${String(hh || 7).padStart(2, '0')}:${String(mm || 0).padStart(2, '0')}:00`).getTime();

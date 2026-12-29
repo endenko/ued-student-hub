@@ -143,6 +143,8 @@ export async function renderExams(container, navigate, params = {}) {
                 }
                 root.querySelector('#examForm').onsubmit = async (ev) => {
                     ev.preventDefault();
+                    const [from, to] = ['#exTime', '#exEnd'].map((s) => root.querySelector(s).value);
+                    if (from && to && to <= from) return toast('Giờ kết thúc phải sau giờ bắt đầu.', 'warning');
                     const leads = Array.from(root.querySelectorAll('.leadChk:checked')).map((c) => c.value);
                     await putItem('examinations', {
                         ...item,
@@ -393,7 +395,7 @@ export async function renderExams(container, navigate, params = {}) {
 
         body.innerHTML = `
             <div class="stack">
-                ${tight.length ? `<div class="warn-strip small">${icon('alert-triangle')}<span>${tight.map((x) => `${esc(x.a.courseName)} và ${esc(x.b.courseName)} thi ${x.gap ? 'hai ngày liền nhau' : 'cùng một ngày'} (${esc(vnDate(x.b.examDate))})`).join('. ')}. Nên ôn trước môn thi sau.</span></div>` : ''}
+                ${tight.length ? `<div class="warn-strip small">${icon('alert-triangle')}<span>${tight.slice(0, 5).map((x) => `${esc(x.a.courseName)} và ${esc(x.b.courseName)} thi ${x.gap ? 'hai ngày liền nhau' : 'cùng một ngày'} (${esc(vnDate(x.b.examDate))})`).join('. ')}. Nên ôn trước môn thi sau.</span></div>` : ''}
                 ${groups.filter(([, list]) => list.length).map(([title, list]) => `<h3 class="exam-group">${title}</h3>${list.map((x) => (x.kind === 'exam' ? examCard(x) : taskCard(x))).join('')}`).join('') || '<div class="card empty-state"><p>Không có mục nào ở đây.</p></div>'}
             </div>`;
         renderIcons(body);

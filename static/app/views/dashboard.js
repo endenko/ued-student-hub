@@ -11,7 +11,7 @@ import { esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../
 import { decodeUedRoom } from '../ued-campus.js';
 import { assessRisk } from '../hub/risk-engine.js';
 import { initials } from '../hub/session.js';
-import { buildAgenda, dayTitle, lastClassWeek, localIso, nextClass, vnDate } from '../hub/agenda.js';
+import { buildAgenda, classesOn, dayTitle, fromIso, lastClassWeek, localIso, nextClass, vnDate } from '../hub/agenda.js';
 import { agendaDay, agendaRow, markClashes } from '../hub/agenda-view.js';
 import { latestNotice } from '../hub/support.js';
 
@@ -58,10 +58,7 @@ export async function renderDashboard(container, navigate) {
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const semClasses = sem ? classesAll.filter((c) => c.semesterId === sem.semesterId) : classesAll;
     const weekNum = currentWeekNumber(sem?.weekStartDate, now);
-    const todayClasses = semClasses
-        .filter((c) => Number(c.weekday) === todayVn)
-        .filter((c) => !Array.isArray(c.studyWeeks) || !c.studyWeeks.length || c.studyWeeks.includes(weekNum))
-        .sort((a, b) => (toMinutes(a.startTime) || 0) - (toMinutes(b.startTime) || 0));
+    const todayClasses = classesOn(now, classesAll, sem);
 
     let activeClass = null;
     for (const cl of todayClasses) {
@@ -115,7 +112,7 @@ export async function renderDashboard(container, navigate) {
         <section class="hero-blue">
             <div class="hero-top-row">
                 <div>
-                    <div class="hero-meta">${esc(weekdayLabel(todayVn))}, ${esc(dateStr)} · Tuần ${weekNum} · ${esc(semesterFullLabel(sem))}</div>
+                    <div class="hero-meta">${esc(weekdayLabel(todayVn))}, ${esc(dateStr)} · ${sem?.weekStartDate && now < fromIso(sem.weekStartDate) ? 'Chưa vào học kỳ' : `Tuần ${weekNum}`} · ${esc(semesterFullLabel(sem))}</div>
                     <h1 class="hero-title">Hôm nay</h1>
                     <div class="small" style="opacity:.92;">${todayLine ? `Còn ${todayLine}` : today.length ? 'Đã xong việc của hôm nay' : 'Không có lịch hôm nay'}</div>
                 </div>

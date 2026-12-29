@@ -2,6 +2,7 @@
  * UED Calculate Semester Manager (Quản lý học kỳ & năm học)
  */
 import { deleteItem, ensureSemesterExists, getAll, putItem, setCurrentSemester } from '../db.js';
+import { mondayOf, vnDate } from '../hub/agenda.js';
 import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
 
 export async function renderSemesters(container, navigate) {
@@ -106,7 +107,7 @@ export async function renderSemesters(container, navigate) {
                         }
                         const sem = await ensureSemesterExists(year, type);
                         const stDate = root.querySelector('#sfStart').value;
-                        if (stDate) sem.weekStartDate = stDate;
+                        if (stDate) sem.weekStartDate = mondayOf(stDate);
                         sem.totalWeeks = Number(root.querySelector('#sfWeeks').value) || 16;
                         await putItem('semesters', sem);
                         closeModal();
@@ -143,11 +144,13 @@ export async function renderSemesters(container, navigate) {
                     onMount: (root) => {
                         root.querySelector('#semEdit').onsubmit = async (ev) => {
                             ev.preventDefault();
-                            s.weekStartDate = root.querySelector('#seDate').value;
+                            const picked = root.querySelector('#seDate').value;
+                            if (!picked) return toast('Chọn ngày bắt đầu tuần 1.', 'warning');
+                            s.weekStartDate = mondayOf(picked);
                             s.totalWeeks = Number(root.querySelector('#seWeeks').value) || 16;
                             await putItem('semesters', s);
                             closeModal();
-                            toast('Đã cập nhật học kỳ', 'success');
+                            toast(s.weekStartDate === picked ? 'Đã cập nhật học kỳ' : `Đã lưu. Tuần 1 tính từ ${vnDate(s.weekStartDate)}.`, 'success');
                             paint();
                         };
                     },

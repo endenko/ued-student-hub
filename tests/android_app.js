@@ -50,7 +50,7 @@ const step = async (name, run) => {
         await page.evaluate((h) => { location.hash = `#${h}`; }, hash);
         await wait(700);
         assert.doesNotMatch(await page.innerText('main'), /Lỗi hiển thị/, hash);
-        const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        const wide = await page.evaluate(() => Math.round(Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('main .card, main .hero-blue, main .btn')].filter((e) => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return false; return true; }).map((e) => e.getBoundingClientRect().right)) - innerWidth));
         assert.ok(wide <= 1, `${hash} tràn ngang ${wide}px`);
     };
     const see = (text) => page.getByText(text, { exact: false }).first().waitFor();
@@ -169,6 +169,21 @@ const step = async (name, run) => {
         assert.ok(await page.evaluate(async () => { const d = await import('/static/app/db.js'); return (await d.getAll('student_courses')).length; }) > 0, 'mất dữ liệu đã lưu');
         await wait(500); shot('06-mat-mang');
         sh('cmd connectivity airplane-mode disable');
+    });
+    const courses = () => page.evaluate(async () => { const d = await import('/static/app/db.js'); return (await d.getAll('student_courses')).length; });
+    await step('cỡ chữ lớn của máy, nền tối: không trang nào tràn khung', async () => {
+        sh('settings put system font_scale 1.3'); sh('cmd uimode night yes');
+        sh(`am force-stop ${PKG}`);
+        await start();
+        for (const r of ['dashboard', 'timetable', 'exams', 'grades', 'targets', 'roadmap', 'planner', 'conduct', 'settings', 'assistant']) { await go(r); if (['dashboard', 'grades', 'exams'].includes(r)) shot(`chu-lon-${r}`); }
+        sh('settings put system font_scale 1.0'); sh('cmd uimode night no');
+    });
+    await step('cài đè bản mới vẫn còn dữ liệu', async () => {
+        const before = await courses();
+        assert.ok(before > 0);
+        adb('install', '-r', '-t', APK);
+        await start();
+        assert.equal(await courses(), before);
     });
     await step('không có lỗi mã trong app', async () => assert.deepEqual(errors, []));
     await step('app không bị dừng đột ngột', async () => assert.doesNotMatch(adb('logcat', '-d', '-b', 'crash').toString(), new RegExp(PKG)));

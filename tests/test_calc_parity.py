@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import math
+import random
 import subprocess
 import unittest
+from fractions import Fraction
 
 import regulations
 
@@ -105,6 +108,64 @@ class CalcParityTests(unittest.TestCase):
             {"recordId": "a4", "semesterId": "2020-2021__hk2", "academicYear": "2020-2021", "semesterType": "2", "courseName": "GDQP", "credits": 4, "score10": 8.0, "letterGrade": "P", "attemptNumber": 1, "passOnly": True},
         ]
         self._assert_parity(courses, "qd1473", 130)
+
+    def test_random_transcripts_match_independent_arithmetic(self):
+        """600 bảng điểm ngẫu nhiên: app, máy chủ và phép tính phân số viết riêng ở đây phải ra cùng một số."""
+        rnd = random.Random(1586)
+        cases = [(_random_transcript(rnd), rnd.choice(["qd1586", "qd1473", "qd2025"])) for _ in range(600)]
+        for (courses, rule), js in zip(cases, _run_js_many(cases)):
+            want = _by_hand(courses, rule)
+            py = regulations.summarize({"courses": _to_py_courses(courses), "rule": rule, "program_credits": 130})
+            note = json.dumps({"rule": rule, "courses": courses}, ensure_ascii=False)
+            self.assertEqual(js["cpa"], want["cpa"], note)
+            self.assertEqual(py["cumulative"]["gpa"], want["cpa"], note)
+            self.assertEqual(js["creditsInGpa"], want["credits"], note)
+            self.assertEqual(js["debtCredits"], want["debt"], note)
+            self.assertEqual(py["debt_credits"], want["debt"], note)
+            self.assertEqual({s["semesterId"]: s["gpa"] for s in js["semesters"]}, want["terms"], note)
+            self.assertEqual([s["gpa"] for s in py["semesters"]], [want["terms"][k] for k in sorted(want["terms"])], note)
+
+
+def _random_transcript(rnd):
+    out = []
+    for i in range(rnd.randint(1, 45)):
+        year, term = rnd.randint(2020, 2025), rnd.choice("12")
+        name = f"Môn {rnd.randint(1, 30)}"
+        # Một môn học hai lần trong cùng kỳ là không có thật.
+        if any(c["courseName"] == name and c["semesterId"] == f"{year}-{year + 1}__hk{term}" for c in out):
+            continue
+        out.append({"recordId": str(i), "semesterId": f"{year}-{year + 1}__hk{term}", "academicYear": f"{year}-{year + 1}", "semesterType": term,
+                    "courseName": name, "credits": int(name.split()[1]) % 5 + 1, "score10": rnd.choice([rnd.randint(0, 100) / 10, 3.9, 4.0, 5.5, 6.9, 8.4, 8.5]),
+                    "letterGrade": "", "attemptNumber": 1})
+    return out
+
+
+def _by_hand(courses, rule):
+    plus = [(85, 4), (80, Fraction(7, 2)), (70, 3), (65, Fraction(5, 2)), (55, 2), (50, Fraction(3, 2)), (40, 1), (0, 0)]
+    plain = [(85, 4), (70, 3), (55, 2), (40, 1), (0, 0)]
+    mark = lambda c: Fraction(next(p for low, p in (plain if rule == "qd1473" else plus) if round(c["score10"] * 10) >= low))
+    two = lambda q: math.floor(q * 100 + Fraction(1, 2)) / 100
+    best, terms = {}, {}
+    for c in courses:
+        old = best.get(c["courseName"])
+        best[c["courseName"]] = max(old, (mark(c), c["credits"])) if old else (mark(c), c["credits"])
+        terms.setdefault(c["semesterId"], []).append((mark(c), c["credits"]))
+    done = [x for x in best.values() if x[0] > 0]
+    credits = sum(n for _, n in done)
+    return {"cpa": two(sum(p * n for p, n in done) / credits) if credits else None, "credits": credits,
+            "debt": sum(n for p, n in best.values() if p == 0),
+            "terms": {k: two(sum(p * n for p, n in v) / sum(n for _, n in v)) for k, v in terms.items()}}
+
+
+def _run_js_many(cases):
+    script = """
+import { calculateAcademicStats } from './static/app/calc-engine.js';
+import { readFileSync } from 'node:fs';
+const cases = JSON.parse(readFileSync(0, 'utf8'));
+console.log(JSON.stringify(cases.map(([courses, rule]) => { const o = calculateAcademicStats(courses, { rule, programCredits: 130 }); return { cpa: o.cpa, creditsInGpa: o.creditsInGpa, debtCredits: o.debtCredits, semesters: o.semesters }; })));
+"""
+    proc = subprocess.run(["node", "--input-type=module", "-e", script], input=json.dumps(cases, ensure_ascii=False), capture_output=True, text=True, encoding="utf-8", check=True)
+    return json.loads(proc.stdout)
 
 
 if __name__ == "__main__":

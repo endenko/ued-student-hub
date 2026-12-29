@@ -55,6 +55,36 @@ words_limit = per_student(limiter, "30 per minute; 200 per hour", "ocr-words")
 hub.init_app(app, limiter)
 
 
+@app.after_request
+def _browser_guards(response):
+    """Không cho trang khác nhúng ứng dụng vào khung, không cho trình duyệt đoán kiểu tệp."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
+@app.before_request
+def _json_shape():
+    """Thân JSON phải là một đối tượng; dòng không phải đối tượng trong các danh sách thì bỏ qua, khỏi vỡ ở từng hàm tính."""
+    if not request.path.startswith("/api/") or request.path.startswith("/api/hub/") or not request.is_json:
+        return None
+    data = request.get_json(silent=True)
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        return jsonify(success=False, error="Dữ liệu gửi lên không hợp lệ."), 400
+    for key in ("schedule", "summary"):
+        if not isinstance(data.get(key, {}), dict):
+            data[key] = {}
+    for part in (data, data.get("schedule") or {}):
+        for key in ("courses", "classes", "exams", "items", "timetable", "weeks"):
+            if key in part:
+                rows = part[key] if isinstance(part[key], list) else []
+                part[key] = [r for r in rows if isinstance(r, dict)] if key != "weeks" else rows
+    return None
+
+
 @app.before_request
 def _ocr_switch():
     """OCR_ENABLED=0: máy chủ không nhận ảnh bảng điểm. Dùng khi chưa được phép lưu hay xử lý hồ sơ thật.

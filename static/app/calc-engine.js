@@ -399,6 +399,19 @@ export function nearestLetter(gpaVal, rule = 'qd1586') {
     return 'A';
 }
 
+/** "1-3, 5, 7–9" thành [1,2,3,5,7,8,9]. Trả null khi có chỗ không đọc được, để không lưu thiếu mà người dùng không hay. */
+export function parseNumberList(text, max) {
+    const out = new Set();
+    for (const part of String(text || '').split(/[,;\s]+(?![-–—])/).filter(Boolean)) {
+        const m = part.replace(/\s+/g, '').match(/^(\d{1,2})(?:[-–—](\d{1,2}))?$/);
+        const from = m && Number(m[1]);
+        const to = m && Number(m[2] || m[1]);
+        if (!m || from < 1 || to > max || to < from) return null;
+        for (let n = from; n <= to; n += 1) out.add(n);
+    }
+    return [...out].sort((a, b) => a - b);
+}
+
 export function toMinutes(hhmm) {
     if (!hhmm || !String(hhmm).includes(':')) return null;
     const [h, m] = String(hhmm).split(':').map((x) => parseInt(x, 10));

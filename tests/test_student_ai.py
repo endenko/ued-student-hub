@@ -84,7 +84,7 @@ ROWS = [named(1, "Giải tích 1", "2025-2026", "1", 6.2, letter="C"), named(2, 
         named(3, "Lập trình Java", "2025-2026", "2", 8.2, 4, letter="B+"), named(4, "Nhập môn lập trình", "2025-2026", "1", 8.6, letter="A"),
         named(5, "Xác suất thống kê", "2026-2027", "1", None, status="in_progress"), named(6, "Tiếng Anh II", "2026-2027", "1", None, 4, status="in_progress"),
         named(7, "Đại số tuyến tính", "2025-2026", "1", 7.5, letter="B")]
-SEM = {"semesterId": "2026-2027__hk1", "semesterType": "1", "weekStartDate": "2026-09-07"}
+SEM = {"semesterId": "2026-2027__hk1", "semesterType": "1", "weekStartDate": "2026-09-07", "totalWeeks": 19}
 TABLE = [{"semesterId": SEM["semesterId"], "courseName": "Xác suất thống kê", "weekday": 3, "startTime": "08:50", "endTime": "11:40", "classroom": "D3-101", "studyWeeks": []}]
 EXAMS = [{"examId": "e1", "courseName": "Xác suất thống kê", "examDate": "2026-12-30", "startTime": "07:30", "classroom": "D5-104", "status": "upcoming"}]
 

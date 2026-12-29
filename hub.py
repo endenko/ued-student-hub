@@ -67,7 +67,7 @@ def status():
 def drl_create():
     data = _body()
     rubric = data.get("rubric")
-    if rubric not in RUBRIC_CAPS:
+    if not isinstance(rubric, str) or rubric not in RUBRIC_CAPS:
         raise HubError("Mẫu phiếu không hợp lệ.")
     doc = {
         "id": secrets.token_urlsafe(9), "kind": "drl", "status": "sent", "rubric": rubric,

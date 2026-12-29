@@ -8,6 +8,7 @@ import {
 } from '../calc-engine.js';
 import { examTargets } from './exam-target.js';
 import { combineParts, improveOptions, markOf, officialList, optionsOf, planForTarget, scholarship, whatIf } from './grade-insights.js';
+import { classesOn as classesOfDay } from './agenda.js';
 import { fold } from './knowledge.js';
 import { CUM_WARN, yearStanding } from './risk-engine.js';
 
@@ -116,11 +117,7 @@ function dayIn(q, now) {
     return at(diff + (/\b(tuan sau|tuan toi)\b/.test(q.s) && vnDayFromDate(now) <= day ? 7 : 0));
 }
 
-const classesOn = (d, day) => {
-    const wk = currentWeekNumber(d.semester?.weekStartDate, day);
-    return d.timetables.filter((t) => t.semesterId === d.semester?.semesterId && Number(t.weekday) === vnDayFromDate(day) && (!t.studyWeeks?.length || t.studyWeeks.includes(wk)))
-        .sort((a, b) => (toMinutes(a.startTime) || 0) - (toMinutes(b.startTime) || 0));
-};
+const classesOn = (d, day) => classesOfDay(day, d.timetables, d.semester);
 const classLine = (t) => `- ${t.startTime || ''} đến ${t.endTime || ''}: ${nameOf(t)}, phòng ${t.classroom || 'chưa có'}`;
 const examTime = (e) => new Date(`${e.examDate}T${e.startTime || '23:59'}`);
 const upcoming = (d) => d.exams.filter((e) => (e.status || 'upcoming') === 'upcoming' && examTime(e) >= d.now).sort((a, b) => examTime(a) - examTime(b));
