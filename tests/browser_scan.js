@@ -18,6 +18,8 @@ const file = (name) => path.join(IMAGES, name);
     const page = await ctx.newPage();
     const errors = [];
     page.setDefaultTimeout(60000);
+    const sent = [];
+    page.on('request', (r) => { if (/multipart/.test(r.headers()['content-type'] || '')) sent.push(r.url()); });
     page.on('pageerror', (e) => errors.push(e.message));
     const shot = (n, full = false) => page.screenshot({ path: `${OUT}/${n}.png`, fullPage: full });
     const rows = (store) => page.evaluate(async (s) => (await import('/static/app/db.js')).getAll(s), store);
@@ -39,10 +41,14 @@ const file = (name) => path.join(IMAGES, name);
     await page.waitForSelector('#btnStartOcr');
     await page.waitForTimeout(400);
     await shot('2-cat-anh');
-    const [request] = await Promise.all([page.waitForRequest((r) => r.url().endsWith('/api/ocr/jobs')), page.click('#btnStartOcr')]);
-    assert.equal(request.method(), 'POST');
-    await page.waitForFunction(() => /giây|lượt|gửi/.test(document.querySelector('#ocrProgress')?.textContent || ''));
-    await shot('3-dang-doc');
+    const [request] = await Promise.all([page.waitForRequest((r) => r.url().endsWith('/api/ocr/words')), page.click('#btnStartOcr').then(async () => {
+        await page.waitForFunction(() => /máy bạn|Đang đọc|Đang tải/.test(document.querySelector('#ocrProgress')?.textContent || ''));
+        await shot('3-dang-doc');
+    })]);
+    // Máy chủ chỉ nhận chữ và số đo, không nhận ảnh
+    assert.deepEqual(Object.keys(request.postDataJSON()).sort(), ['grid', 'mode', 'photo', 'words']);
+    assert.ok(request.postData().length < 200_000);
+    assert.equal(sent.length, 0, `Có ảnh gửi lên: ${sent}`);
     await page.waitForSelector('.review-table tbody tr');
     await fits('Bảng kiểm tra');
     await shot('4-kiem-tra', true);

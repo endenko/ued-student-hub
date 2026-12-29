@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Quét bộ ảnh do make.py dựng và đếm số ô đúng. Thêm --auto để thử chế độ tự nhận diện, --bad để in ô sai."""
+"""Quét bộ ảnh do make.py dựng và đếm số ô đúng. Thêm --auto để thử chế độ tự nhận diện, --bad để in ô sai.
+--phone chấm kết quả do phone.js quét trong trình duyệt thay vì quét ở đây."""
 import json
 import os
 import shutil
@@ -47,11 +48,20 @@ def main():
     only = [a for a in sys.argv[2:] if not a.startswith("--")]
     with open(os.path.join(folder, "index.json"), encoding="utf-8") as fh:
         index = json.load(fh)
+    phone = {}
+    if "--phone" in sys.argv:
+        with open(os.path.join(folder, "phone.json"), encoding="utf-8") as fh:
+            phone = json.load(fh)
+        index = [i for i in index if i["file"] in phone]
     table, times, wrong_kind = defaultdict(lambda: [0, 0]), [], []
     for item in index:
         if only and not any(o in item["file"] for o in only):
             continue
-        result, took = scan(os.path.join(folder, item["file"]), "auto" if auto else item["kind"])
+        if phone:
+            result = phone[item["file"]]
+            took = result["took"]
+        else:
+            result, took = scan(os.path.join(folder, item["file"]), "auto" if auto else item["kind"])
         times.append(took)
         if auto and result.get("mode") != item["kind"]:
             wrong_kind.append(f"{item['file']}: {result.get('mode')}")

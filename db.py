@@ -25,6 +25,7 @@ import functools
 import os
 import re
 import threading
+import time
 from collections import Counter, defaultdict
 from urllib.parse import urlparse
 
@@ -286,6 +287,12 @@ def get_mongo_uri() -> str:
     return (os.environ.get("MONGODB_URI") or os.environ.get("MONGO_URI") or "").strip()
 
 
+def tls_options(uri: str) -> dict:
+    """Atlas luôn dùng TLS; MongoDB tự dựng cùng mạng nội bộ thì theo tham số trong URI."""
+    secure = uri.startswith("mongodb+srv://") or re.search(r"[?&](tls|ssl)=true", uri, re.I)
+    return {"tlsCAFile": certifi.where()} if secure else {}
+
+
 def get_db_name(uri: str = "") -> str:
     env_name = (os.environ.get("MONGODB_DB_NAME") or "").strip()
     if env_name:
@@ -333,16 +340,14 @@ def connect_mongo(uri: str | None = None, db_name: str | None = None, force_reco
         if resolved_uri:
             allow_fallback = os.environ.get("MONGODB_ALLOW_FALLBACK", "0") == "1"
             try:
-                # Atlas luôn dùng TLS; MongoDB tự dựng cùng mạng nội bộ thì theo tham số trong URI.
-                secure = resolved_uri.startswith("mongodb+srv://") or re.search(r"[?&](tls|ssl)=true", resolved_uri, re.I)
-                options = dict(tlsCAFile=certifi.where(),) if secure else {}
+                options = tls_options(resolved_uri)
                 client = pymongo.MongoClient(
                     resolved_uri,
                     **options,
                     serverSelectionTimeoutMS=5000,
                     connectTimeoutMS=5000,
                     # Mỗi tiến trình một nhóm kết nối; đủ cho số luồng của nó mà không vượt trần của Atlas.
-                    maxPoolSize=int(os.environ.get("MONGODB_POOL", "40")),
+                    maxPoolSize=int(os.environ.get("MONGODB_POOL", "10" if os.environ.get("VERCEL") else "40")),
                     minPoolSize=1,
                     maxIdleTimeMS=120000,
                     waitQueueTimeoutMS=5000,
@@ -540,6 +545,43 @@ def seed_from_csv(csv_path: str = SEED_CSV, ued_csv: str = UED_CSV) -> int:
     total = len(dm_docs)
     print(f"[db] Seed ({_backend}): {n_hp} dòng học phần UED ({len(hp_docs)} unique), {total} môn vào MongoDB db='{_db_name}'")
     return total
+
+
+def ensure_catalog(wait: float = 20) -> None:
+    """Nạp danh mục môn khi MongoDB còn trống, chỉ một tiến trình làm.
+
+    Máy chủ kiểu Vercel mở nhiều bản cùng lúc trên một MongoDB mới tinh. Bản nào giành được
+    khóa thì nạp, các bản khác chờ; bản nạp chết giữa chừng thì bản khác nạp lại.
+    """
+    global _cache
+    if _backend != "mongodb_atlas":
+        if not all_subjects():
+            seed_from_csv()
+        return
+    from pymongo.errors import DuplicateKeyError
+    locks = _mongo_db["app_locks"]
+    if get_collection("danh_muc_mon").count_documents({}, limit=1) and not locks.find_one({"_id": "catalog"}):
+        return
+    deadline = time.time() + wait
+    while True:
+        try:
+            claim = locks.update_one({"_id": "catalog", "until": {"$lt": time.time()}},
+                                     {"$set": {"until": time.time() + 60}}, upsert=True)
+        except DuplicateKeyError:  # bản khác đang nạp
+            if time.time() > deadline:
+                raise RuntimeError("Danh mục môn đang được nạp, thử lại sau ít giây.")
+            time.sleep(.3)
+            if locks.find_one({"_id": "catalog"}) is None:
+                _cache = None
+                return
+            continue
+        try:
+            # Khóa cũ bị bỏ lại nghĩa là lần nạp trước dở dang, phải nạp lại dù đã có vài dòng.
+            if claim.upserted_id is None or not get_collection("danh_muc_mon").count_documents({}, limit=1):
+                seed_from_csv()
+        finally:
+            locks.delete_one({"_id": "catalog"})
+        return
 
 
 # ========================================================

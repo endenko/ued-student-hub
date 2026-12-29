@@ -9,8 +9,11 @@ import {
     getProfile, putItem, uid,
 } from '../db.js';
 import { PERIODS, letterFromScore10, ruleForCohort } from '../calc-engine.js';
+import { pastedRows, readSchedule } from '../hub/schedule-paste.js';
+import { parseXlsx } from '../hub/table-file.js';
 import { mountImageEditor, shrinkForUpload } from '../image-editor.js';
-import { attachCourseAutocomplete, esc, icon, renderIcons, semesterFullLabel, toast } from '../ui.js';
+import { CannotScanHere, canScanHere, readerSaved, scanHere } from '../scan.js';
+import { attachCourseAutocomplete, confirmDialog, esc, icon, renderIcons, semesterFullLabel, toast } from '../ui.js';
 
 const OCR_MODES = [
     { id: 'auto', endpoint: '/api/ocr/auto', title: 'Tự nhận loại ảnh', desc: 'App tự biết đó là thời khóa biểu, lịch thi hay bảng điểm.', ic: 'sparkles' },
@@ -89,6 +92,17 @@ function markReviewTable(body, mode) {
         check();
     });
 }
+
+/** Máy đã thử mà không đọc nổi, và người dùng đã đồng ý gửi ảnh: nhớ tới khi đóng app. */
+let cannotHere = false;
+let serverAllowed = false;
+
+const OTHER_WAY = {
+    computer: 'Vào Kết quả học tập, bấm Nhập điểm rồi dán bảng điểm chép từ QLHT hoặc chọn tệp Excel.',
+    timetable: 'Chọn loại ảnh Thời khóa biểu rồi bấm Dán bảng từ QLHT để nhập thời khóa biểu không cần ảnh.',
+    auto: 'Thời khóa biểu và lịch thi: chọn đúng loại ảnh rồi bấm Dán bảng từ QLHT. Bảng điểm: vào Kết quả học tập, bấm Nhập điểm.',
+    exam: 'Chọn loại ảnh Lịch thi rồi bấm Dán bảng từ QLHT để nhập lịch thi không cần ảnh.',
+};
 
 export async function renderOcrCenter(container, navigate, params = {}) {
     const [semesters, profile] = await Promise.all([getAll('semesters'), getProfile()]);
@@ -207,6 +221,36 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         };
     }
 
+    /** Không có ảnh, hay máy không quét được: chép bảng từ QLHT rồi dán. */
+    function addPaste(stage) {
+        const kind = state.mode, title = kind === 'exam' ? 'lịch thi' : 'thời khóa biểu';
+        const box = document.createElement('details');
+        box.className = 'card';
+        box.style.marginTop = '14px';
+        box.innerHTML = `<summary style="cursor:pointer;font-weight:700">Dán bảng từ QLHT, không cần ảnh</summary>
+            <p class="small muted">Mở ${title} trên QLHT, bôi đen cả bảng, chép rồi dán vào đây. Có tệp Excel thì chọn tệp. Máy bạn tự đọc, không gửi đi đâu.</p>
+            <textarea class="textarea" rows="5" aria-label="Bảng ${title} đã chép"></textarea>
+            <div class="row" style="margin-top:10px"><button type="button" class="btn btn-primary">Đọc bảng</button>
+            <label class="btn btn-soft">${icon('upload')} Chọn tệp .xlsx, .csv<input type="file" accept=".xlsx,.csv,.txt" hidden></label></div>
+            <p class="small" role="alert" style="color:var(--red,#c0392b);margin:10px 0 0"></p>`;
+        stage.append(box);
+        renderIcons(box);
+        const use = async (rows) => {
+            const json = readSchedule(rows, kind);
+            if (!json.rows.length) { box.querySelector('[role=alert]').textContent = `Chưa thấy môn nào. Hãy chép cả bảng ${title}, gồm cột mã học phần.`; return; }
+            const h = await hydrateResult(json, kind);
+            Object.assign(state, { result: json, resolvedMode: kind, targetSemesterId: h.targetSemId, editedRows: h.editedRows, editedSummary: null, rawFile: null, processedFile: null, error: '', step: 'review' });
+            paint();
+        };
+        box.querySelector('button').onclick = () => use(pastedRows(box.querySelector('textarea').value));
+        box.querySelector('input').onchange = async ({ target }) => {
+            const [file] = target.files;
+            if (!file) return;
+            try { await use(/\.xlsx$/i.test(file.name) ? await parseXlsx(await file.arrayBuffer()) : pastedRows(await file.text())); } catch (e) { box.querySelector('[role=alert]').textContent = e.message; }
+            target.value = '';
+        };
+    }
+
     function progress(text) {
         const el=container.querySelector('#ocrProgress') || container.querySelector('#batchProgress');
         if (el) el.textContent=text;
@@ -254,12 +298,59 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         throw new Error('Quét ảnh quá thời gian chờ. Hãy thử lại.');
     }
 
+    /** Đọc ngay trên máy trước. Máy không làm được thì hỏi rồi mới gửi ảnh cho máy chủ. */
     async function callOcrApi(file, requestedMode) {
-        if (!navigator.onLine) throw new Error('Quét ảnh cần mạng. Bạn có thể nhập tay tại Lịch học hoặc Lịch thi.');
-        if (['https://d36qno8kvkjnnn.cloudfront.net', 'https://uedcalculategrade.id.vn'].includes(location.origin)) {
-            return cloudOcr(file, requestedMode === 'transcript' ? state.sourceMode || 'computer' : requestedMode);
-        }
+        if (!navigator.onLine) throw new Error('Quét ảnh cần mạng để đối chiếu mã môn. Bạn có thể nhập tay tại Lịch học hoặc Lịch thi.');
         const mode = requestedMode === 'transcript' ? state.sourceMode || 'computer' : requestedMode;
+        if (['https://d36qno8kvkjnnn.cloudfront.net', 'https://uedcalculategrade.id.vn'].includes(location.origin)) return cloudOcr(file, mode);
+        const options = await fetch('/api/ocr/options').then((r) => (r.ok ? r.json() : null)).catch(() => null) || { server: 'off', phone: true };
+        if (options.phone && !cannotHere && canScanHere()) {
+            const awake = await navigator.wakeLock?.request('screen').catch(() => null); // máy yếu đọc lâu, đừng tắt màn hình
+            try {
+                return await scanHere(file, mode, readingText());
+            } catch (error) {
+                if (!(error instanceof CannotScanHere)) throw error;
+                console.warn('[scan]', error.message);
+                if (/tải|fetch|network|load failed/i.test(error.message)) throw new Error('Chưa tải xong bộ đọc ảnh. Kiểm tra mạng rồi quét lại, lần sau sẽ không phải tải nữa.');
+                cannotHere = true;
+            } finally {
+                awake?.release().catch(() => {});
+            }
+        }
+        if (options.server === 'off') throw new Error(`Máy này không tự đọc được ảnh. ${OTHER_WAY[mode] || OTHER_WAY.computer}`);
+        serverAllowed ||= await confirmDialog('Nhờ máy chủ đọc ảnh?', 'Máy này không tự đọc được ảnh. Nếu bạn đồng ý, ảnh được gửi lên máy chủ để đọc rồi xóa ngay.', 'Gửi ảnh');
+        if (!serverAllowed) throw new Error(`Ảnh chưa được gửi đi. ${OTHER_WAY[mode] || OTHER_WAY.computer}`);
+        return options.server === 'direct' ? sendAndWait(file, mode) : queueOnServer(file, mode);
+    }
+
+    /** Câu báo tiến độ khi máy tự đọc. */
+    function readingText() {
+        const started = Date.now();
+        return (stage, share) => {
+            const waited = Math.round((Date.now() - started) / 1000), done = Math.round(share * 100);
+            progress({
+                load: `Đang tải bộ đọc ảnh, chỉ lần đầu · ${done}%`,
+                start: 'Đang mở bộ đọc ảnh…',
+                prepare: 'Đang nắn thẳng và chỉnh sáng…',
+                read: done ? `Đang đọc chữ trên máy bạn · ${done}% · ${waited} giây` : 'Đang tìm các dòng chữ…',
+                table: 'Đang xếp thành bảng…',
+            }[stage]);
+        };
+    }
+
+    async function sendAndWait(file, mode) {
+        progress('Máy chủ đang đọc ảnh, khoảng 10 giây…');
+        const fd = new FormData();
+        fd.append('file_anh', await shrinkForUpload(file, 4_000_000)); // Vercel nhận tối đa 4,5 MB
+        fd.append('mode', mode);
+        const res = await fetch('/api/ocr/scan', { method: 'POST', body: fd, signal: AbortSignal.timeout(60000) })
+            .catch(() => { throw new Error('Không gửi được ảnh. Kiểm tra mạng rồi quét lại.'); });
+        const json = await res.json().catch(() => ({}));
+        if (!json.success) throw new Error(json.error || 'Chưa đọc được ảnh này. Hãy thử ảnh rõ hơn.');
+        return json;
+    }
+
+    async function queueOnServer(file, mode) {
         progress('Đang gửi ảnh…');
         const fd = new FormData();
         fd.append('file_anh', await shrinkForUpload(file));
@@ -760,11 +851,16 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                     </div>
                     <div class="warn-strip" style="margin-top:14px;">
                         ${icon('info')}
-                        <span>Ảnh được gửi lên máy chủ để đọc và xóa ngay khi đọc xong. Kết quả chỉ nằm trên máy của bạn.</span>
+                        <span id="scanWhere">${canScanHere() && !cannotHere
+                            ? 'Máy bạn tự đọc ảnh, ảnh không gửi đi đâu. Chỉ chữ trong ảnh được gửi lên để đối chiếu mã môn, máy chủ không lưu lại.'
+                            : 'Máy này không tự đọc được ảnh. App sẽ hỏi bạn trước khi gửi ảnh cho máy chủ đọc.'}</span>
                     </div>
                 </div>
             `;
             renderIcons(stage);
+            if (canScanHere() && !cannotHere) readerSaved().then((saved) => {
+                if (!saved) stage.querySelector('#scanWhere')?.append(' Lần đầu cần tải bộ đọc ảnh khoảng 20 MB, nên dùng Wi-Fi.');
+            });
 
             const handleFiles = (fileList) => {
                 const files = Array.from(fileList || []).filter(Boolean);
@@ -789,6 +885,8 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 dz.classList.remove('drag');
                 handleFiles(e.dataTransfer.files);
             };
+
+            if (['timetable', 'exam'].includes(state.mode)) addPaste(stage);
 
             // Render OCR Scan History (ocr_jobs)
             getAll('ocr_jobs').then((jobs) => {

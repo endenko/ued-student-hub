@@ -119,7 +119,7 @@ npm run build:www && node tests/browser_app_shell.js
 
 ## Triển khai
 
-- **Vercel (Python Serverless, RapidOCR ONNX nhẹ)**: `vercel --prod` (dùng `requirements.txt` + `vercel.json` + `.vercelignore`).
+- **Vercel và MongoDB Atlas miễn phí**: xem [deploy/vercel](deploy/vercel/README.md). Ảnh QLHT được đọc ngay trên điện thoại, máy chủ chỉ xếp chữ thành bảng.
 - **Docker / Cloud Run / Hugging Face Spaces (Full PaddleOCR + VietOCR)**: `docker build -t uedcalculate . && docker run -p 7860:7860 uedcalculate`.
 - **Rẻ nhất (Lightsail hoặc VPS Việt Nam, một lệnh cài)**: xem `deploy/vps/README.md`.
 - **AWS (một máy EC2, đặt được ở Hà Nội)**: xem `deploy/aws/hub/README.md`.

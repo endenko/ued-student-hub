@@ -14,6 +14,8 @@ from flask import Blueprint, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
+import db
+
 IP_FACTOR = max(1, int(os.environ.get("RATE_LIMIT_IP_FACTOR", "1500")))
 _DEVICE = re.compile(r"[A-Za-z0-9-]{16,64}")
 
@@ -34,10 +36,16 @@ def _wide(rule: str) -> str:
 
 def make_limiter(app) -> Limiter:
     # Nhiều tiến trình phải đếm chung ở Redis. Redis hỏng thì mỗi tiến trình tự đếm, web vẫn chạy.
-    uri = os.environ.get("RATE_LIMIT_STORAGE", "memory://")
+    # Vercel mở nhiều bản chạy song song và không có Redis, nên đếm chung trong MongoDB đang dùng.
+    uri = os.environ.get("RATE_LIMIT_STORAGE") or (os.environ.get("VERCEL") and db.get_mongo_uri()) or "memory://"
     shared = uri != "memory://"
-    return Limiter(key_func=client_key, app=app, default_limits=[], storage_uri=uri,
-                   storage_options={"socket_connect_timeout": 1, "socket_timeout": 1} if shared else {},
+    options = {}
+    if uri.startswith("mongodb"):
+        options = {"database_name": db.get_db_name(uri), "counter_collection_name": "rate_counters", "window_collection_name": "rate_windows",
+                   "serverSelectionTimeoutMS": 2000, "socketTimeoutMS": 2000, "maxPoolSize": 5, **db.tls_options(uri)}
+    elif shared:
+        options = {"socket_connect_timeout": 1, "socket_timeout": 1}
+    return Limiter(key_func=client_key, app=app, default_limits=[], storage_uri=uri, storage_options=options,
                    in_memory_fallback_enabled=shared, swallow_errors=shared)
 
 

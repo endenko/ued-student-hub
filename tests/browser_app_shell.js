@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 
 const BASE = process.env.BASE || 'http://localhost:5055';
 const ORIGIN = JSON.parse(/UED_ORIGIN = (".*?")/.exec(fs.readFileSync('www/index.html', 'utf8'))[1]);
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
 
 (async () => {
     const server = http.createServer((req, res) => {
@@ -53,6 +53,15 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
     await page.evaluate(() => { location.hash = '#staff'; });
     await page.click('#sample');
     await page.waitForFunction(() => window.calls.some((c) => c[0] === 'save' && c[3] > 100));
+    // Quét ảnh bằng bộ đọc nằm sẵn trong app: không tải thêm gì, chỉ chữ được gửi đi. IMAGES là thư mục ảnh của tests/ocr_bench/make.py
+    if (process.env.IMAGES) {
+        await page.evaluate(() => { location.hash = '#ocr'; });
+        await page.setInputFiles('#fileGallery', path.join(process.env.IMAGES, 'exam0-zalo.jpg'));
+        const [sent] = await Promise.all([page.waitForRequest((r) => r.url() === `${ORIGIN}/api/ocr/words`, { timeout: 60000 }), page.click('#btnStartOcr')]);
+        assert.ok(sent.postDataJSON().words.length > 20);
+        await page.waitForSelector('.review-table [data-f="iso_date"]');
+        assert.equal(await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('ued-scan')).length), 0);
+    }
     assert.deepEqual(errors, []);
     await browser.close();
     server.close();

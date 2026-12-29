@@ -767,7 +767,7 @@ def _timetable_columns(image, top, bottom, numbers, centres, reach):
 
     def fit(start, end, count, ink):
         """Chia đoạn thành `count` ô. Vạch kẻ nằm ở mép ô, chữ số và dấu x nằm giữa ô, chia sai thì hai thứ lẫn nhau."""
-        best = (-1e9, None)
+        best, chosen = (-1e9, None), -1e9
         # Cột có hai chữ số (từ 10) thường rộng hơn cột một chữ số một chút.
         for wider in (1, 1.05, 1.1, 1.15, 1.2, 1.3) if count > 9 else (1,):
             step = (end - start) / (min(count, 9) + max(0, count - 9) * wider)
@@ -777,9 +777,12 @@ def _timetable_columns(image, top, bottom, numbers, centres, reach):
             if ink is not None:
                 dark = lambda x: ink[max(0, int(x - step * .18)):int(x + step * .18) + 1].mean()
                 value += 60 * float(np.mean([dark(x) for x in middle]) - np.mean([dark(x) for x in inner]))
-            if value > best[0]:
-                near = [min(lines, key=lambda x: abs(x - want)) for want in grid]
-                best = (value, [n if abs(n - want) < step * .15 else want for n, want in zip(near, grid)])
+            near = [min(lines, key=lambda x: abs(x - want)) for want in grid]
+            snapped = [abs(n - want) < step * .15 for n, want in zip(near, grid)]
+            # Hai cách chia gần ngang điểm thì lấy cách khớp nhiều vạch thật hơn.
+            if value + 30 * float(np.mean(snapped)) > chosen:
+                chosen = value + 30 * float(np.mean(snapped))
+                best = (value, [n if ok else want for n, want, ok in zip(near, grid, snapped)])
         return best
 
     usual = float(np.median(sorted((peak(x) for x in lines), reverse=True)[:24]))
@@ -844,25 +847,72 @@ def _marked_cells(gray, centres, columns, reach):
     return on, clear
 
 
-def parse_portal_grid(path, words, mode):
-    """Decode blue portal tables before falling back to generic OCR boxes."""
+def measure_portal_grid(image, words, mode="timetable"):
+    """Đo bảng QLHT trên ảnh: dòng tiêu đề, các cột và ô nào có dấu x. None nếu không phải bảng xanh của cổng.
+
+    Bước này cần ảnh nên điện thoại tự làm được bằng public/scan/grid.js; sửa bên này thì sửa cả bên kia.
+    """
     import cv2
     import numpy as np
 
-    image = cv2.imread(path)
     if image is None or image.shape[1] < 1200 or image.shape[1] < image.shape[0]:
         return None
     blue = cv2.subtract(image[:, :, 0], image[:, :, 2]) > 55
     width = image.shape[1]
-    anchors = sorted((w for w in words if re.fullmatch(r"\d{8}", _text(w))
-                      and w["x"] < width * .25), key=lambda w: w["y"])
+    anchors = _grid_anchors(words, width)
     if not anchors:
         return None
     top = int(anchors[0]["y"])
     bands = np.flatnonzero(blue[:top].mean(axis=1) > .72)
     if not len(bands):
         return None
-    bottom = int(bands[-1])
+    # Bảng xanh thứ hai (nếu có) liệt kê các môn khoa tự xếp lịch thi.
+    later = np.flatnonzero(blue[top:].mean(axis=1) > .72)
+    facts = dict(width=width, bottom=int(bands[-1]), stop=top + int(later[0]) if len(later) else len(blue), cols=None)
+    if mode != "timetable":
+        return facts
+
+    # Thời khóa biểu: dòng tiêu đề cuối có 6 cột mô tả, 15 tiết, giảng viên, phòng, rồi mỗi tuần một ô.
+    scale = width / 1780
+    cols, sure = None, True
+    for y in reversed(bands[-6:]):
+        edges = np.flatnonzero(np.diff(np.r_[False, blue[y], False])).reshape(-1, 2)
+        runs = [(int(a), int(b)) for a, b in edges if b-a > 6*scale]
+        if 30 <= len(runs) <= 53 and runs[4][1]-runs[4][0] > width*.15 and runs[21][1]-runs[21][0] > width*.04:
+            cols = runs
+            break
+    centres = [w["y"] for w in anchors]
+    pitch = _row_pitch(centres, scale)
+    if cols is None:
+        high = int(bands[-1])
+        tall = max(8, int(pitch*.62))
+        numbers = [(int(_text(w)), w["x"]) for w in _explode(words)
+                   if high-1.6*tall < w["y"] <= high+3 and re.fullmatch(r"[1-9]|[12]\d|30", _text(w))]
+        found = _timetable_columns(image, max(0, high-tall), max(1, high-2), numbers, centres, pitch*.3)
+        if not found:
+            return facts
+        cols, sure = found
+    marks, clear = _marked_cells(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), centres, cols[6:21] + cols[23:], pitch*.3)
+    facts.update(cols=cols, marks=[[i for i, hit in enumerate(row, 1) if hit] for row in marks], clear=bool(clear and sure))
+    return facts
+
+
+def _grid_anchors(words, width):
+    return sorted((w for w in words if re.fullmatch(r"\d{8}", _text(w)) and w["x"] < width * .25), key=lambda w: w["y"])
+
+
+def _row_pitch(centres, scale):
+    return min((b-a for a, b in zip(centres, centres[1:]) if b-a > 6), default=20*scale)
+
+
+def parse_portal_grid(grid, words, mode):
+    """Decode blue portal tables before falling back to generic OCR boxes. `grid` lấy từ measure_portal_grid."""
+    if not grid:
+        return None
+    width, bottom = grid["width"], grid["bottom"]
+    anchors = _grid_anchors(words, width)
+    if not anchors:
+        return None
     scale = width / 1780
     rows = []
     nam, ky = _term_from_blob(_blob(words))
@@ -873,36 +923,18 @@ def parse_portal_grid(path, words, mode):
         return " ".join(_text(w) for w in sorted(line, key=lambda w: w["x"]) if left <= w["x"] < right)
 
     if mode == "timetable":
-        # Dòng tiêu đề cuối: 6 cột mô tả, 15 tiết, giảng viên, phòng, rồi mỗi tuần một ô.
-        cols, sure = None, True
-        for y in reversed(bands[-6:]):
-            edges = np.flatnonzero(np.diff(np.r_[False, blue[y], False])).reshape(-1, 2)
-            runs = [(int(a), int(b)) for a, b in edges if b-a > 6*scale]
-            if 30 <= len(runs) <= 53 and runs[4][1]-runs[4][0] > width*.15 and runs[21][1]-runs[21][0] > width*.04:
-                cols = runs
-                break
-        centres = [w["y"] for w in anchors]
-        pitch = min((b-a for a, b in zip(centres, centres[1:]) if b-a > 6), default=20*scale)
-        if cols is None:
-            high = int(bands[-1])
-            tall = max(8, int(pitch*.62))
-            numbers = [(int(_text(w)), w["x"]) for w in _explode(words)
-                       if high-1.6*tall < w["y"] <= high+3 and re.fullmatch(r"[1-9]|[12]\d|30", _text(w))]
-            found = _timetable_columns(image, max(0, high-tall), max(1, high-2), numbers, centres, pitch*.3)
-            if not found:
-                return None
-            cols, sure = found
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        cols = grid["cols"]
+        if not cols or len(grid["marks"]) != len(anchors):
+            return None
+        pitch = _row_pitch([w["y"] for w in anchors], scale)
         date = re.search(r"\b(\d{2})[-/. ](\d{2})[-/. ](\d{4})\b", " ".join(map(_text, words)))
         result["week_start"] = _iso_date("-".join(date.groups())) if date else ""
-        marks, clear = _marked_cells(gray, centres, cols[6:21] + cols[23:], pitch*.3)
-        clear = clear and sure
+        clear = grid["clear"]
         if not clear:
             result["warnings"].append("Dấu x trong ảnh khá mờ. Hãy kiểm tra kỹ tiết và tuần của từng môn.")
-        for anchor, row_marks in zip(anchors, marks):
+        for anchor, on in zip(anchors, grid["marks"]):
             line = [w for w in words if abs(w["y"]-anchor["y"]) < pitch*.45]
             day = _day(cell(*cols[0]))
-            on = [i for i, hit in enumerate(row_marks, 1) if hit]
             periods, weeks = [i for i in on if i <= 15], [i-15 for i in on if i > 15]
             missing = [name for name, ok in (("thứ", day), ("tiết học", periods), ("tuần học", weeks)) if not ok]
             for start, end, span in period_span(periods) or [("", "", [])]:
@@ -913,9 +945,7 @@ def parse_portal_grid(path, words, mode):
                                  start=start, end=end, confidence=75 if clear and not missing else 55,
                                  validation_status="needs_review", missing_fields=missing))
     elif mode == "exam":
-        # The second blue table lists faculty-arranged courses without dates.
-        later = np.flatnonzero(blue[top:].mean(axis=1) > .72)
-        stop = top + int(later[0]) if len(later) else len(blue)
+        stop = grid["stop"]
         if not any("nhom" in normalize(_text(w)) for w in words if bottom-45*scale < w["y"] <= bottom):
             return None
         group_lines = sorted((w for w in words if bottom < w["y"] < stop and

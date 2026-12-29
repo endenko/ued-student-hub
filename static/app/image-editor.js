@@ -8,7 +8,7 @@ import { esc, icon, renderIcons } from './ui.js';
 export const SEND_SIDE = 3200;
 
 /** Thu nhỏ ảnh lớn ngay trên máy để gửi nhanh. Ảnh trình duyệt không mở được (HEIC) thì gửi nguyên. */
-export async function shrinkForUpload(file) {
+export async function shrinkForUpload(file, limit = Infinity) {
     if (file.size < 1.5 * 1024 * 1024) return file;
     try {
         const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -18,7 +18,11 @@ export async function shrinkForUpload(file) {
         canvas.height = Math.round(bitmap.height * scale);
         canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
         bitmap.close();
-        const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.92));
+        let blob;
+        for (const quality of [0.92, 0.8, 0.65]) {
+            blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality));
+            if (!blob || blob.size < limit) break;
+        }
         return blob && blob.size < file.size ? new File([blob], 'anh.jpg', { type: 'image/jpeg' }) : file;
     } catch {
         return file;

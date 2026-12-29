@@ -1,0 +1,103 @@
+/* Đọc ảnh bảng điểm, lịch học, lịch thi ngay trên máy sinh viên. Ảnh không rời khỏi máy.
+ * Nhận {id, rgba, width, height, photo, plain}, trả {id, words, grid, width, height}. */
+/* global cv, ort, Prepare, Reader, Grid */
+const VERSION = new URL(self.location).searchParams.get('v') || '1';
+const BUNDLED = self.location.search.includes('bundled'); // nằm sẵn trong app thì không cần lưu thêm bản nữa
+const STORE = `ued-scan-${VERSION}`;
+const PARTS = { 'opencv.wasm': 7985650, 'ort-wasm-simd-threaded.wasm': 14848852, 'det.onnx': 4819576, 'rec.onnx': 7904513 };
+const TOTAL = Object.values(PARTS).reduce((a, b) => a + b, 0);
+const say = (id, stage, share) => self.postMessage({ id, stage, share });
+
+/** Tải một tệp, giữ lại trên máy cho lần sau. */
+async function load(name, onBytes) {
+    const url = new URL(name, self.location).href;
+    const cache = BUNDLED ? null : await self.caches?.open(STORE).catch(() => null);
+    const kept = await cache?.match(url).catch(() => null);
+    if (kept) {
+        const data = new Uint8Array(await kept.arrayBuffer());
+        if (data.length === PARTS[name]) { onBytes(data.length); return data; }
+    }
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`tải ${name}: ${res.status}`);
+    const data = new Uint8Array(PARTS[name]);
+    let at = 0;
+    for (const reader = res.body.getReader(); ;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (at + value.length > data.length) throw new Error(`${name} không đúng cỡ`);
+        data.set(value, at);
+        at += value.length;
+        onBytes(value.length);
+    }
+    if (at !== data.length) throw new Error(`${name} tải thiếu`);
+    await cache?.put(url, new Response(data, { headers: { 'Content-Type': 'application/octet-stream' } })).catch(() => {});
+    return data;
+}
+
+function startOpenCv(wasmBinary) {
+    return new Promise((resolve, reject) => {
+        self.cvOptions = {
+            wasmBinary,
+            // Biến cv tự có hàm then nên không được đưa qua await: gỡ ra trước.
+            onRuntimeInitialized() { delete self.cv.then; resolve(); },
+            onAbort: reject,
+        };
+        importScripts('opencv.js');
+    });
+}
+
+/* Bộ đọc xin giữ chỗ tới 4 GB bộ nhớ, một số iPhone từ chối ngay dù thực tế chỉ dùng vài trăm MB: xin ít dần. */
+const Memory = WebAssembly.Memory;
+WebAssembly.Memory = function (want) {
+    for (let most = want.maximum; ; most = Math.floor(most / 2)) {
+        try { return new Memory({ ...want, maximum: most }); } catch (error) { if (!(most / 2 >= 8192)) throw error; }
+    }
+};
+WebAssembly.Memory.prototype = Memory.prototype;
+
+let ready;
+async function prepare(id) {
+    let got = 0;
+    const onBytes = (n) => { got += n; say(id, 'load', got / TOTAL); };
+    const [cvWasm, ortWasm, det, rec, letters] = await Promise.all([
+        ...Object.keys(PARTS).map((name) => load(name, onBytes)),
+        fetch(new URL(`letters.json?v=${VERSION}`, self.location)).then((r) => r.json()),
+    ]);
+    say(id, 'start', 0);
+    await startOpenCv(cvWasm);
+    importScripts('ort.wasm.min.js', `prepare.js?v=${VERSION}`, `reader.js?v=${VERSION}`, `grid.js?v=${VERSION}`);
+    ort.env.wasm.wasmBinary = ortWasm.buffer;
+    ort.env.wasm.wasmPaths = new URL('.', self.location).href;
+    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) : 1;
+    const options = { executionProviders: ['wasm'], graphOptimizationLevel: 'all', enableCpuMemArena: false, enableMemPattern: false };
+    return { det: await ort.InferenceSession.create(det, options), rec: await ort.InferenceSession.create(rec, options), letters };
+}
+
+let queue = Promise.resolve();
+self.onmessage = ({ data }) => {
+    queue = queue.then(async () => {
+        const { id, rgba, width, height, photo, plain } = data;
+        const times = {}, clock = (name, from) => { times[name] = Math.round(performance.now() - from); };
+        try {
+            let t = performance.now();
+            const models = await (ready ||= prepare(id));
+            clock('load', t);
+            say(id, 'prepare', 0);
+            t = performance.now();
+            const page = Prepare.run(new Uint8Array(rgba), width, height, photo, plain);
+            clock('prepare', t);
+            t = performance.now();
+            say(id, 'read', 0);
+            const words = await Reader.read(models, page, (share) => say(id, 'read', share));
+            clock('read', t);
+            t = performance.now();
+            const grid = Grid.measure(page, words);
+            clock('grid', t);
+            self.postMessage({ id, words, grid, width: page.cols, height: page.rows, times });
+            page.delete();
+        } catch (error) {
+            ready = null;
+            self.postMessage({ id, error: String(error?.message || error) });
+        }
+    });
+};

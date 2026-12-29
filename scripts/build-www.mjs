@@ -8,6 +8,7 @@ if (!/^https:\/\/[\w.-]+(:\d+)?$/.test(origin)) throw Error('UED_ORIGIN phải l
 await rm('www', { recursive: true, force: true });
 await mkdir('www/native', { recursive: true });
 await cp('static', 'www/static', { recursive: true });
+await cp('public/scan', 'www/scan', { recursive: true }); // bộ đọc ảnh nằm sẵn trong app, khỏi tải lần đầu
 await cp('node_modules/@capacitor/core/dist/capacitor.js', 'www/native/capacitor.js');
 await cp('node_modules/@capacitor/local-notifications/dist/plugin.js', 'www/native/local-notifications.js');
 await cp('scripts/native-bridge.js', 'www/native/bridge.js');

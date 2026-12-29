@@ -45,6 +45,7 @@ def test_course_pagination_and_profiles():
 
 
 def test_grid_with_repeated_subject_and_exception_week(tmp_path):
+    import cv2
     from PIL import Image, ImageDraw
     image = Image.new("RGB", (1780, 180), "white")
     draw = ImageDraw.Draw(image)
@@ -62,7 +63,7 @@ def test_grid_with_repeated_subject_and_exception_week(tmp_path):
             draw.text((cells[i]-3,y-5),"x",fill="black")
     file = str(tmp_path/"grid.png")
     image.save(file)
-    result = schedule_ocr.parse_portal_grid(file, words, "timetable")
+    result = schedule_ocr.parse_portal_grid(schedule_ocr.measure_portal_grid(cv2.imread(file), words), words, "timetable")
     assert result["week_start"] == "2026-12-28"
     assert [(r["phong"],r["tuan"],r["start"],r["end"]) for r in result["rows"]] == [
         ("A5-404A",[1],"09:40","12:15"),("B1.102",[11],"09:40","12:15")]

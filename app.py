@@ -51,14 +51,19 @@ app.register_blueprint(api_v2)
 limiter = make_limiter(app)
 # One bucket for all OCR entry points so none can dodge the cap.
 ocr_limit = per_student(limiter, os.environ.get("OCR_RATE_LIMIT", "12 per minute; 60 per hour"), "ocr")
+words_limit = per_student(limiter, "30 per minute; 200 per hour", "ocr-words")
 hub.init_app(app, limiter)
 
 
 @app.before_request
 def _ocr_switch():
-    """OCR_ENABLED=0: máy chủ không nhận ảnh bảng điểm. Dùng khi chưa được phép lưu hay xử lý hồ sơ thật."""
-    if request.method == "POST" and os.environ.get("OCR_ENABLED", "1") == "0" and (
-            request.path.startswith("/api/ocr/") or request.path in ("/api/process_ocr", "/api/scan_detail_score")):
+    """OCR_ENABLED=0: máy chủ không nhận ảnh bảng điểm. Dùng khi chưa được phép lưu hay xử lý hồ sơ thật.
+
+    OCR_ENABLED=phone: điện thoại tự đọc ảnh, máy chủ chỉ nhận chữ đã đọc để xếp thành bảng."""
+    allowed = os.environ.get("OCR_ENABLED", "1")
+    if request.method == "POST" and allowed in ("0", "phone") and (
+            request.path.startswith("/api/ocr/") or request.path in ("/api/process_ocr", "/api/scan_detail_score")) and not (
+            allowed == "phone" and request.path == "/api/ocr/words"):
         return jsonify(success=False, error="Máy chủ này đang tắt quét ảnh. Bạn nhập tay hoặc nhập tệp giúp nhé."), 503
     return None
 
@@ -624,20 +629,29 @@ def parse_handwriting(lines):
 # ========================================================
 # 🚀 API ENDPOINTS
 # ========================================================
+# Chrome từ 137 cho trang này dùng nhiều nhân khi đọc ảnh, nhanh hơn gần ba lần. Trình duyệt khác bỏ qua dòng này.
+# Không dùng COEP vì nó chặn khung bản đồ OpenStreetMap.
+ISOLATED = {"Document-Isolation-Policy": "isolate-and-credentialless"}
+
+
 @app.route('/')
 def home():
-    return render_template('index.html')
+    page = Response(render_template('index.html'))
+    page.headers.update(ISOLATED)
+    return page
 
 
 @app.route('/health')
 def health():
     try:
-        ocr_queue.queue.ensure()
-        worker_alive = ocr_queue.queue.worker_alive()
+        # Trên Vercel không có hàng đợi: ảnh đọc ở máy sinh viên hoặc đọc ngay trong yêu cầu.
+        if not os.environ.get("VERCEL"):
+            ocr_queue.queue.ensure()
+        worker_alive = None if os.environ.get("VERCEL") else ocr_queue.queue.worker_alive()
     except Exception:
         app.logger.exception("OCR queue health check failed")
         worker_alive = False
-    if not worker_alive:
+    if worker_alive is False:
         app.logger.error("OCR queue consumer is not alive in pid %s", os.getpid())
     return jsonify({
         "success": True,
@@ -907,169 +921,152 @@ def _forget(*paths):
             pass
 
 
+OCR_MODES = {"examination": "exam", "grade-summary": "grade_summary", "components": "grade_summary", "transcript": "computer"}
+
+
+def _ocr_mode(mode):
+    mode = (mode or "computer").strip().lower()
+    return OCR_MODES.get(mode, mode)
+
+
+def _attach_detection(payload, expected_key, detection, auto_detected=False):
+    det_mode = detection.get("detected_mode") or expected_key
+    det_conf = int(detection.get("confidence") or 0)
+    payload["detectedMode"] = det_mode
+    payload["detectionConfidence"] = det_conf
+    payload["detectionReason"] = detection.get("reason") or ""
+    payload["autoDetected"] = auto_detected
+    if not auto_detected and det_mode != expected_key and det_conf >= 72:
+        payload["modeMismatch"] = True
+    return payload
+
+
+def _build_schedule_payload(target_mode, words, grid, engine, detection, auto_detected=False):
+    parsed = schedule_ocr.parse_portal_grid(grid, words, target_mode) or (schedule_ocr.parse_exam(words) if target_mode == "exam" else schedule_ocr.parse_timetable(words))
+    if parsed.get("faculty_courses"):
+        parsed["faculty_courses"] = schedule_ocr.attach_catalog(parsed["faculty_courses"])
+    parsed["rows"] = schedule_ocr.attach_catalog(parsed.get("rows") or [])
+    payload = {
+        "success": True,
+        "mode": target_mode,
+        "jobType": "examination" if target_mode == "exam" else "timetable",
+        "rows": parsed["rows"],
+        "meta": {k: v for k, v in parsed.items() if k not in ("rows", "warnings")},
+        "warnings": parsed.get("warnings") or [],
+        "needs_confirmation": True,
+        "engine": engine,
+        "data": [],
+    }
+    return _attach_detection(payload, target_mode, detection, auto_detected)
+
+
+def _build_summary_payload(target_mode, words, lines, engine, detection, auto_detected=False):
+    parsed = ocr_summary.parse_cpa_summary(words, lines) if target_mode == "cpa" else ocr_summary.parse_component_scores(words, lines)
+    payload = {
+        "success": True,
+        "mode": target_mode,
+        "jobType": target_mode,
+        "kind": parsed.get("kind"),
+        "fields": parsed.get("fields"),
+        "summary": parsed.get("summary"),
+        "rows": parsed.get("rows") or [],
+        "term": parsed.get("term"),
+        "confidence": parsed.get("confidence", 0),
+        "needs_confirmation": True,
+        "warnings": parsed.get("warnings") or [],
+        "engine": engine,
+        "data": [],
+    }
+    return _attach_detection(payload, target_mode, detection, auto_detected)
+
+
+def _build_transcript_payload(words, lines, engine, detection, auto_detected=False):
+    extracted_data = parse_computer(lines)
+    seen_codes = {w["text"] for w in words if re.fullmatch(r"\d{8}", w["text"])}
+    if not seen_codes and not any(re.fullmatch(r"\d{2}-\d{4}", w["text"]) for w in words):
+        # Không có mã môn hay nhóm lớp: bảng tự gõ hoặc viết tay, mỗi dòng bám theo tên môn.
+        by_name = parse_handwriting(reconstruct_lines(list(words), "handwriting"))
+        if sum(r["diem_10"] is not None for r in by_name) >= sum(r["diem_10"] is not None for r in extracted_data):
+            extracted_data = by_name or extracted_data
+    term = extract_term(lines)
+    extracted_data = ocr_summary.annotate_transcript_rows(extracted_data, words)
+    for row in extracted_data:
+        row["hoc_ky"] = term["hoc_ky"] if term else None
+        row["nam_hoc"] = term["nam_hoc"] if term else None
+        row["term_unknown"] = term is None
+    payload = {
+        "success": True,
+        "mode": "transcript",
+        "jobType": "transcript",
+        "data": extracted_data,
+        "rows": extracted_data,
+        "engine": engine,
+        "term": term,
+        "term_label": term_label(term),
+        "needs_confirmation": True,
+        "warnings": (["Không xác định được học kỳ/năm học trên ảnh; vui lòng chọn học kỳ trước khi lưu."] if term is None else []),
+    }
+    missing = len(seen_codes) - len({r.get("ma_hp") for r in extracted_data if r.get("ma_hp")})
+    if missing > 0:
+        payload["warnings"].append(f"Ảnh có {len(seen_codes)} mã học phần nhưng {missing} dòng không đọc được. Hãy so với ảnh và thêm tay dòng còn thiếu.")
+    return _attach_detection(payload, "transcript", detection, auto_detected)
+
+
+def _build_handwriting_payload(words, engine):
+    lines = reconstruct_lines(words, 'handwriting')
+    extracted_data = parse_handwriting(lines)
+    term = extract_term(lines)
+    extracted_data = ocr_summary.annotate_transcript_rows(extracted_data, words)
+    for row in extracted_data:
+        row["hoc_ky"] = term["hoc_ky"] if term else None
+        row["nam_hoc"] = term["nam_hoc"] if term else None
+        row["term_unknown"] = term is None
+    return {
+        "success": True,
+        "mode": "transcript",
+        "jobType": "transcript",
+        "data": extracted_data,
+        "rows": extracted_data,
+        "engine": engine,
+        "term": term,
+        "term_label": term_label(term),
+        "needs_confirmation": True,
+        "warnings": (["Không xác định được học kỳ/năm học trên ảnh; vui lòng chọn học kỳ trước khi lưu."] if term is None else []),
+    }
+
+
+def _table_from_words(words, mode, measure, engine, photo=False):
+    """Từ chữ đã đọc tới bảng. Dùng chung cho ảnh máy chủ đọc và ảnh điện thoại tự đọc.
+
+    `measure(kiểu)` trả số đo của bảng QLHT (schedule_ocr.measure_portal_grid).
+    """
+    if mode == "handwriting":
+        return _build_handwriting_payload(words, engine)
+    lines = reconstruct_lines(words, 'phone' if photo else 'computer')
+    detection = ocr_summary.detect_screenshot_type(words, lines)
+    auto = mode == "auto"
+    target = detection["detected_mode"] if auto else mode
+    if target in ("exam", "timetable"):
+        return _build_schedule_payload(target, words, measure(target), engine, detection, auto_detected=auto)
+    if target in ("cpa", "grade_summary"):
+        return _build_summary_payload(target, words, lines, engine, detection, auto_detected=auto)
+    return _build_transcript_payload(words, lines, engine + ('+phone' if photo else ''), detection, auto_detected=auto)
+
+
 def _run_ocr_file(path, mode):
     prepared = None
     try:
+        import cv2
         from ocr.prepare import PhotoPrepareError, looks_like_phone_capture, prepare_exif_image, prepare_phone_image
-        norm_mode = (mode or "computer").strip().lower()
-        if norm_mode == "examination":
-            norm_mode = "exam"
-        elif norm_mode in ("grade-summary", "grade_summary", "components"):
-            norm_mode = "grade_summary"
-        elif norm_mode == "transcript":
-            norm_mode = "computer"
-
-        def _engine_name():
-            return "rapidocr-onnx" if engines.OCR_HANDWRITING_ENGINE == "rapid" or not engines._tesseract_is_available() else "tesseract"
-
-        def _attach_detection(payload, expected_key, detection, auto_detected=False):
-            det_mode = detection.get("detected_mode") or expected_key
-            det_conf = int(detection.get("confidence") or 0)
-            payload["detectedMode"] = det_mode
-            payload["detectionConfidence"] = det_conf
-            payload["detectionReason"] = detection.get("reason") or ""
-            payload["autoDetected"] = auto_detected
-            if not auto_detected and det_mode != expected_key and det_conf >= 72:
-                payload["modeMismatch"] = True
-            return payload
-
-        def _build_schedule_payload(target_mode, words, detection, auto_detected=False):
-            parsed = schedule_ocr.parse_portal_grid(ocr_path, words, target_mode) or (schedule_ocr.parse_exam(words) if target_mode == "exam" else schedule_ocr.parse_timetable(words))
-            if parsed.get("faculty_courses"):
-                parsed["faculty_courses"] = schedule_ocr.attach_catalog(parsed["faculty_courses"])
-            parsed["rows"] = schedule_ocr.attach_catalog(parsed.get("rows") or [])
-            payload = {
-                "success": True,
-                "mode": target_mode,
-                "jobType": "examination" if target_mode == "exam" else "timetable",
-                "rows": parsed["rows"],
-                "meta": {k: v for k, v in parsed.items() if k not in ("rows", "warnings")},
-                "warnings": parsed.get("warnings") or [],
-                "needs_confirmation": True,
-                "engine": _engine_name(),
-                "data": [],
-            }
-            return _attach_detection(payload, target_mode, detection, auto_detected)
-
-        def _build_summary_payload(target_mode, words, lines, detection, auto_detected=False):
-            parsed = ocr_summary.parse_cpa_summary(words, lines) if target_mode == "cpa" else ocr_summary.parse_component_scores(words, lines)
-            payload = {
-                "success": True,
-                "mode": target_mode,
-                "jobType": target_mode,
-                "kind": parsed.get("kind"),
-                "fields": parsed.get("fields"),
-                "summary": parsed.get("summary"),
-                "rows": parsed.get("rows") or [],
-                "term": parsed.get("term"),
-                "confidence": parsed.get("confidence", 0),
-                "needs_confirmation": True,
-                "warnings": parsed.get("warnings") or [],
-                "engine": _engine_name(),
-                "data": [],
-            }
-            return _attach_detection(payload, target_mode, detection, auto_detected)
-
-        def _build_transcript_payload(words, lines, engine, detection, auto_detected=False):
-            extracted_data = parse_computer(lines)
-            seen_codes = {w["text"] for w in words if re.fullmatch(r"\d{8}", w["text"])}
-            if not seen_codes and not any(re.fullmatch(r"\d{2}-\d{4}", w["text"]) for w in words):
-                # Không có mã môn hay nhóm lớp: bảng tự gõ hoặc viết tay, mỗi dòng bám theo tên môn.
-                by_name = parse_handwriting(reconstruct_lines(list(words), "handwriting"))
-                if sum(r["diem_10"] is not None for r in by_name) >= sum(r["diem_10"] is not None for r in extracted_data):
-                    extracted_data = by_name or extracted_data
-            term = extract_term(lines)
-            extracted_data = ocr_summary.annotate_transcript_rows(extracted_data, words)
-            for row in extracted_data:
-                row["hoc_ky"] = term["hoc_ky"] if term else None
-                row["nam_hoc"] = term["nam_hoc"] if term else None
-                row["term_unknown"] = term is None
-            payload = {
-                "success": True,
-                "mode": "transcript",
-                "jobType": "transcript",
-                "data": extracted_data,
-                "rows": extracted_data,
-                "engine": engine,
-                "term": term,
-                "term_label": term_label(term),
-                "needs_confirmation": True,
-                "warnings": (["Không xác định được học kỳ/năm học trên ảnh; vui lòng chọn học kỳ trước khi lưu."] if term is None else []),
-            }
-            missing = len(seen_codes) - len({r.get("ma_hp") for r in extracted_data if r.get("ma_hp")})
-            if missing > 0:
-                payload["warnings"].append(f"Ảnh có {len(seen_codes)} mã học phần nhưng {missing} dòng không đọc được. Hãy so với ảnh và thêm tay dòng còn thiếu.")
-            return _attach_detection(payload, "transcript", detection, auto_detected)
-
-        if norm_mode == "auto":
-            use_phone = looks_like_phone_capture(path)
-            prepared = prepare_phone_image(path) if use_phone else prepare_exif_image(path)
-            ocr_path = prepared or path
-            words = engines.computer_words(ocr_path)
-            lines = reconstruct_lines(words, 'phone' if use_phone else 'computer')
-            detection = ocr_summary.detect_screenshot_type(words, lines)
-            det = detection["detected_mode"]
-            if det in ("exam", "timetable"):
-                return _build_schedule_payload(det, words, detection, auto_detected=True)
-            if det in ("cpa", "grade_summary"):
-                return _build_summary_payload(det, words, lines, detection, auto_detected=True)
-            eng = _engine_name() + ('+phone' if use_phone else '')
-            return _build_transcript_payload(words, lines, eng, detection, auto_detected=True)
-
-        if norm_mode in ("exam", "timetable"):
-            prepared = prepare_exif_image(path)
-            ocr_path = prepared or path
-            words = engines.computer_words(ocr_path)
-            lines = reconstruct_lines(words, 'computer')
-            detection = ocr_summary.detect_screenshot_type(words, lines)
-            return _build_schedule_payload(norm_mode, words, detection, auto_detected=False)
-
-        if norm_mode in ("cpa", "grade_summary"):
-            use_phone = looks_like_phone_capture(path)
-            prepared = prepare_phone_image(path) if use_phone else prepare_exif_image(path)
-            ocr_path = prepared or path
-            words = engines.computer_words(ocr_path)
-            lines = reconstruct_lines(words, 'phone' if use_phone else 'computer')
-            detection = ocr_summary.detect_screenshot_type(words, lines)
-            return _build_summary_payload(norm_mode, words, lines, detection, auto_detected=False)
-
-        use_phone = norm_mode == 'phone' or (norm_mode == 'computer' and looks_like_phone_capture(path))
-        if use_phone:
-            prepared = prepare_phone_image(path)
-            ocr_path = prepared
-        elif norm_mode != 'handwriting':
-            prepared = prepare_exif_image(path)
-            ocr_path = prepared or path
+        mode = _ocr_mode(mode)
+        engine = "rapidocr-onnx" if engines.OCR_HANDWRITING_ENGINE == "rapid" or not engines._tesseract_is_available() else "tesseract"
+        photo = mode == "phone" or (mode in ("auto", "computer", "cpa", "grade_summary") and looks_like_phone_capture(path))
+        if mode == "handwriting":
+            words, engine = engines.handwriting_words(path)
         else:
-            ocr_path = path
-        if norm_mode == 'handwriting' and not use_phone:
-            word_list, engine = engines.handwriting_words(ocr_path)
-            lines = reconstruct_lines(word_list, norm_mode)
-            extracted_data = parse_handwriting(lines)
-            term = extract_term(lines)
-            extracted_data = ocr_summary.annotate_transcript_rows(extracted_data, word_list)
-            for row in extracted_data:
-                row["hoc_ky"] = term["hoc_ky"] if term else None
-                row["nam_hoc"] = term["nam_hoc"] if term else None
-                row["term_unknown"] = term is None
-            return {
-                "success": True,
-                "mode": "transcript",
-                "jobType": "transcript",
-                "data": extracted_data,
-                "rows": extracted_data,
-                "engine": engine,
-                "term": term,
-                "term_label": term_label(term),
-                "needs_confirmation": True,
-                "warnings": (["Không xác định được học kỳ/năm học trên ảnh; vui lòng chọn học kỳ trước khi lưu."] if term is None else []),
-            }
-        else:
-            word_list = engines.computer_words(ocr_path)
-            lines = reconstruct_lines(word_list, 'phone' if use_phone else 'computer')
-            detection = ocr_summary.detect_screenshot_type(word_list, lines)
-            engine = _engine_name() + ('+phone' if use_phone else '')
-            return _build_transcript_payload(word_list, lines, engine, detection, auto_detected=False)
+            prepared = prepare_phone_image(path) if photo else prepare_exif_image(path)
+            words = engines.computer_words(prepared)
+        return _table_from_words(words, mode, lambda kind: schedule_ocr.measure_portal_grid(cv2.imread(prepared), words, kind), engine, photo)
     except PhotoPrepareError as exc:
         return {"success": False, "error": str(exc)}
     except Exception:
@@ -1083,8 +1080,10 @@ ocr_queue.queue.set_runner(_run_ocr_file)
 
 
 @app.errorhandler(RateLimitExceeded)
-def _rate_limited(_exc):
-    if request.path.startswith('/api/lookup'):
+def _rate_limited(exc):
+    if exc.limit and exc.limit.error_message:
+        message = exc.limit.error_message
+    elif request.path.startswith('/api/lookup'):
         message = "Bạn tra cứu môn quá nhanh. Đợi một lát rồi gõ tiếp."
     elif request.path.startswith('/api/hub'):
         message = "Bạn thao tác quá nhanh. Đợi một lát rồi thử lại nhé."
@@ -1130,6 +1129,88 @@ def ocr_job_status(job_id):
     if not info.get("found"):
         return jsonify(info), 404
     return jsonify(info)
+
+
+WORD_LIMIT = 1500  # bảng dày nhất đo được khoảng 400 khung chữ
+
+
+def _number(value, low=0.0, high=10000.0):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+        raise ValueError("số ngoài khoảng")
+    return value
+
+
+def _clean_scan(data):
+    """Chữ và số đo do điện thoại gửi lên. Sai dạng thì ValueError."""
+    words = []
+    for word in data["words"][:WORD_LIMIT]:
+        text = word["text"]
+        if not isinstance(text, str):
+            raise ValueError("chữ sai dạng")
+        words.append({"text": text[:200], "x": _number(word["x"]), "y": _number(word["y"]), "w": _number(word["w"]), "conf": _number(word["conf"], 0, 1)})
+    grid = data.get("grid")
+    if grid:
+        cols = grid.get("cols")
+        grid = {"width": _number(grid["width"], 1), "bottom": _number(grid["bottom"]), "stop": _number(grid["stop"]), "cols": None}
+        if cols:
+            if not 24 <= len(cols) <= 60:
+                raise ValueError("số cột sai")
+            grid["cols"] = [(_number(a), _number(b)) for a, b in cols]
+            grid["marks"] = [[int(_number(n, 1, 60)) for n in row[:60]] for row in data["grid"]["marks"][:60]]
+            grid["clear"] = data["grid"].get("clear") is True
+    return words, grid
+
+
+@app.route('/api/ocr/words', methods=['POST'])
+@words_limit
+def ocr_words():
+    """Điện thoại đã tự đọc ảnh, chỉ gửi chữ và vị trí. Không lưu gì, không giữ trạng thái giữa hai lần gọi."""
+    if (request.content_length or 0) > 400_000:
+        return jsonify(success=False, error="Ảnh có quá nhiều chữ. Hãy cắt sát một bảng rồi quét lại."), 413
+    data = request.get_json(silent=True)
+    try:
+        words, grid = _clean_scan(data)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return jsonify(success=False, error="Dữ liệu quét không đúng dạng. Hãy tải lại trang rồi quét lại."), 400
+    try:
+        return jsonify(_table_from_words(words, _ocr_mode(str(data.get("mode") or "auto")), lambda _kind: grid, "phone", data.get("photo") is True))
+    except Exception:
+        app.logger.exception("Could not build a table from phone words")
+        return jsonify(success=False, error=OCR_FAILED)
+
+
+# Vercel không giữ trạng thái giữa hai lần gọi nên không dùng được hàng chờ: đọc ngay trong lần gọi đó.
+NO_QUEUE = bool(os.environ.get("VERCEL"))
+# Gói Vercel miễn phí có 4 giờ CPU một tháng, mỗi ảnh tốn chừng 8 giây: 30 ảnh một ngày dùng khoảng một nửa.
+SERVER_SCANS = int(os.environ.get("OCR_SERVER_DAILY", "30" if NO_QUEUE else "0"))
+
+
+@app.route('/api/ocr/options')
+def ocr_options():
+    """Máy không tự đọc được ảnh thì còn cách nào."""
+    server = "off" if os.environ.get("OCR_ENABLED", "1") != "1" else "direct" if NO_QUEUE else "queue"
+    return jsonify(server=server, phone=os.environ.get("OCR_ENABLED", "1") != "0")
+
+
+@app.route('/api/ocr/scan', methods=['POST'])
+@ocr_limit
+@limiter.limit(lambda: f"{SERVER_SCANS or 100000} per day", key_func=lambda: "ocr-server-all",
+               error_message="Hôm nay máy chủ đã đọc đủ số ảnh dự phòng. Bạn quét bằng máy khác, hoặc dán bảng từ QLHT giúp nhé.")
+def ocr_scan_now():
+    """Dự phòng cho máy yếu: đọc một ảnh ngay trong lần gọi này, có trần mỗi ngày cho cả hệ thống."""
+    path, err = _save_upload()
+    if err:
+        return err
+    return jsonify(_run_ocr_file(path, request.form.get('mode', 'computer')))
+
+
+@app.route('/scan/<path:name>')
+def scan_assets(name):
+    """Mô hình và thư viện để điện thoại tự đọc ảnh. Trên Vercel thư mục public/ do CDN phục vụ, không qua đây."""
+    resp = send_from_directory(os.path.join(app.root_path, "public", "scan"), name)
+    resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if request.args.get("v") or name.endswith((".wasm", ".onnx")) else "no-cache"
+    resp.headers.update(ISOLATED)
+    return resp
 
 
 def _dispatch_sync_ocr(mode):
@@ -1281,8 +1362,7 @@ def api_news():
 db.connect_mongo()
 if os.environ.get('DB_PREPARED') != '1':  # compose đã chạy seed_db.py một lần trước khi mở các tiến trình
     db.init_db()
-if not db.all_subjects():
-    db.seed_from_csv()
+db.ensure_catalog()
 if os.environ.get('DB_PREPARED') == '1':
     db.warm_catalog()
 

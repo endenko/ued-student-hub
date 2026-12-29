@@ -15,17 +15,26 @@ Engine selection for handwriting mode is controlled by the env var OCR_HANDWRITI
     'tesseract'        -> TesseractEngine (vie+eng)
     'google'           -> GoogleVisionEngine (requires credentials + extra package)
 """
+import importlib.util
 import io
 import os
 import re
 import tempfile
 import threading
 
-import numpy as np
-try:
-    import cv2
-except Exception:  # pragma: no cover
-    cv2 = None
+
+class _Later:
+    """Nạp thư viện nặng khi thật sự đọc ảnh, để máy chủ không quét ảnh khởi động nhanh."""
+
+    def __init__(self, name):
+        self._name = name
+
+    def __getattr__(self, attr):
+        return getattr(importlib.import_module(self._name), attr)
+
+
+np = _Later("numpy")
+cv2 = _Later("cv2")
 
 # ---------------------------------------------------------------------------
 # Config from environment (no hardcoded Windows paths anymore)
@@ -400,8 +409,7 @@ RAPID_PROFILE = os.environ.get('RAPID_PROFILE', 'latin')  # 'latin' (PP-OCRv5 la
 
 def _rapid_is_available():
     try:
-        import rapidocr  # noqa: F401
-        return True
+        return importlib.util.find_spec("rapidocr") is not None
     except Exception:
         return False
 
