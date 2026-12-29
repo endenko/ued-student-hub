@@ -21,7 +21,8 @@
 - Trên máy thử, một ảnh mất khoảng 7 giây khi dùng một nhân và khoảng 3 giây khi Chrome cho dùng nhiều nhân. Bộ nhớ tăng khoảng 450 MB lúc đọc.
 - Lần quét đầu tải khoảng 20 MB rồi giữ lại trên máy. App Android có sẵn phần này.
 - Hai bản máy chủ chạy riêng, ổ đĩa chỉ đọc, chung một MongoDB, lần lượt nhận yêu cầu như trên Vercel: luồng sinh viên, giảng viên, nhà trường đều đạt. Khởi động 1,4 đến 2 giây.
-- **Chưa thử trên điện thoại thật và chưa chạy trên Vercel thật.** Thời gian đọc ở máy yếu và iPhone là điều cần đo trước khi mời 100 người.
+- Đã chạy trên Vercel thật tại https://ued-student-hub.vercel.app: quét ảnh mẫu và các cách dự phòng đều đạt. Chưa nối Atlas ở đó.
+- **Chưa thử trên điện thoại thật.** Thời gian đọc ở máy yếu và iPhone là điều cần đo trước khi mời 100 người.
 
 ## Hướng dẫn cho 5 đến 10 sinh viên thử
 

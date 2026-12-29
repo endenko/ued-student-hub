@@ -70,6 +70,7 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
 - Băm mật khẩu có hàng chờ riêng, để lúc đông người đăng nhập các trang khác không chậm.
 - Kết quả đo tải và cách chạy lại nằm ở `deploy/aws/hub/README.md`.
 - Cách chạy rẻ nhất: `deploy/vps` (Lightsail hoặc VPS Việt Nam, 2 nhân 2 GB), kèm sao lưu mỗi đêm và khôi phục.
+- AWS ở địa chỉ phụ: `deploy/aws/serverless` (CloudFront, S3, Lambda, chung cụm Atlas nhưng cơ sở dữ liệu riêng). Biến `db.SERVERLESS` bật cho cả Vercel và Lambda.
 - Ngày luôn lấy bằng `localIso` trong `hub/agenda.js`. `toISOString` lùi một ngày trước 7 giờ sáng ở Việt Nam.
 - Trần đăng ký: khóa 2021 đến 2024 từ 10 đến 25 TC, khóa 2025 trở đi từ 8 đến 20 TC, xem [[quy-che-nguon]]. CTĐT khóa 2024 không ghi học kỳ và chưa tách tự chọn, nên thứ tự môn mượn của khóa trước cùng ngành và trang có ghi rõ điều đó.
 - Kế hoạch tín chỉ tự lưu. Đổi mức tín chỉ không ghi đè phần sinh viên đã sửa tay.

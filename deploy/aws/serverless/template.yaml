@@ -15,8 +15,14 @@ Parameters:
     Default: ''
     Description: Optional own domain. Empty means the cloudfront.net address.
   CertificateArn: { Type: String, Default: '' }
+  Logs:
+    Type: String
+    Default: 'no'
+    AllowedValues: ['yes', 'no']
+    Description: Write logs to CloudWatch. Needs a user allowed to attach policies to roles.
 Conditions:
   HasCode: !Not [!Equals [!Ref CodeKey, '']]
+  HasLogs: !And [!Condition HasCode, !Equals [!Ref Logs, 'yes']]
   HasDomain: !Not [!Equals [!Ref Domain, '']]
 Resources:
   Site:
@@ -40,6 +46,7 @@ Resources:
             Resource: [!Sub '${Site.Arn}/static/*', !Sub '${Site.Arn}/scan/*']
             Condition:
               StringEquals: { 'AWS:SourceArn': !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}' }
+  # Không cấp quyền gì: app không gọi dịch vụ AWS nào. Bật Logs thì chỉ thêm quyền ghi nhật ký.
   Role:
     Type: AWS::IAM::Role
     Condition: HasCode
@@ -47,7 +54,7 @@ Resources:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }]
-      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole']
+      ManagedPolicyArns: !If [HasLogs, [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'], !Ref AWS::NoValue]
   Web:
     Type: AWS::Lambda::Function
     Condition: HasCode
@@ -70,7 +77,7 @@ Resources:
           OCR_ENABLED: phone
   WebLogs:
     Type: AWS::Logs::LogGroup
-    Condition: HasCode
+    Condition: HasLogs
     Properties: { LogGroupName: !Sub '/aws/lambda/${Web}', RetentionInDays: 7 }
   Api:
     Type: AWS::ApiGatewayV2::Api

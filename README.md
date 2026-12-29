@@ -120,6 +120,7 @@ npm run build:www && node tests/browser_app_shell.js
 ## Triển khai
 
 - **Vercel và MongoDB Atlas miễn phí**: xem [deploy/vercel](deploy/vercel/README.md). Ảnh QLHT được đọc ngay trên điện thoại, máy chủ chỉ xếp chữ thành bảng.
+- **AWS không máy chủ (CloudFront, S3, Lambda, MongoDB Atlas)**: xem [deploy/aws/serverless](deploy/aws/serverless/README.md). Chạy ở địa chỉ phụ, tách khỏi trang UED Calculate đang có.
 - **Docker / Cloud Run / Hugging Face Spaces (Full PaddleOCR + VietOCR)**: `docker build -t uedcalculate . && docker run -p 7860:7860 uedcalculate`.
 - **Rẻ nhất (Lightsail hoặc VPS Việt Nam, một lệnh cài)**: xem `deploy/vps/README.md`.
 - **AWS (một máy EC2, đặt được ở Hà Nội)**: xem `deploy/aws/hub/README.md`.

@@ -16,12 +16,12 @@ async function open(browser, viewport, hash = '#login') {
     await ctx.route((u) => !u.href.startsWith(BASE) && /^https?:/.test(u.href), (r) => r.abort());
     await ctx.addInitScript(() => { delete Navigator.prototype.share; });
     const page = await ctx.newPage();
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(Number(process.env.WAIT || 8000));
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${BASE}/${hash}`);
     return page;
 }
-const go = async (p, hash) => { await p.evaluate((h) => { history.replaceState(null, '', '#x'); location.hash = `#${h}${h.includes('?') ? '&' : '?'}r=1`; }, hash); await p.waitForTimeout(700); assert.doesNotMatch(await p.innerText('main'), /Lỗi hiển thị/); };
+const go = async (p, hash) => { await p.evaluate((h) => { history.replaceState(null, '', '#x'); location.hash = `#${h}${h.includes('?') ? '&' : '?'}r=1`; }, hash); await p.waitForTimeout(Number(process.env.SETTLE || 700)); assert.doesNotMatch(await p.innerText('main'), /Lỗi hiển thị/); };
 const see = (p, text) => p.getByText(text, { exact: false }).first().waitFor();
 const shot = async (p, name) => {
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name} bị tràn ngang`);
