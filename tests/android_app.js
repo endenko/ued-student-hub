@@ -16,7 +16,10 @@ const until = async (what, test, ms = 20000) => { for (const end = Date.now() + 
 const bad = [];
 const step = async (name, run) => {
     const t = Date.now();
-    try { await run(); console.log(`ĐẠT  ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`); } catch (e) { bad.push(name); console.log(`HỎNG ${name}: ${e.stack}`); try { shot(`hong-${bad.length}`); } catch { /* máy ảo đã tắt */ } }
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(Error('treo quá 3 phút')), 180000); });
+    try { await Promise.race([run(), late]); console.log(`ĐẠT  ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`); } catch (e) { bad.push(name); console.log(`HỎNG ${name}: ${e.stack}`); try { shot(`hong-${bad.length}`); } catch { /* máy ảo đã tắt */ } }
+    clearTimeout(timer);
 };
 
 (async () => {
