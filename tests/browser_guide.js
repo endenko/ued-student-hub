@@ -68,7 +68,7 @@ const topic = (p) => p.locator('.gd-topic[open]').first().getAttribute('id');
         (async () => {
             const init = `window.UED_ORIGIN = location.origin; window.UedNative = { setWidget: (d) => { window.days = JSON.parse(d); }, pinWidget: () => { window.pinned = true; return true; } };
                 window.UedNotify = { exact: async () => true, replace: async () => {} };
-                const f = window.fetch.bind(window); window.fetch = (u, o) => String(u).endsWith('/api/hub/status') ? Promise.resolve(new Response(JSON.stringify({ app: window.latest || 'kt999' }))) : f(u, o);`;
+                const f = window.fetch.bind(window); window.fetch = (u, o) => String(u).endsWith('/api/hub/status') ? Promise.resolve(new Response(JSON.stringify({ app: window.latest || 'kt1099' }))) : f(u, o);`;
             const page = await open(browser, '', init);
             await page.evaluate(async () => (await import('/static/app/db.js')).loadDemoData());
             await page.waitForFunction(() => window.days?.length);

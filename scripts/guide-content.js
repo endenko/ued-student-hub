@@ -183,6 +183,24 @@ const student = [
             ['Bốn ô này đếm số tiết đã làm.', 'main .kpi-pair'],
             ['In hoặc lưu PDF cả sổ.', '#pPrint'],
         ] }], tips: ['Đây là bản tự ghi, không thay mẫu báo cáo của khoa.', 'Đừng ghi họ tên học sinh.'] },
+    { id: 'giao-an', title: 'Soạn giáo án và tập giảng', route: 'lessons', icon: 'clipboard-pen', why: 'Khung có sẵn theo Công văn 5512 cho THCS, THPT và Công văn 2345 cho tiểu học.', pics: [
+        { at: 'lessons?id=demo_l1', h: 900, steps: [
+            ['Vào **Giáo án, tập giảng**, chọn cấp học để tạo giáo án mới rồi điền từng ô. App tự lưu.', '[data-k=title]'],
+            ['Tải **Tệp Word** để nộp hoặc chỉnh thêm, hoặc bấm **In**.', '#lWord'],
+            ['Bấm **Tập giảng** để đứng lớp thử theo đồng hồ.', '#lRun'],
+        ] },
+        { at: 'lessons?id=demo_l1&run=1', h: 760, steps: [
+            ['Đồng hồ đếm ngược theo số phút của hoạt động. Quá giờ thì số chuyển sang dấu cộng.', '#rClock'],
+            ['Bấm **Bắt đầu**, dạy xong phần này thì bấm **Hoạt động sau**.', '#rNext'],
+            ['Lời bạn đã soạn hiện chữ to bên dưới.', '#rNote'],
+        ] }],
+        tips: ['Điện thoại rung khi còn một phút và khi hết giờ. Màn hình được giữ sáng.', 'Tập xong, lưu kết quả vào Sổ thực tập để so lần sau.', 'Khoa có thể dùng mẫu riêng, hỏi giảng viên trước khi nộp.'] },
+    { id: 'tong-ket', title: 'Tổng kết tuần', route: 'week', icon: 'calendar-check', why: 'Một trang cho biết tuần này đã làm được gì và tuần tới cần chuẩn bị gì.', pics: [
+        { at: 'week', h: 900, steps: [
+            ['Bốn ô: buổi học, việc đến hạn, thẻ nhớ đã ôn, tiền đã chi. Chạm để mở.', 'main .kpi-pair'],
+            ['Số phút tự học từng ngày, lấy từ đồng hồ Tự học.', '.wk-bars'],
+            ['Xem lại tuần trước.', '#wPrev'],
+        ] }] },
     { id: 'chi-tieu', title: 'Sổ chi tiêu', route: 'money', icon: 'wallet', why: 'Biết tháng này còn bao nhiêu và mỗi ngày nên chi dưới mức nào.', pics: [
         { at: 'money', h: 860, steps: [
             ['Đặt mức chi cho mỗi tháng.', '#mBudget'],
@@ -326,6 +344,7 @@ const school = [
 
 /** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
 const log = [
+    { date: '2026-12-30', title: 'Giáo án, tập giảng, tổng kết tuần', items: ['Soạn giáo án theo khung của Bộ cho tiểu học, THCS, THPT; in hoặc tải tệp Word.', 'Đồng hồ tập giảng theo từng hoạt động, lưu kết quả vào Sổ thực tập.', 'Tổng kết tuần và việc của tuần tới.', 'Tìm nhanh trong ghi chú môn học, Sổ thực tập và giáo án, gõ không dấu cũng được.'] },
     { date: '2026-12-30', title: 'Sáu công cụ mới cho sinh viên', items: ['Sổ môn học: mỗi môn một trang gom lịch, vắng, thi, hạn nộp, ghi chú, ảnh bảng và tài liệu.', 'Kế hoạch ôn thi tự chia buổi vào giờ rảnh, lỡ buổi thì xếp lại.', 'Thẻ nhớ tự hẹn ngày ôn lại.', 'Giờ rảnh chung: gửi liên kết cho bạn, app tìm giờ cả nhóm cùng rảnh.', 'Sổ thực tập sư phạm, in được thành nhật ký.', 'Sổ chi tiêu theo tháng.'] },
     { date: '2026-12-30', title: 'Hướng dẫn có hình', items: ['Thêm trang Hướng dẫn này cho cả ba vai trò và nút dấu hỏi mở đúng bài của trang đang xem.', 'App báo khi có bản cài mới.', 'Thêm ô Lịch hôm nay cho màn hình chính Android.', 'Sinh viên mẫu luôn có lịch đúng ngày hôm nay.', 'Tìm nhanh của giảng viên và Nhà trường chỉ hiện mục của mình.'] },
     { date: '2026-12-29', title: 'Bản cài Android đầu tiên và kiểm tra với QLHT', items: ['Có tệp APK, chạy được khi không có mạng.', 'Sửa cách tính cho khớp QLHT: tín chỉ điều kiện, học kỳ đang học dở, ngày bắt đầu tuần 1.', 'Đọc ảnh ngay trên điện thoại.', 'Bốn bước bắt đầu cho máy mới, xem thử bằng dữ liệu mẫu, nhắc sao lưu.', 'Sửa lỗi bật nhắc giờ làm điện thoại tự mở trang Cài đặt.', 'Giảng viên: nhắn nhiều sinh viên, giao việc có hạn, mở giờ tiếp, in biên bản.', 'Nhà trường: tra cứu toàn trường, theo dõi giảng viên, so sánh qua các học kỳ.'] },

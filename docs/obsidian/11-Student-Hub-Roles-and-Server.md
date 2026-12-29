@@ -119,3 +119,5 @@ Quyền "Chuông báo và lời nhắc" mặc định tắt. Plugin thông báo 
 - `hub/srs.js` hẹn ngày ôn thẻ: 1, 3, 8, 20, 50 ngày.
 - Sổ thực tập là bản tự ghi, chưa có mẫu của khoa. Có mẫu thì sửa `practicePaper`.
 - Thử bằng `tests/browser_tools.js`.
+- `hub/lesson.js`: giáo án (kho `lesson_plans`, IndexedDB bản 8) theo Phụ lục IV Công văn 5512 hoặc Phụ lục 3 Công văn 2345, và đồng hồ tập giảng. Hướng dẫn năm học 2026-2027 của Bộ vẫn dẫn Công văn 5512, chưa thấy khung thay thế (tra ngày 30/12/2026).
+- `hub/week.js`: tổng kết tuần, chỉ đọc. Thử hai phần này bằng `tests/browser_teaching.js`.

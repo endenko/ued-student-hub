@@ -37,9 +37,11 @@ import { applyRole, getSession, homeOf, portalOf } from './hub/session.js';
 import { renderSupport } from './hub/support.js';
 import { refreshAlerts } from './hub/alerts.js';
 import { syncWidget } from './hub/widget.js';
-import { renderCourses } from './hub/courses.js';
+import { courseKey, renderCourses } from './hub/courses.js';
 import { renderFree } from './hub/free-time.js';
 import { renderPractice } from './hub/practice.js';
+import { renderLessons } from './hub/lesson.js';
+import { renderWeek } from './hub/week.js';
 import { renderMoney } from './hub/money.js';
 import { checkUpdate } from './hub/update.js';
 
@@ -71,6 +73,8 @@ const ROUTES = {
     courses: { title: 'Sổ môn học', render: renderCourses },
     free: { title: 'Giờ rảnh chung', render: renderFree },
     practice: { title: 'Sổ thực tập sư phạm', render: renderPractice },
+    lessons: { title: 'Giáo án và tập giảng', render: renderLessons },
+    week: { title: 'Tổng kết tuần', render: renderWeek },
     money: { title: 'Sổ chi tiêu', render: renderMoney },
     study: { title: 'Tự học & Tiện ích SV', render: renderStudyHub },
     campus: { title: 'Bản đồ & Phòng học UED', render: renderCampusMap },
@@ -158,12 +162,15 @@ async function syncRemindersToSW() {
 }
 
 async function openGlobalSearch() {
-    const [courses, classes, exams, reminders, flashcards] = await Promise.all([
+    const [courses, classes, exams, reminders, flashcards, notes, practice, lessons] = await Promise.all([
         getAll('student_courses'),
         getAll('timetables'),
         getAll('examinations'),
         getAll('reminders'),
         getAll('flashcards'),
+        getAll('course_notes'),
+        getAll('practice_logs'),
+        getAll('lesson_plans'),
     ]);
     // Giảng viên và cán bộ tìm trong mục của cổng mình, không tìm trong trang của sinh viên.
     const portal = portalOf();
@@ -173,6 +180,8 @@ async function openGlobalSearch() {
         { label: 'Kế hoạch ôn thi', sub: 'Tự chia buổi ôn vào giờ rảnh', route: 'study', params: { tab: 'exam_prep' }, ic: 'sparkles' },
         { label: 'Giờ rảnh chung', sub: 'Tìm giờ họp nhóm', route: 'free', ic: 'users-round' },
         { label: 'Sổ thực tập sư phạm', sub: 'Dự giờ, tập giảng, lên lớp', route: 'practice', ic: 'presentation' },
+        { label: 'Giáo án và tập giảng', sub: 'Khung của Bộ, đồng hồ từng hoạt động', route: 'lessons', ic: 'clipboard-pen' },
+        { label: 'Tổng kết tuần', sub: 'Đã làm gì, tuần tới có gì', route: 'week', ic: 'calendar-check' },
         { label: 'Sổ chi tiêu', sub: 'Mức chi mỗi tháng', route: 'money', ic: 'wallet' },
         { label: 'Tự học 40-20 & Khóa thông báo', sub: 'Focus Lock, âm nền, toàn màn hình', route: 'study', params: { tab: 'pomodoro' }, ic: 'timer' },
         { label: 'Thẻ nhớ ôn thi (Flashcards)', sub: 'Lật thẻ, trộn thẻ & nhập nhanh', route: 'study', params: { tab: 'flashcards' }, ic: 'layers' },
@@ -244,6 +253,13 @@ async function openGlobalSearch() {
                 }
 
                 if (q) {
+                    // Cắt đoạn quanh chữ tìm thấy để biết ghi chú nói gì.
+                    const around = (text) => { const t = String(text || '').replace(/\s+/g, ' '); const i = Math.max(0, fold(t).indexOf(q) - 30); return `${i ? '…' : ''}${t.slice(i, i + 110)}`; };
+                    if (q.length >= 2) {
+                        notes.filter((n) => fold(n.text).includes(q)).slice(0, 5).forEach((n) => hits.push({ label: around(n.text), sub: classes.concat(courses).find((c) => courseKey(c) === n.courseKey)?.courseName || 'Sổ môn học', ic: n.kind === 'link' ? 'link' : 'notebook', badge: n.kind === 'link' ? 'Tài liệu' : 'Ghi chú', go: () => navigate('courses', { c: n.courseKey }) }));
+                        practice.filter((x) => fold(`${x.title} ${x.good} ${x.fix} ${x.teacher}`).includes(q)).slice(0, 4).forEach((x) => hits.push({ label: x.title, sub: around(`${x.good || ''} ${x.fix || ''}`), ic: 'presentation', badge: 'Thực tập', go: () => navigate('practice') }));
+                        lessons.filter((l) => fold(`${l.title} ${l.subject} ${l.cls}`).includes(q)).slice(0, 4).forEach((l) => hits.push({ label: l.title, sub: [l.subject, l.cls].filter(Boolean).join(', '), ic: 'clipboard-pen', badge: 'Giáo án', go: () => navigate('lessons', { id: l.planId }) }));
+                    }
                     classes.filter((c) => fold(`${c.courseName} ${c.courseCode} ${c.classroom}`).includes(q)).slice(0, 4).forEach((c) => {
                         hits.push({ label: c.courseName, sub: `${c.classroom || '—'} · ${c.startTime || ''}`, ic: 'calendar-days', badge: 'Lịch học', go: () => navigate('timetable') });
                     });

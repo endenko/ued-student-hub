@@ -233,3 +233,14 @@ body:has(#activeModal) .toast-stack { top: calc(12px + env(safe-area-inset-top, 
 @media (max-width: 480px) { .cr-add { grid-template-columns: minmax(0, 1fr); } }
 @media print { .pr-paper h1 { text-align: center; font-size: 15pt; } .pr-paper td { text-align: left; vertical-align: top; } }
 @media (max-width: 820px) { .grid.kpi-tri { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .kpi-tri .kpi-card { padding: 12px; } .kpi-tri .kpi-val { font-size: 22px; } }
+
+/* Giáo án, tập giảng, tổng kết tuần */
+.ls-card { flex-wrap: nowrap; } .ls-card > button:first-child { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; text-align: left; display: grid; gap: 4px; cursor: pointer; overflow-wrap: anywhere; } .ls-card .btn { flex: none; }
+.ls-time { position: sticky; top: 66px; z-index: 5; margin: 14px 0; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 14px; } .ls-time.over strong, .ls-time.over span { color: var(--red-text); }
+.ls-act { display: flex; align-items: center; gap: 10px; } .ls-act > .input { flex: 1; min-width: 0; font-weight: 700; }
+.ls-num { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--blue); color: #fff; font-weight: 700; }
+.ls-stage { text-align: center; } .ls-clock { font-size: clamp(64px, 20vw, 120px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; } .ls-clock.over { color: #ffd2d2; }
+#rNote h3 { margin: 0 0 4px; font-size: 14px; color: var(--text-2); } .ls-read { margin: 0 0 16px; font-size: 18px; line-height: 1.6; overflow-wrap: anywhere; }
+.wk-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: end; height: 150px; } .wk-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; font-size: 12.5px; } .wk-bar i { width: 100%; max-width: 34px; min-height: 3px; border-radius: 6px 6px 0 0; background: var(--blue); }
+@media (max-width: 480px) { .ls-act { flex-wrap: wrap; } .ls-act > .input { flex-basis: calc(100% - 40px); } }
+@media print { .ls-paper h2 { font-size: 13pt; margin: 10pt 0 4pt; } .ls-paper h3 { font-size: 12pt; font-style: italic; margin: 8pt 0 3pt; break-after: avoid; } .ls-paper p { margin: 3pt 0; line-height: 1.35; } }

@@ -4,7 +4,7 @@ import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, toast } f
 import { fromIso, localIso, vnDate } from './agenda.js';
 
 const CATS = { food: ['Ăn uống', 'utensils'], rent: ['Trọ, điện nước', 'house'], study: ['Học tập', 'book-open'], move: ['Đi lại', 'bike'], fun: ['Vui chơi', 'gamepad-2'], other: ['Khác', 'package'] };
-const vnd = (n) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
+export const vnd = (n) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
 
 /** "25k", "25.000", "1tr2", "1,5 triệu" thành số đồng. Không đọc được thì trả 0. */
 export function parseMoney(text) {

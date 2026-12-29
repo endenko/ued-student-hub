@@ -4,7 +4,7 @@
  * Zero account required; migrates legacy localStorage keys safely without destroying them.
  */
 const DB_NAME = 'ued_calculate_db';
-const DB_VERSION = 7;
+const DB_VERSION = 8;
 
 import { currentWeekNumber, vnDayFromDate } from './calc-engine.js';
 import { localIso } from './hub/agenda.js';
@@ -33,6 +33,7 @@ export const STORES = [
     'course_notes',
     'practice_logs',
     'expenses',
+    'lesson_plans',
 ];
 
 const KEY_PATHS = {
@@ -59,6 +60,7 @@ const KEY_PATHS = {
     course_notes: 'noteId',
     practice_logs: 'logId',
     expenses: 'expenseId',
+    lesson_plans: 'planId',
 };
 
 let dbPromise = null;
@@ -106,6 +108,7 @@ export function openDB() {
             mk('course_notes', 'noteId', [['courseKey', 'courseKey']]);
             mk('practice_logs', 'logId');
             mk('expenses', 'expenseId', [['date', 'date']]);
+            mk('lesson_plans', 'planId');
         };
         req.onsuccess = () => {
             // Thẻ trình duyệt khác mở bản mới hơn: nhường để bản đó nâng cấp được dữ liệu.
@@ -653,6 +656,16 @@ export async function loadDemoData() {
         { logId: 'demo_p2', kind: 'rehearse', date: addDays(-4), title: 'Tập giảng câu lệnh rẽ nhánh', cls: '', periods: 1, teacher: '', good: 'Dùng sơ đồ khối giúp nói gọn hơn.', fix: 'Nói nhanh ở phần đầu, bảng viết còn nhỏ.' },
         { logId: 'demo_p3', kind: 'teach', date: addDays(-1), title: 'Tin học 10: Câu lệnh rẽ nhánh', cls: '10A3', periods: 1, teacher: 'Cô Hạnh', good: 'Học sinh làm được bài tập cuối giờ.', fix: 'Chừa thêm 5 phút để củng cố.' },
     ], true);
+    await bulkPut('lesson_plans', [{
+        planId: 'demo_l1', level: 'thpt', title: 'Câu lệnh rẽ nhánh', subject: 'Tin học 10', cls: '10A3', periods: 1, date: addDays(2), after: '',
+        knowledge: 'Nêu được hai dạng câu lệnh rẽ nhánh if và if else.', skill: 'Viết được chương trình có một phép rẽ nhánh.', virtue: 'Chăm chỉ, cẩn thận khi viết mã.', tools: 'Máy chiếu, phòng máy, phiếu học tập số 1.',
+        acts: [
+            { name: 'Mở đầu', min: 5, goal: 'Thấy được khi nào cần rẽ nhánh.', content: 'Nếu trời mưa thì em làm gì?', product: 'Câu trả lời của học sinh.', steps: 'Giao nhiệm vụ: nêu tình huống.\nThực hiện: học sinh trả lời.\nKết luận: giới thiệu bài.' },
+            { name: 'Hình thành kiến thức mới', min: 20, goal: 'Hiểu cú pháp if và if else.', content: 'Đọc ví dụ kiểm tra số chẵn, lẻ và vẽ sơ đồ khối.', product: 'Sơ đồ khối trên phiếu học tập.', steps: 'Chia nhóm 4 người, làm trong 8 phút.\nHai nhóm trình bày.\nGiáo viên chốt cú pháp.' },
+            { name: 'Luyện tập', min: 12, goal: 'Viết được câu lệnh rẽ nhánh.', content: 'Bài 1: tìm số lớn hơn trong hai số.', product: 'Chương trình chạy đúng.', steps: 'Làm trên máy theo cặp, giáo viên quan sát và hỗ trợ.' },
+            { name: 'Vận dụng', min: 8, goal: 'Dùng rẽ nhánh cho việc thật.', content: 'Tính tiền điện theo bậc.', product: 'Bài làm nộp tiết sau.', steps: 'Giao bài về nhà, gợi ý cách chia bậc.' },
+        ],
+    }], true);
     // Khoản chi mẫu chỉ rơi vào tháng này để số còn lại luôn hợp lý.
     const spend = [['food', 35000, 'Cơm trưa'], ['move', 50000, 'Đổ xăng'], ['study', 42000, 'In tài liệu'], ['food', 28000, 'Bún bò'], ['fun', 75000, 'Xem phim'], ['rent', 1300000, 'Tiền trọ']];
     await bulkPut('expenses', spend.map(([cat, amount, note], i) => ({ expenseId: `demo_m${i}`, date: addDays(-Math.min(i, now.getDate() - 1)), amount, kind: 'out', cat, note })), true);
@@ -664,7 +677,7 @@ export async function loadDemoData() {
 export async function clearDemoData() {
     const settings = await getSettings();
     const before = settings.demo;
-    for (const [store, key] of [['student_courses', 'recordId'], ['timetables', 'timetableId'], ['examinations', 'examId'], ['reminders', 'reminderId'], ['course_notes', 'noteId'], ['practice_logs', 'logId'], ['expenses', 'expenseId'], ['flashcards', 'cardId']]) {
+    for (const [store, key] of [['student_courses', 'recordId'], ['timetables', 'timetableId'], ['examinations', 'examId'], ['reminders', 'reminderId'], ['course_notes', 'noteId'], ['practice_logs', 'logId'], ['expenses', 'expenseId'], ['flashcards', 'cardId'], ['lesson_plans', 'planId']]) {
         for (const row of await getAll(store)) if (/^demo_/.test(row[key])) await deleteItem(store, row[key], true);
     }
     if (before) {

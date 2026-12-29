@@ -608,6 +608,59 @@
      ]
     },
     {
+     "id": "giao-an",
+     "title": "Soạn giáo án và tập giảng",
+     "route": "lessons",
+     "icon": "clipboard-pen",
+     "why": "Khung có sẵn theo Công văn 5512 cho THCS, THPT và Công văn 2345 cho tiểu học.",
+     "tips": [
+      "Điện thoại rung khi còn một phút và khi hết giờ. Màn hình được giữ sáng.",
+      "Tập xong, lưu kết quả vào Sổ thực tập để so lần sau.",
+      "Khoa có thể dùng mẫu riêng, hỏi giảng viên trước khi nộp."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/giao-an-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Vào **Giáo án, tập giảng**, chọn cấp học để tạo giáo án mới rồi điền từng ô. App tự lưu.",
+        "Tải **Tệp Word** để nộp hoặc chỉnh thêm, hoặc bấm **In**.",
+        "Bấm **Tập giảng** để đứng lớp thử theo đồng hồ."
+       ]
+      },
+      {
+       "src": "/static/help/giao-an-2.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Đồng hồ đếm ngược theo số phút của hoạt động. Quá giờ thì số chuyển sang dấu cộng.",
+        "Bấm **Bắt đầu**, dạy xong phần này thì bấm **Hoạt động sau**.",
+        "Lời bạn đã soạn hiện chữ to bên dưới."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "tong-ket",
+     "title": "Tổng kết tuần",
+     "route": "week",
+     "icon": "calendar-check",
+     "why": "Một trang cho biết tuần này đã làm được gì và tuần tới cần chuẩn bị gì.",
+     "pics": [
+      {
+       "src": "/static/help/tong-ket-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Bốn ô: buổi học, việc đến hạn, thẻ nhớ đã ôn, tiền đã chi. Chạm để mở.",
+        "Số phút tự học từng ngày, lấy từ đồng hồ Tự học.",
+        "Xem lại tuần trước."
+       ]
+      }
+     ]
+    },
+    {
      "id": "chi-tieu",
      "title": "Sổ chi tiêu",
      "route": "money",
@@ -1077,6 +1130,16 @@
   }
  ],
  "log": [
+  {
+   "date": "2026-12-30",
+   "title": "Giáo án, tập giảng, tổng kết tuần",
+   "items": [
+    "Soạn giáo án theo khung của Bộ cho tiểu học, THCS, THPT; in hoặc tải tệp Word.",
+    "Đồng hồ tập giảng theo từng hoạt động, lưu kết quả vào Sổ thực tập.",
+    "Tổng kết tuần và việc của tuần tới.",
+    "Tìm nhanh trong ghi chú môn học, Sổ thực tập và giáo án, gõ không dấu cũng được."
+   ]
+  },
   {
    "date": "2026-12-30",
    "title": "Sáu công cụ mới cho sinh viên",

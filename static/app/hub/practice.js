@@ -7,14 +7,14 @@ import { dateVn, printPaper } from './data.js';
 export const KINDS = { observe: ['Dự giờ', 'eye'], rehearse: ['Tập giảng', 'mic'], teach: ['Lên lớp', 'presentation'], homeroom: ['Chủ nhiệm', 'users'], other: ['Việc khác', 'clipboard-list'] };
 const sum = (list, k) => list.filter((x) => x.kind === k).reduce((n, x) => n + (Number(x.periods) || 0), 0);
 
-export async function renderPractice(root) {
+export async function renderPractice(root, navigate) {
     const [rows, setup, profile] = await Promise.all([getAll('practice_logs'), getById('app_settings', 'practice'), getProfile()]);
     const info = setup || { goals: {} };
     const list = rows.sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
-    const again = () => renderPractice(root);
+    const again = () => renderPractice(root, navigate);
     let only = '';
     root.innerHTML = `<section class="hero-blue"><div class="hero-meta">${esc(info.school || 'Kiến tập, thực tập')}</div><h1 class="hero-title">Sổ thực tập sư phạm</h1><p class="small" style="margin:6px 0 12px;opacity:.92;">${info.from ? `Từ ${dateVn(info.from)}${info.to ? ` đến ${dateVn(info.to)}` : ''}${info.mentor ? `, hướng dẫn: ${esc(info.mentor)}` : ''}` : 'Ghi lại từng buổi ở trường phổ thông, cuối đợt in thành báo cáo.'}</p>
-            <div class="row"><button class="btn btn-yellow" id="pNew">${icon('plus')} Ghi một buổi</button><button class="hero-pill-btn" id="pSet">${icon('school')} Thông tin đợt</button>${list.length ? `<button class="hero-pill-btn" id="pPrint">${icon('printer')} In báo cáo</button>` : ''}</div></section>
+            <div class="row"><button class="btn btn-yellow" id="pNew">${icon('plus')} Ghi một buổi</button><button class="hero-pill-btn" id="pSet">${icon('school')} Thông tin đợt</button><button class="hero-pill-btn" id="pPlan">${icon('clipboard-pen')} Giáo án</button>${list.length ? `<button class="hero-pill-btn" id="pPrint">${icon('printer')} In báo cáo</button>` : ''}</div></section>
         <div class="grid grid-4 kpi-pair" style="margin-bottom:14px;">${Object.entries(KINDS).slice(0, 4).map(([k, [name]]) => { const n = sum(list, k); const goal = Number(info.goals?.[k]) || 0; return `<div class="kpi-card"><div class="kpi-label">${name}</div><div class="kpi-val tabular">${n}<span class="small muted">${goal ? ` / ${goal}` : ''} tiết</span></div>${goal ? `<div class="progress-track" style="margin-top:8px;"><div class="progress-fill" style="width:${Math.min(100, (n / goal) * 100)}%;"></div></div>` : ''}</div>`; }).join('')}</div>
         ${list.length ? `<div class="segmented" style="margin-bottom:14px;"><button class="seg-btn active" data-k="">Tất cả</button>${Object.entries(KINDS).filter(([k]) => list.some((x) => x.kind === k)).map(([k, [name]]) => `<button class="seg-btn" data-k="${k}">${name}</button>`).join('')}</div>` : ''}<div class="stack" id="pList"></div>`;
     const draw = () => {
@@ -52,6 +52,7 @@ export async function renderPractice(root) {
     });
     draw();
     root.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { only = b.dataset.k; root.querySelectorAll('[data-k]').forEach((y) => y.classList.toggle('active', y === b)); draw(); }; });
+    root.querySelector('#pPlan').onclick = () => navigate('lessons');
     root.querySelector('#pNew').onclick = () => form();
     root.querySelector('#pSet').onclick = () => openModal({
         title: 'Thông tin đợt thực tập',
