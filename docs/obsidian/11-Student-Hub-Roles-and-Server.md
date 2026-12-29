@@ -19,6 +19,8 @@ aliases:
 |---|---|---|
 | Đăng nhập, tài khoản, quyền | `hub_auth.py` | `hub/session.js`, `hub/login.js` |
 | Lớp, tư vấn, thông báo, thủ tục, báo cáo | `hub_people.py` | `hub/advisor.js`, `hub/school.js`, `hub/support.js` |
+| Nhắn nhiều sinh viên, việc cần làm, giờ tiếp, in biên bản | `hub_advising.py` | `hub/advising.js` |
+| Tra cứu sinh viên, theo dõi giảng viên, thêm nhiều giảng viên, in báo cáo | `hub_advising.py` | `hub/school-people.js` |
 | Phiếu rèn luyện, CV, câu hỏi, trợ lý AI | `hub.py` | `hub/conduct.js`, `hub/portfolio.js`, `hub/assistant.js`, `hub/staff.js` |
 | Duyệt và tổng hợp điểm rèn luyện | `hub_conduct.py` | `hub/advisor.js` (giảng viên), `hub/school.js` (CTSV), `hub/conduct.js` (sinh viên, lớp trưởng) |
 | Tra mã sinh viên, chỗ nối API của Trường | `student_directory.py` | không có |
@@ -45,6 +47,8 @@ aliases:
 | Xác nhận CV | không | không | chỉ Phòng CTSV | có |
 | Điểm rèn luyện | của mình | duyệt lớp mình | xem tổng hợp, chỉ Phòng CTSV | tất cả |
 | Trạng thái thủ tục | xem | xem | sửa phần đơn vị mình | sửa |
+| Mở giờ tiếp, giao việc | đặt giờ, đánh dấu xong | lớp mình | không | không |
+| Tra cứu sinh viên, theo dõi giảng viên | không | không | không | có, không hiện nội dung trao đổi |
 | Nhập dữ liệu, tài khoản, nhật ký | không | không | không | có |
 
 Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút chỉ để gọn. `tests/test_hub_roles.py` thử từng vai trò vào từng đường dẫn quản trị.
@@ -54,12 +58,16 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
 - **Rèn luyện**: `sent` → `reviewed` (lớp chấm) → `approved` (giảng viên duyệt, khóa điểm). Giảng viên trả lại thì `returned`, lớp chấm lại. Mở lại phiếu đã duyệt phải có lý do và được ghi nhật ký. Mỗi sinh viên một phiếu được duyệt mỗi học kỳ. Duyệt nhiều phiếu bỏ qua phiếu gửi khi chưa đăng nhập.
 - **Câu hỏi**: `open` → `answered`, hỏi tiếp thì về `open`. Chuyển phòng giữ nguyên lúc bắt đầu chờ. Quá hạn là hơn 3 ngày làm việc. Cán bộ gửi kèm `seen` để không ghi đè câu trả lời của nhau.
 - **Lịch hẹn**: `proposed` → `accepted` hoặc `declined` → `done`, `missed` hoặc `cancelled`. Qua giờ mà chưa ghi kết quả thì tính là chờ giảng viên. Hai lịch của một giảng viên cách nhau ít nhất 30 phút.
+- **Giờ tiếp**: giảng viên mở một buổi, chia thành giờ 15 đến 60 phút (`hub_slots`), giờ trùng lịch hẹn bị bỏ qua. Sinh viên đặt thì mở một cuộc tư vấn có lịch hẹn `accepted`. Sinh viên xin đổi giờ thì giờ đó trống lại.
+- **Việc cần làm**: nằm trong `plan` của cuộc tư vấn. Giảng viên thêm và xóa, cả hai bên đánh dấu xong.
+- **Đã liên hệ**: có tin nhắn của giảng viên hoặc buổi gặp trong 60 ngày (`CONTACT_DAYS`, số này do nhóm làm chọn, Trường chưa quy định). Ghi chú riêng không được tính.
+- **So sánh học kỳ**: mỗi lần nhập có `asOf` ghi một bản đếm mức vào `hub_snapshots`. Không có học kỳ thì không ghi.
 - **Dữ liệu lớp**: nhập lại cùng học kỳ (`asOf`) giữ mốc so sánh. Sinh viên đổi lớp thì cuộc tư vấn đang mở và phiếu chưa duyệt đi theo. Lớp chưa có giảng viên hiện ở báo cáo và sinh viên được chỉ sang phòng ban.
 
 ## Quyết định cần nhớ
 
 - Yêu cầu tải về từ tài khoản không ghi xuống máy, để máy dùng chung không giữ lại sau khi đăng xuất.
-- Luồng giữa ba vai trò thử bằng `tests/browser_workflow.js`, máy chủ thử bằng `tests/test_hub_workflow.py`.
+- Luồng giữa ba vai trò thử bằng `tests/browser_workflow.js` và `tests/browser_advising.js`, máy chủ thử bằng `tests/test_hub_workflow.py` và `tests/test_hub_advising.py`.
 
 - Trợ lý trả lời câu hỏi về điểm ngay trên máy. Chỉ gửi AI khi sinh viên tự bấm, và chỉ gửi đúng câu đã gõ. Tin nhắn về khủng hoảng tâm lý không được lưu.
 - Gợi ý học cải thiện dừng trước 5% chương trình khi mục tiêu là Giỏi hoặc Xuất sắc, vì vượt mức đó thì bị hạ một mức bằng.

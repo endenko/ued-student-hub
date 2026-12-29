@@ -35,7 +35,7 @@ body[data-role="guest"] .pt-user .pt-avatar { display: none; }
 .pt-head p { margin: 2px 0 0; }
 .pt-dash { columns: 2; column-gap: 16px; }
 .pt-dash > .card { break-inside: avoid; margin-bottom: 16px; }
-.pt-wide { column-span: all; }
+.pt-wide { column-span: all; margin-top: 16px; }
 .pt-rail { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
 .pt-split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 .pt-inbox { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -138,3 +138,21 @@ body[data-role="guest"] .pt-user .pt-avatar { display: none; }
 .pt-sheet td.differs { background: var(--yellow); color: #182230; font-weight: 700; }
 .ticket-line { margin: 8px 0 0; padding: 9px 11px; border-radius: 12px; background: var(--blue-light); white-space: pre-line; }
 .ticket-line.me { background: var(--muted); }
+.pt-plan { margin: 12px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; }
+.pt-task { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.pt-task:last-of-type { border-bottom: 0; }
+.pt-task label { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pt-task input { margin-top: 4px; }
+.pt-day { padding: 12px 0; border-top: 1px solid var(--border); }
+.pt-day:first-child { border-top: 0; padding-top: 0; }
+.pt-day > strong { display: block; }
+.pt-row > .row { justify-content: flex-end; }
+.pt-row > .row .select { width: auto; max-width: 100%; }
+@media (max-width: 1120px) { .an-item { padding: 0 9px; font-size: 13.5px; } .advisor-nav > strong { display: none; } }
+@media (max-width: 560px) {
+  form.pt-row { flex-direction: column; align-items: stretch; }
+  .pt-filters > .select { flex-basis: calc(50% - 5px); }
+  .pt-table td { white-space: nowrap; }
+  .pt-table td:last-child { white-space: normal; min-width: 190px; }
+}
+[data-theme="dark"] .pt-row.active .badge, [data-theme="dark"] .pt-row:hover .badge, [data-theme="dark"] .pt-meet .badge { color: var(--text); }

@@ -2,12 +2,13 @@
 import { formatVnNumber } from '../calc-engine.js';
 import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, toast } from '../ui.js';
 import { downloadCsv, scoreInput } from './conduct.js';
+import { bulkForm, lateTasks, planBlock, printCase, slotsTab, templateField, wirePlan, wireTemplates } from './advising.js';
 import { hubApi } from './data.js';
 import { bandOf, DISCIPLINES, RUBRICS, rubricItems, scoreForm } from './drl-rubric.js';
 import { barRows, card, empty, errorCard, kpi, LEVELS, levelBadge, levelRows, meetingLine, meetingLive, noticeLine, SHEET, sheetBadge, thread, untilField, whenVn } from './portal-ui.js';
 import { getSession } from './session.js';
 
-const TABS = [['home', 'Tổng quan'], ['class', 'Sinh viên'], ['cases', 'Tư vấn'], ['conduct', 'Rèn luyện'], ['notices', 'Thông báo']];
+const TABS = [['home', 'Tổng quan'], ['class', 'Sinh viên'], ['cases', 'Tư vấn'], ['slots', 'Giờ tiếp'], ['conduct', 'Rèn luyện'], ['notices', 'Thông báo']];
 
 export async function renderAdvisor(root, navigate, params = {}) {
     const session = getSession();
@@ -20,12 +21,14 @@ export async function renderAdvisor(root, navigate, params = {}) {
         data = { ...cls, ...cases, ...notices };
     } catch (e) { errorCard(root, e); return; }
     const go = (t, more = {}) => navigate('advisor', { tab: t, ...more });
+    const cutoff = Date.now() - data.contactDays * 864e5;
+    const contacted = (s) => Boolean(s.contactedAt) && Date.parse(s.contactedAt) > cutoff;
     const waiting = data.cases.filter((c) => c.status === 'open' && c.waiting === 'lecturer');
-    root.innerHTML = `<div class="pt-head"><div><h1>${{ home: `Chào ${esc(session.account.name)}`, class: 'Sinh viên của tôi', cases: 'Tư vấn và hỗ trợ', conduct: 'Phiếu rèn luyện', notices: 'Thông báo cho lớp' }[tab]}</h1><p class="muted">${data.classes.length ? `Phụ trách ${data.classes.map(esc).join(', ')}` : 'Bạn chưa được phân lớp. Hãy nhờ quản trị Nhà trường phân lớp.'}</p></div>
+    root.innerHTML = `<div class="pt-head"><div><h1>${{ home: `Chào ${esc(session.account.name)}`, class: 'Sinh viên của tôi', cases: 'Tư vấn và hỗ trợ', slots: 'Giờ tiếp sinh viên', conduct: 'Phiếu rèn luyện', notices: 'Thông báo cho lớp' }[tab]}</h1><p class="muted">${data.classes.length ? `Phụ trách ${data.classes.map(esc).join(', ')}` : 'Bạn chưa được phân lớp. Hãy nhờ quản trị Nhà trường phân lớp.'}</p></div>
         <button class="btn btn-primary" id="newCase" ${data.students.length ? '' : 'disabled'}>${icon('message-square-plus')} Mở tư vấn</button></div><div id="ptBody"></div>`;
     const body = root.querySelector('#ptBody');
     root.querySelector('#newCase').onclick = () => openCaseForm();
-    ({ home, class: classTab, cases: casesTab, conduct: conductTab, notices: noticesTab })[tab]();
+    ({ home, class: classTab, cases: casesTab, slots: () => slotsTab(body, go), conduct: conductTab, notices: noticesTab })[tab]();
     renderIcons(root);
 
     function home() {
@@ -33,19 +36,24 @@ export async function renderAdvisor(root, navigate, params = {}) {
         const rank = Object.keys(LEVELS);
         const worse = data.students.filter((s) => s.before && s.before !== 'unknown' && s.level !== 'unknown' && rank.indexOf(s.level) < rank.indexOf(s.before));
         const need = data.students.filter((s) => ['critical', 'high'].includes(s.level));
+        const untouched = need.filter((s) => !contacted(s));
+        const tasks = lateTasks(data.cases);
+        const forMe = data.notices.filter((n) => n.to || n.forLecturers);
         const now = new Date();
         const meets = data.cases.filter((c) => meetingLive(c.meeting) && c.status === 'open' && new Date(c.meeting.at) >= now).sort((a, b) => a.meeting.at.localeCompare(b.meeting.at));
         const sheets = data.conduct.filter((c) => c.status === 'reviewed').length;
         const byTopic = Object.entries(data.topics).map(([k, label]) => ({ label, value: data.cases.filter((c) => c.topic === k).length })).filter((r) => r.value).sort((a, b) => b.value - a.value);
-        body.innerHTML = `<div class="grid grid-4 kpi-pair" style="margin-bottom:16px;">${kpi('Sinh viên', data.students.length, `${data.classes.length} lớp`, 'users', 'data-go="class"')}${kpi('Cần quan tâm', need.length, 'Mức khẩn hoặc cao', 'shield-alert', 'data-go="class"')}${kpi('Chờ bạn trả lời', waiting.length, 'Cuộc trao đổi', 'message-circle', 'data-go="cases"')}${kpi('Lịch hẹn sắp tới', meets.length, meets[0] ? whenVn(meets[0].meeting.at) : 'Chưa có', 'calendar-clock', 'data-go="cases"')}</div>
+        body.innerHTML = `${forMe.slice(0, 2).map((n) => `<div class="warn-strip" style="margin-bottom:12px;">${icon('bell')}<span><strong>${esc(n.title)}.</strong> ${esc(n.text)} <span class="small">${esc(n.by)}, ${whenVn(n.createdAt)}</span></span></div>`).join('')}<div class="grid grid-4 kpi-pair" style="margin-bottom:16px;">${kpi('Sinh viên', data.students.length, `${data.classes.length} lớp`, 'users', 'data-go="class"')}${kpi('Cần quan tâm', need.length, need.length ? (untouched.length ? `${untouched.length} người chưa liên hệ` : 'Đã liên hệ hết') : 'Mức khẩn hoặc cao', 'shield-alert', 'data-go="class"')}${kpi('Chờ bạn trả lời', waiting.length, 'Cuộc trao đổi', 'message-circle', 'data-go="cases"')}${kpi('Lịch hẹn sắp tới', meets.length, meets[0] ? whenVn(meets[0].meeting.at) : 'Chưa có', 'calendar-clock', 'data-go="cases"')}</div>
             <div class="pt-dash">
             ${card('Mức học vụ của lớp', data.students.length ? levelRows(count) : empty('Chưa có dữ liệu', 'Nhà trường nhập dữ liệu học vụ thì biểu đồ sẽ hiện.'))}
-            ${card('Cần liên hệ trước', need.length ? need.slice(0, 6).map((s) => row(s)).join('') : empty('Không có sinh viên ở mức cao', 'Danh sách tự cập nhật khi Nhà trường nhập dữ liệu mới.'), need.length > 6 ? '<button class="btn btn-sm btn-soft" data-go="class">Xem hết</button>' : '')}
+            ${card('Cần liên hệ trước', untouched.length ? untouched.slice(0, 6).map((s) => row(s)).join('') : need.length ? empty('Đã liên hệ hết', `Mọi sinh viên mức khẩn và cao đều được nhắn hoặc gặp trong ${data.contactDays} ngày qua.`) : empty('Không có sinh viên ở mức cao', 'Danh sách tự cập nhật khi Nhà trường nhập dữ liệu mới.'), untouched.length ? `<button class="btn btn-sm btn-soft" id="msgAll">Nhắn ${untouched.length} người</button>` : '')}
+            ${tasks.length ? card('Việc sinh viên quá hạn', tasks.slice(0, 6).map((t) => `<button class="pt-row" data-open="${t.caseId}"><span><strong>${esc(t.name)}</strong><br><span class="small muted">${esc(t.text)}, hạn ${t.due.split('-').reverse().join('/')}</span></span>${icon('chevron-right')}</button>`).join('')) : ''}
             ${card('Chờ bạn trả lời', waiting.length ? waiting.slice(0, 5).map((c) => `<button class="pt-row" data-open="${c.id}"><span><strong>${esc(c.studentName)}</strong><br><span class="small muted">${esc(data.topics[c.topic])}, ${whenVn(c.updatedAt)}</span></span>${icon('chevron-right')}</button>`).join('') : empty('Đã trả lời hết', 'Câu hỏi mới của sinh viên sẽ hiện ở đây.'))}
             ${card('Lịch hẹn', meets.length ? meets.slice(0, 4).map((c) => `<button class="pt-row" data-open="${c.id}"><span style="width:100%;"><strong>${esc(c.studentName)}</strong>${meetingLine(c.meeting)}</span></button>`).join('') : empty('Chưa có lịch hẹn', 'Đặt lịch trong một cuộc tư vấn.'))}
             ${card('Phiếu rèn luyện chờ duyệt', sheets ? `<button class="pt-row" data-go="conduct"><span><strong>${sheets} phiếu lớp đã chấm xong</strong><br><span class="small muted">Duyệt để chốt điểm cho sinh viên</span></span>${icon('chevron-right')}</button>` : empty('Không có phiếu chờ', 'Phiếu lớp chấm xong sẽ hiện ở đây.'))}
             ${card('Trao đổi theo chủ đề', byTopic.length ? barRows(byTopic) : empty('Chưa có trao đổi', 'Mở tư vấn hoặc chờ sinh viên nhắn.'))}
             ${card('Nặng hơn lần nhập trước', worse.length ? worse.slice(0, 6).map((s) => row(s, `Trước đây: ${LEVELS[s.before][0]}`)).join('') : empty('Không có thay đổi xấu', 'So với lần nhập dữ liệu trước.'))}</div>`;
+        body.querySelector('#msgAll')?.addEventListener('click', () => sendMany(untouched));
         wire();
     }
 
@@ -64,19 +72,30 @@ export async function renderAdvisor(root, navigate, params = {}) {
         let level = '';
         let cls = '';
         let q = '';
-        body.innerHTML = `<section class="card"><div class="pt-filters"><input class="input" type="search" id="q" placeholder="Tìm tên hoặc mã sinh viên" aria-label="Tìm sinh viên">${data.classes.length > 1 ? `<select class="select" id="cls" aria-label="Lớp"><option value="">Tất cả lớp</option>${data.classes.map((c) => `<option>${esc(c)}</option>`).join('')}</select>` : ''}<select class="select" id="lv" aria-label="Mức"><option value="">Tất cả mức</option>${Object.entries(LEVELS).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('')}</select><button class="btn btn-soft" id="csv">${icon('download')} Tải danh sách</button></div><div id="list"></div></section>`;
-        const found = () => data.students.filter((s) => (!level || s.level === level) && (!cls || s.className === cls) && (!q || `${s.name} ${s.id}`.toLowerCase().includes(q)));
+        let fresh = false;
+        const picked = new Set();
+        body.innerHTML = `<section class="card"><div class="pt-filters"><input class="input" type="search" id="q" placeholder="Tìm tên hoặc mã sinh viên" aria-label="Tìm sinh viên">${data.classes.length > 1 ? `<select class="select" id="cls" aria-label="Lớp"><option value="">Tất cả lớp</option>${data.classes.map((c) => `<option>${esc(c)}</option>`).join('')}</select>` : ''}<select class="select" id="lv" aria-label="Mức"><option value="">Tất cả mức</option>${Object.entries(LEVELS).map(([k, [l]]) => `<option value="${k}">${l}</option>`).join('')}</select><label class="row"><input type="checkbox" id="fresh"> Chưa liên hệ ${data.contactDays} ngày</label><button class="btn btn-soft" id="csv">${icon('download')} Tải danh sách</button><button class="btn btn-primary" id="many" disabled>${icon('send')} <span>Nhắn người đã chọn</span></button></div><div id="list"></div></section>`;
+        const found = () => data.students.filter((s) => (!level || s.level === level) && (!cls || s.className === cls) && (!fresh || !contacted(s)) && (!q || `${s.name} ${s.id}`.toLowerCase().includes(q)));
         const draw = () => {
             const rows = found();
-            body.querySelector('#list').innerHTML = rows.length ? `<div class="table-wrap"><table class="data-table pt-table"><thead><tr><th>Mức</th><th>Sinh viên</th><th>Lớp</th><th>Tích lũy</th><th>Tín chỉ</th><th>Nợ</th><th>Lý do</th></tr></thead><tbody>${rows.map((s) => `<tr><td>${levelBadge(s.level)}</td><td><button class="pt-link" data-student="${esc(s.id)}">${esc(s.name)}</button><br><span class="xs muted tabular">${esc(s.id)}</span></td><td>${esc(s.className)}</td><td class="tabular">${s.cpa === null ? 'Chưa có' : formatVnNumber(s.cpa)}</td><td class="tabular">${s.credits}</td><td class="tabular">${s.debt}</td><td>${esc(s.reasons.slice(0, 2).join('. ') || 'Không có')}</td></tr>`).join('')}</tbody></table></div>` : empty('Không có sinh viên khớp', 'Bỏ bớt điều kiện lọc.');
+            body.querySelector('#list').innerHTML = rows.length ? `<div class="table-wrap"><table class="data-table pt-table"><thead><tr><th><input type="checkbox" id="all" aria-label="Chọn tất cả sinh viên đang hiện"></th><th>Mức</th><th>Sinh viên</th><th>Lớp</th><th>Tích lũy</th><th>Tín chỉ</th><th>Nợ</th><th>Liên hệ gần nhất</th><th>Lý do</th></tr></thead><tbody>${rows.map((s) => `<tr><td><input type="checkbox" data-pick="${esc(s.id)}" ${picked.has(s.id) ? 'checked' : ''} aria-label="Chọn ${esc(s.name)}"></td><td>${levelBadge(s.level)}</td><td><button class="pt-link" data-student="${esc(s.id)}">${esc(s.name)}</button><br><span class="xs muted tabular">${esc(s.id)}</span></td><td>${esc(s.className)}</td><td class="tabular">${s.cpa === null ? 'Chưa có' : formatVnNumber(s.cpa)}</td><td class="tabular">${s.credits}</td><td class="tabular">${s.debt}</td><td class="tabular">${s.contactedAt ? whenVn(s.contactedAt) : 'Chưa có'}</td><td>${esc(s.reasons.slice(0, 2).join('. ') || 'Không có')}</td></tr>`).join('')}</tbody></table></div>` : empty('Không có sinh viên khớp', 'Bỏ bớt điều kiện lọc.');
+            const mark = () => { const b = body.querySelector('#many'); b.disabled = !picked.size; b.querySelector('span').textContent = picked.size ? `Nhắn ${picked.size} người đã chọn` : 'Nhắn người đã chọn'; };
+            body.querySelectorAll('[data-pick]').forEach((c) => { c.onchange = () => { picked[c.checked ? 'add' : 'delete'](c.dataset.pick); mark(); }; });
+            const all = body.querySelector('#all');
+            if (all) { all.checked = rows.every((s) => picked.has(s.id)); all.onchange = () => { rows.forEach((s) => picked[all.checked ? 'add' : 'delete'](s.id)); draw(); }; }
+            mark();
             wire();
         };
+        body.querySelector('#fresh').onchange = (e) => { fresh = e.target.checked; draw(); };
+        body.querySelector('#many').onclick = () => sendMany(data.students.filter((s) => picked.has(s.id)));
         body.querySelector('#q').oninput = (e) => { q = e.target.value.trim().toLowerCase(); draw(); };
         body.querySelector('#lv').onchange = (e) => { level = e.target.value; draw(); };
         body.querySelector('#cls')?.addEventListener('change', (e) => { cls = e.target.value; draw(); });
-        body.querySelector('#csv').onclick = () => downloadCsv('sinh-vien-phu-trach.csv', [['Mức', 'Mã SV', 'Họ tên', 'Lớp', 'Điểm tích lũy', 'Tín chỉ', 'Tín chỉ nợ', 'Lý do'], ...found().map((s) => [LEVELS[s.level][0], s.id, s.name, s.className, s.cpa === null ? '' : formatVnNumber(s.cpa), s.credits, s.debt, s.reasons.join(' | ')])]);
+        body.querySelector('#csv').onclick = () => downloadCsv('sinh-vien-phu-trach.csv', [['Mức', 'Mã SV', 'Họ tên', 'Lớp', 'Điểm tích lũy', 'Tín chỉ', 'Tín chỉ nợ', 'Liên hệ gần nhất', 'Lý do'], ...found().map((s) => [LEVELS[s.level][0], s.id, s.name, s.className, s.cpa === null ? '' : formatVnNumber(s.cpa), s.credits, s.debt, s.contactedAt ? whenVn(s.contactedAt) : '', s.reasons.join(' | ')])]);
         draw();
     }
+
+    const sendMany = (list) => bulkForm(list, data.topics, () => go('cases'));
 
     function studentSheet(s) {
         const mine = data.cases.filter((c) => c.studentId === s.id);
@@ -96,9 +115,10 @@ export async function renderAdvisor(root, navigate, params = {}) {
     function openCaseForm(id = '') {
         openModal({ title: 'Mở tư vấn', html: `<form class="stack" id="caseForm"><div class="field"><label for="cs">Sinh viên</label><select class="select" id="cs" name="studentId">${data.students.map((s) => `<option value="${esc(s.id)}" ${s.id === id ? 'selected' : ''}>${esc(s.name)}, ${esc(s.id)}</option>`).join('')}</select></div>
             <div class="field"><label for="ct">Chủ đề</label><select class="select" id="ct" name="topic">${Object.entries(data.topics).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
-            <div class="field"><label for="cx">Nội dung</label><textarea class="textarea" id="cx" name="text" rows="5" required maxlength="3000"></textarea></div>
+            ${templateField()}<div class="field"><label for="cx">Nội dung</label><textarea class="textarea" id="cx" name="text" rows="5" required maxlength="3000"></textarea></div>
             <label class="row"><input type="checkbox" name="private"> Chỉ là ghi chú riêng, không gửi sinh viên</label><button class="btn btn-primary">Lưu</button></form>`,
         onMount(m) {
+            wireTemplates(m, () => data.students.find((s) => s.id === m.querySelector('#cs').value));
             m.querySelector('#caseForm').onsubmit = async (e) => {
                 e.preventDefault();
                 const f = new FormData(e.target);
@@ -117,14 +137,16 @@ export async function renderAdvisor(root, navigate, params = {}) {
         const one = list.find((c) => c.id === params.id) || list[0];
         if (!one) { body.innerHTML = `<section class="card">${empty('Chưa có cuộc tư vấn nào', 'Bấm Mở tư vấn để bắt đầu với một sinh viên.')}</section>`; return; }
         body.innerHTML = `<div class="pt-inbox"><section class="card pt-inbox-list">${list.map((c) => `<button class="pt-row ${c.id === one.id ? 'active' : ''}" data-open="${c.id}"><span><strong>${esc(c.studentName)}</strong><br><span class="small muted">${esc(data.topics[c.topic])}, ${esc(c.className)}</span></span><span class="badge badge-${c.status === 'closed' ? 'muted' : c.waiting === 'lecturer' ? 'orange' : 'blue'}">${c.status === 'closed' ? 'Đã xong' : c.waiting === 'lecturer' ? 'Cần trả lời' : c.waiting === 'meeting' ? 'Đã hẹn' : 'Chờ SV'}</span></button>`).join('')}</section>
-            <section class="card stack"><div class="row-between"><div><strong style="font-size:17px;">${esc(one.studentName)}</strong><div class="small muted">${esc(data.topics[one.topic])}, lớp ${esc(one.className)}</div></div><button class="btn btn-sm btn-outline" id="close">${one.status === 'open' ? 'Đánh dấu đã xong' : 'Mở lại'}</button></div>
-            ${meetingLine(one.meeting)}${one.status === 'open' && meetingLive(one.meeting) ? (one.meetingPassed || new Date(one.meeting.at) < new Date() ? '<div class="row"><span class="small">Đã qua giờ hẹn, kết quả thế nào?</span><button class="btn btn-sm btn-primary" data-end="done">Đã gặp</button><button class="btn btn-sm btn-outline" data-end="missed">Sinh viên không đến</button></div>' : '<div class="row"><button class="btn btn-sm btn-outline" data-end="cancelled">Hủy lịch hẹn</button></div>') : ''}${thread(one.messages, 'lecturer')}
+            <section class="card stack"><div class="row-between"><div><strong style="font-size:17px;">${esc(one.studentName)}</strong><div class="small muted">${esc(data.topics[one.topic])}, lớp ${esc(one.className)}</div></div><span class="row"><button class="btn btn-sm btn-outline" id="print">${icon('printer')} In biên bản</button><button class="btn btn-sm btn-outline" id="close">${one.status === 'open' ? 'Đánh dấu đã xong' : 'Mở lại'}</button></span></div>
+            ${meetingLine(one.meeting)}${one.status === 'open' && meetingLive(one.meeting) ? (one.meetingPassed || new Date(one.meeting.at) < new Date() ? '<div class="row"><span class="small">Đã qua giờ hẹn, kết quả thế nào?</span><button class="btn btn-sm btn-primary" data-end="done">Đã gặp</button><button class="btn btn-sm btn-outline" data-end="missed">Sinh viên không đến</button></div>' : '<div class="row"><button class="btn btn-sm btn-outline" data-end="cancelled">Hủy lịch hẹn</button></div>') : ''}${planBlock(one, true)}${thread(one.messages, 'lecturer')}
             <form id="reply" class="stack"><textarea class="textarea" name="text" rows="3" required maxlength="3000" placeholder="Nhập nội dung" aria-label="Nội dung"></textarea><div class="row-between"><label class="row"><input type="checkbox" name="private"> Ghi chú riêng</label><button class="btn btn-primary">Gửi</button></div></form>
             <details><summary>${meetingLive(one.meeting) ? 'Đổi lịch hẹn' : 'Hẹn gặp'}</summary><form id="meet" class="pt-filters" style="margin-top:10px;"><input class="input" type="datetime-local" name="at" required aria-label="Ngày giờ"><input class="input" name="place" required maxlength="120" placeholder="Địa điểm, ví dụ A5-201" aria-label="Địa điểm"><button class="btn btn-soft">Gửi lịch hẹn</button></form></details></section></div>`;
         const update = async (payload, done) => { if (await save(`cases/${one.id}`, payload, done)) go('cases', { id: one.id }); };
         body.querySelector('#reply').onsubmit = (e) => { e.preventDefault(); const f = new FormData(e.target); update({ text: f.get('text'), private: f.has('private') }, f.has('private') ? 'Đã lưu ghi chú riêng.' : 'Đã gửi.'); };
         body.querySelector('#meet').onsubmit = (e) => { e.preventDefault(); update({ meeting: Object.fromEntries(new FormData(e.target)) }, 'Đã gửi lịch hẹn.'); };
         body.querySelectorAll('[data-end]').forEach((b) => { b.onclick = () => update({ meeting: b.dataset.end }, { done: 'Đã ghi là đã gặp.', missed: 'Đã ghi là sinh viên không đến.', cancelled: 'Đã hủy lịch hẹn.' }[b.dataset.end]); });
+        wirePlan(body, () => go('cases', { id: one.id }));
+        body.querySelector('#print').onclick = () => printCase(one, data.topics[one.topic], data.students.find((s) => s.id === one.studentId), session.account.name);
         body.querySelector('#close').onclick = () => update({ status: one.status === 'open' ? 'closed' : 'open' }, one.status === 'open' ? 'Đã đánh dấu xong.' : 'Đã mở lại.');
         wire();
     }

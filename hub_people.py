@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import secrets
+import unicodedata
 from collections import Counter
 from datetime import datetime, timedelta
 
@@ -19,8 +20,10 @@ LEVELS = ("critical", "high", "medium", "ok", "unknown")
 TOPICS = {"hoc-tap": "Học tập", "tam-ly": "Tâm lý, sức khỏe", "tai-chinh": "Tài chính, học phí", "huong-nghiep": "Thực tập, việc làm",
           "thu-tuc": "Thủ tục", "khac": "Khác"}
 CASE_DAYS = 365
+MEETING_MINUTES = 30
 STUDENT_DAYS = 400
 LATE_DAYS = 3  # ngày làm việc
+CONTACT_DAYS = 60  # quá mốc này thì coi như cần liên hệ lại
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "data", "procedures.json"), encoding="utf-8") as _fh:
     PROCEDURE_OFFICES = {p["id"]: p["office"].lower() for p in json.load(_fh)["procedures"]}
 
@@ -72,11 +75,20 @@ def students_import():
     if data.get("last") is not True:
         return jsonify(saved=len(clean))
     audit(admin, "Nhập dữ liệu học vụ", _text(data, "file", "tên tệp", 120))
-    everyone = list(col.find({}, {"_id": 0, "id": 1, "name": 1, "className": 1, "batch": 1}))
+    everyone = list(col.find({}, {"_id": 0, "id": 1, "name": 1, "className": 1, "batch": 1, "level": 1, "faculty": 1}))
+    if as_of:
+        _snapshot(as_of, everyone)
     touched = {s["className"] for s in everyone if s.get("batch") == batch and s["className"]}
     missing = [{"id": s["id"], "name": s["name"], "className": s["className"]} for s in everyone
                if s["className"] in touched and s.get("batch") != batch]
     return jsonify(saved=len(clean), missing=missing[:500], unassigned=sorted(touched - led_classes()))
+
+
+def _snapshot(period, students) -> None:
+    """Số đếm toàn trường sau mỗi lần nhập, một bản cho mỗi học kỳ. Không có tên hay mã sinh viên."""
+    levels = Counter(s["level"] for s in students)
+    _col("hub_snapshots").update_one({"id": period}, {"$set": {"total": len(students), "levels": {k: levels.get(k, 0) for k in LEVELS}, "at": _iso(),
+                                                              "expiresAt": _now() + timedelta(days=5 * 365)}}, upsert=True)
 
 
 def _move_class(student_id, name) -> None:
@@ -91,6 +103,12 @@ def _move_class(student_id, name) -> None:
 def led_classes() -> set:
     """Các lớp đang có ít nhất một giảng viên hoạt động."""
     return {c for a in _col("hub_accounts").find({"role": "lecturer", "active": True}, {"_id": 0, "classes": 1}) for c in a.get("classes") or []}
+
+
+def plain(text) -> str:
+    """Chữ thường, bỏ dấu, để tìm "nguyen an" ra "Nguyễn An"."""
+    text = unicodedata.normalize("NFD", str(text).lower().replace("đ", "d"))
+    return " ".join("".join(c for c in text if unicodedata.category(c) != "Mn").split())
 
 
 def _number(value) -> bool:
@@ -129,7 +147,24 @@ def class_overview():
     sheets = []
     for d in _col("hub_drl").find(scope, {"_id": 0}).sort("createdAt", -1).limit(500):
         sheets.append(sheet_row(d))
-    return jsonify(classes=_classes_of(account), students=students, conduct=sheets)
+    seen = contacts(scope)
+    for s in students:
+        s["contactedAt"] = seen.get(s["id"], "")
+    return jsonify(classes=_classes_of(account), students=students, conduct=sheets, contactDays=CONTACT_DAYS)
+
+
+def contacts(scope) -> dict:
+    """Lần gần nhất giảng viên nhắn hoặc gặp từng sinh viên."""
+    out = {}
+    for c in _col("hub_cases").find(scope, {"_id": 0, "studentId": 1, "contactedAt": 1}):
+        if c.get("contactedAt"):
+            out[c["studentId"]] = max(out.get(c["studentId"], ""), c["contactedAt"])
+    return out
+
+
+def recent(stamp) -> bool:
+    """Đã liên hệ trong CONTACT_DAYS ngày gần đây."""
+    return bool(stamp) and datetime.fromisoformat(stamp) > _now() - timedelta(days=CONTACT_DAYS)
 
 
 def student_row(student_id: str) -> dict:
@@ -219,7 +254,8 @@ def cases_create():
     private = account["role"] == "lecturer" and data.get("private") is True
     case = {"id": secrets.token_urlsafe(9), "studentId": student_id, "studentName": row["name"], "className": row["className"],
             "topic": data["topic"], "status": "open", "waiting": "lecturer" if account["role"] == "student" or private else "student",
-            "startedBy": account["role"], "meeting": None, "updatedAt": _iso(), "messages": [_message(account, data)]}
+            "startedBy": account["role"], "meeting": None, "updatedAt": _iso(), "messages": [_message(account, data)],
+            **({"waitingSince": _iso()} if account["role"] == "student" else {} if private else {"contactedAt": _iso()})}
     _new(_col("hub_cases"), case, days=CASE_DAYS)
     return jsonify(_show_case(case, account)), 201
 
@@ -245,16 +281,24 @@ def cases_update(case_id):
         update["$push"] = {"messages": message}
         if not message["private"]:
             change.update(waiting="lecturer" if account["role"] == "student" else "student", status="open")
+            if account["role"] == "lecturer":
+                change.update(contactedAt=_iso(), waitingSince="")
+            elif not case.get("waitingSince"):
+                change["waitingSince"] = _iso()
     if account["role"] == "lecturer":
         if data.get("status") in ("open", "closed"):
             change["status"] = data["status"]
         if "meeting" in data:
             if data["meeting"] in ("done", "missed", "cancelled"):
                 change["meeting"] = _close_meeting(case, data["meeting"])
+                change["waitingSince"] = ""
+                if data["meeting"] == "done":
+                    change["contactedAt"] = _iso()
                 change["waiting"] = "student" if data["meeting"] == "cancelled" else "lecturer"
             else:
                 change["meeting"] = {**_meeting(data["meeting"]), "by": account["id"]}
                 _free_slot(account, case_id, change["meeting"]["at"])
+                change.update(contactedAt=_iso(), waitingSince="")
                 change["waiting"] = "student"
             change["status"] = "open"
     elif data.get("meeting") in ("accepted", "declined"):
@@ -262,13 +306,24 @@ def cases_update(case_id):
             raise HubError("Chưa có lịch hẹn nào.")
         if case["status"] == "closed" or case["meeting"]["state"] not in ("proposed", "accepted", "declined"):
             raise HubError("Lịch hẹn này đã kết thúc.", 409)
+        if case["meeting"].get("slotId") and case["meeting"]["state"] == "declined":
+            raise HubError("Bạn đã trả lại giờ này. Hãy đặt giờ khác.", 409)
         if case["meeting"]["at"] < _vn_minute():
             raise HubError("Đã qua giờ hẹn. Hãy nhắn giảng viên để hẹn giờ khác.", 409)
         change["meeting"] = {**case["meeting"], "state": data["meeting"]}
         change["waiting"] = "lecturer" if data["meeting"] == "declined" else "meeting"
+        if data["meeting"] == "declined":
+            change["waitingSince"] = _iso()
     if len(change) == 1 and not update:
         raise HubError("Không có thay đổi nào.")
     _col("hub_cases").update_one({"id": case_id}, {"$set": change, **update})
+    old = case.get("meeting") or {}
+    if "meeting" in change and old.get("slotId") and change["meeting"].get("state") not in ("accepted", "done", "missed"):
+        # Sinh viên bận thì trả giờ cho bạn khác. Giảng viên hủy hoặc đổi giờ thì bỏ hẳn giờ đó.
+        if account["role"] == "student":
+            _col("hub_slots").update_one({"id": old["slotId"], "caseId": case_id}, {"$set": {"caseId": "", "studentName": ""}})
+        else:
+            _col("hub_slots").delete_many({"id": old["slotId"], "caseId": case_id})
     return jsonify(_show_case(_case_for(account, case_id), account))
 
 
@@ -281,14 +336,18 @@ def _close_meeting(case, state) -> dict:
     return {**meeting, "state": state}
 
 
-def _free_slot(account, case_id, at) -> None:
-    """Báo khi giảng viên hẹn hai sinh viên cách nhau dưới 30 phút."""
+def _free_slot(account, case_id, at, minutes=MEETING_MINUTES) -> None:
+    """Báo khi hai lịch hẹn của một giảng viên trùng giờ nhau."""
     start = datetime.strptime(at, "%Y-%m-%dT%H:%M")
     for other in _col("hub_cases").find({"className": {"$in": account.get("classes", [])}, "status": "open"}, {"_id": 0, "id": 1, "studentName": 1, "meeting": 1}):
         m = other.get("meeting") or {}
         if other["id"] != case_id and m.get("by") == account["id"] and m["state"] in ("proposed", "accepted") \
-                and abs(datetime.strptime(m["at"], "%Y-%m-%dT%H:%M") - start) < timedelta(minutes=30):
-            raise HubError(f"Bạn đã hẹn {other['studentName']} lúc {m['at'][11:]} cùng ngày. Chọn giờ cách ít nhất 30 phút.", 409)
+                and overlaps(start, minutes, datetime.strptime(m["at"], "%Y-%m-%dT%H:%M"), m.get("minutes", MEETING_MINUTES)):
+            raise HubError(f"Bạn đã hẹn {other['studentName']} lúc {m['at'][11:]} cùng ngày. Chọn giờ cách ít nhất {m.get('minutes', MEETING_MINUTES)} phút.", 409)
+
+
+def overlaps(a, a_minutes, b, b_minutes) -> bool:
+    return a < b + timedelta(minutes=b_minutes) and b < a + timedelta(minutes=a_minutes)
 
 
 def _meeting(raw):
@@ -313,10 +372,12 @@ def notices_list():
     elif account and account["role"] == "lecturer":
         classes += account.get("classes", [])
     flt = {} if account and account["role"] == "admin" else {"className": {"$in": classes}}
-    rows = _col("hub_notices").find(flt, {"_id": 0}).sort("createdAt", -1).limit(100)
+    rows = _col("hub_notices").find(flt, {"_id": 0}).sort("createdAt", -1).limit(300)
     me = account["id"] if account else None
     today = vn_today()
     # Hết hạn thì sinh viên không thấy nữa, người đăng vẫn thấy để xóa hoặc đăng lại.
+    role = account["role"] if account else ""
+    rows = [d for d in rows if role == "admin" or ((not d.get("to") or d["to"] == me) and (not d.get("forLecturers") or role == "lecturer"))]
     rows = [d for d in rows if not d.get("until") or d["until"] >= today or d["accountId"] == me or (account and account["role"] == "admin")][:30]
     return jsonify(notices=[{**{k: v for k, v in _public(d).items() if k != "accountId"}, "mine": d["accountId"] == me, "expired": bool(d.get("until")) and d["until"] < today} for d in rows])
 
@@ -335,8 +396,10 @@ def notices_create():
         raise HubError(f"Không có sinh viên nào ở lớp {name}. Kiểm tra lại tên lớp.")
     doc = {"id": secrets.token_urlsafe(9), "className": name, "until": until, "title": _text(data, "title", "tiêu đề", 140, True),
            "text": str(data.get("text") or "").strip()[:3000], "by": account["name"], "accountId": account["id"]}
+    if account["role"] == "admin" and data.get("forLecturers") is True:
+        doc.update(forLecturers=True, className="")
     _new(_col("hub_notices"), doc)
-    audit(account, "Đăng thông báo", f"{name or 'Toàn trường'}: {doc['title']}")
+    audit(account, "Đăng thông báo", f"{'Giảng viên' if doc.get('forLecturers') else name or 'Toàn trường'}: {doc['title']}")
     return jsonify(_public(doc)), 201
 
 
@@ -439,6 +502,7 @@ def report():
     return jsonify(
         students={"total": len(students), "levels": {k: levels.get(k, 0) for k in LEVELS}, "updatedAt": max((s["updatedAt"] for s in students), default=""),
                   "better": sum(old < new for old, new in moved), "worse": sum(new < old for old, new in moved)},
+        history=[_public(d) for d in _col("hub_snapshots").find({}, {"_id": 0}).sort("id", -1).limit(8)][::-1],
         groups=groups, offices=[{"id": k, **v} for k, v in offices.items() if v["open"] or v["answered"] or k != "khac"],
         weeks=[{"start": (now - timedelta(days=7 * w + 6)).date().isoformat(), "count": weeks.get(w, 0)} for w in range(7, -1, -1)],
         cv={s: cv.count_documents({"status": s}) for s in ("pending", "done", "revoked")},
@@ -452,4 +516,8 @@ def report():
 @hub.get("/api/hub/admin/audit")
 def audit_list():
     require("admin")
-    return jsonify(rows=[_public(d) for d in _col("hub_audit").find({}, {"_id": 0}).sort("createdAt", -1).limit(100)])
+    q = plain(request.args.get("q", ""))[:60]
+    action = request.args.get("action", "")
+    recent_rows = [_public(d) for d in _col("hub_audit").find({}, {"_id": 0}).sort("createdAt", -1).limit(3000)]
+    rows = [d for d in recent_rows if (not action or d["action"] == action) and (not q or q in plain(f"{d['by']} {d['login']} {d['action']} {d['target']}"))]
+    return jsonify(rows=rows[:1000 if request.args.get("all") else 100], total=len(rows), actions=sorted({d["action"] for d in recent_rows}))

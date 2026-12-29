@@ -27,6 +27,7 @@ _INDEXES = {
     "hub_cases": [([("className", 1), ("updatedAt", -1)], {}), ([("studentId", 1)], {})],
     "hub_notices": [([("createdAt", -1)], {})],
     "hub_audit": [([("createdAt", -1)], {})],
+    "hub_slots": [([("accountId", 1), ("at", 1)], {})],
 }
 VN = timezone(timedelta(hours=7))
 _indexed = set()

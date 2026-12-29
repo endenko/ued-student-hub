@@ -6,7 +6,7 @@ export const LEVELS = {
 };
 export const levelBadge = (l) => `<span class="badge badge-${LEVELS[l][1]}">${LEVELS[l][0]}</span>`;
 
-export const empty = (title, text) => `<div class="empty-state" style="padding:22px 12px;"><h4>${esc(title)}</h4><p style="margin:0;">${esc(text)}</p></div>`;
+export const empty = (title, text) => `<div class="empty-state" style="padding:22px 12px;"><h4>${esc(title)}</h4><p style="margin:0 auto;">${esc(text)}</p></div>`;
 
 export const card = (title, body, action = '', cls = '') => `<section class="card pt-card ${cls}"><div class="card-title"><span>${esc(title)}</span>${action}</div>${body}</section>`;
 
@@ -47,7 +47,7 @@ export const thread = (messages, mine) => `<div class="pt-thread">${messages.map
 export const SHEET = { sent: ['Chờ lớp chấm', 'muted'], reviewed: ['Chờ giảng viên duyệt', 'orange'], returned: ['Đã trả lại lớp', 'red'], approved: ['Đã duyệt', 'green'] };
 export const sheetBadge = (s) => `<span class="badge badge-${SHEET[s.status][1]}">${SHEET[s.status][0]}</span>${s.verified ? '' : ' <span class="badge badge-yellow" title="Người gửi chưa đăng nhập nên tên và mã sinh viên là tự khai">Tự khai</span>'}`;
 
-export const noticeLine = (n, canDelete = false) => `<article class="pt-notice"><div class="row-between"><strong>${esc(n.title)}</strong>${n.expired ? '<span class="badge badge-muted">Đã hết hạn</span>' : ''}${canDelete ? `<button class="btn btn-sm btn-outline" data-del="${n.id}">Xóa</button>` : ''}</div>${n.text ? `<p>${esc(n.text)}</p>` : ''}<span class="xs muted">${n.className ? `Lớp ${esc(n.className)}` : 'Toàn trường'}, ${esc(n.by)}, ${whenVn(n.createdAt)}${n.until ? `. Hiện đến hết ngày ${n.until.split('-').reverse().join('/')}` : ''}</span></article>`;
+export const noticeLine = (n, canDelete = false) => `<article class="pt-notice"><div class="row-between"><strong>${esc(n.title)}</strong>${n.expired ? '<span class="badge badge-muted">Đã hết hạn</span>' : ''}${canDelete ? `<button class="btn btn-sm btn-outline" data-del="${n.id}">Xóa</button>` : ''}</div>${n.text ? `<p>${esc(n.text)}</p>` : ''}<span class="xs muted">${n.to ? `Gửi riêng ${esc(n.toName)}` : n.forLecturers ? 'Chỉ giảng viên' : n.className ? `Lớp ${esc(n.className)}` : 'Toàn trường'}, ${esc(n.by)}, ${whenVn(n.createdAt)}${n.until ? `. Hiện đến hết ngày ${n.until.split('-').reverse().join('/')}` : ''}</span></article>`;
 export const untilField = () => `<div class="field"><label for="nu">Hiện đến hết ngày, để trống nếu không giới hạn</label><input class="input" type="date" id="nu" name="until" min="${new Date().toLocaleDateString('sv-SE')}"></div>`;
 
 export function errorCard(root, e) {

@@ -308,7 +308,8 @@ def accounts_update(account_id):
     col.update_one({"id": account_id}, {"$set": change})
     if password or change.get("active") is False:
         _col("hub_sessions").delete_many({"accountId": account_id})
-    audit(admin, ", ".join(did), account["login"])
+    classes = f": {', '.join(change['classes']) or 'không lớp nào'}" if "classes" in change else ""
+    audit(admin, ", ".join(did), account["login"] + classes)
     return jsonify(account=public_account({**account, **change}), password=password,
                    unknownClasses=classes_without_students(change.get("classes", [])))
 

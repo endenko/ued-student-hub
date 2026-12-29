@@ -20,8 +20,9 @@ from flask import jsonify, make_response, render_template, request
 
 from hub_auth import audit, class_key, current, log_in_limits, require
 from hub_core import (OFFICES, RETENTION_DAYS, HubError, _body, _col, _digest, _iso, _load, _new, _public, _text, hub,
-                      storage_ready)
+                      storage_ready, working_days)
 from hub_conduct import RUBRIC_CAPS, read_discipline, read_scores
+import hub_advising  # noqa: F401  giờ tiếp sinh viên, việc cần làm, tra cứu, theo dõi giảng viên
 import hub_people  # noqa: F401  đăng ký các đường dẫn của giảng viên và Nhà trường
 import student_directory
 from limits_config import per_student
@@ -262,7 +263,7 @@ def staff_queue():
         col = _col(name)
         todo = col.find({"status": waiting, **extra}, {"_id": 0}).sort("createdAt", 1).limit(100)
         done = col.find({"status": {"$ne": waiting}, **extra}, {"_id": 0}).sort("createdAt", -1).limit(50)
-        return [{**_public(d), **({"mark": _ticket_mark(d)} if d["kind"] == "ticket" else {})} for d in [*todo, *done]], col.count_documents({"status": waiting, **extra})
+        return [{**_public(d), **({"mark": _ticket_mark(d), "late": d["status"] == "open" and working_days(d.get("waitingSince") or d["createdAt"]) > hub_people.LATE_DAYS} if d["kind"] == "ticket" else {})} for d in [*todo, *done]], col.count_documents({"status": waiting, **extra})
     sees_cv = account["role"] == "admin" or account.get("unit") == "ctsv"
     cv, cv_waiting = rows("hub_cv", "pending", {}) if sees_cv else ([], 0)
     tickets, tickets_waiting = rows("hub_tickets", "open", {"office": {"$in": _offices(account)}})

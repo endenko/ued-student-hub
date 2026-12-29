@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/ued-calculate.css?v=hub4" />
-  <link rel="stylesheet" href="/static/css/portal.css?v=kt1" />
+  <link rel="stylesheet" href="/static/css/portal.css?v=kt2" />
   <script>
     (function () {
       try {
@@ -108,12 +108,15 @@
         <button class="nav-item" data-route="advisor" data-tab="home"><i data-lucide="layout-dashboard"></i> Tổng quan</button>
         <button class="nav-item" data-route="advisor" data-tab="class"><i data-lucide="users"></i> Sinh viên</button>
         <button class="nav-item" data-route="advisor" data-tab="cases"><i data-lucide="messages-square"></i> Tư vấn</button>
+        <button class="nav-item" data-route="advisor" data-tab="slots"><i data-lucide="calendar-clock"></i> Giờ tiếp sinh viên</button>
         <button class="nav-item" data-route="advisor" data-tab="conduct"><i data-lucide="clipboard-check"></i> Rèn luyện</button>
         <button class="nav-item" data-route="advisor" data-tab="notices"><i data-lucide="megaphone"></i> Thông báo</button>
       </div>
       <div data-for="school">
         <button class="nav-item" data-route="school" data-tab="home"><i data-lucide="chart-column"></i> Báo cáo</button>
         <button class="nav-item" data-route="school" data-tab="data"><i data-lucide="database"></i> Dữ liệu học vụ</button>
+        <button class="nav-item" data-route="school" data-tab="students"><i data-lucide="users"></i> Tra cứu sinh viên</button>
+        <button class="nav-item" data-route="school" data-tab="advisors"><i data-lucide="user-check"></i> Theo dõi giảng viên</button>
         <button class="nav-item" data-route="school" data-tab="process"><i data-lucide="workflow"></i> Quy trình, thủ tục</button>
         <button class="nav-item" data-route="school" data-tab="tickets"><i data-lucide="inbox"></i> Câu hỏi sinh viên</button>
         <button class="nav-item" data-route="school" data-tab="cv"><i data-lucide="badge-check"></i> Xác nhận hồ sơ</button>
@@ -135,7 +138,7 @@
     <!-- Main Column -->
     <div class="main-wrap">
       <!-- Thanh điều hướng của giảng viên trên màn hình rộng -->
-      <nav class="advisor-nav" data-for="lecturer" aria-label="Cổng Giảng viên"><img src="/static/ued-logo.png" alt="" /><strong>Student Hub</strong><button class="an-item" data-route="advisor" data-tab="home"><i data-lucide="layout-dashboard"></i> Tổng quan</button><button class="an-item" data-route="advisor" data-tab="class"><i data-lucide="users"></i> Sinh viên</button><button class="an-item" data-route="advisor" data-tab="cases"><i data-lucide="messages-square"></i> Tư vấn</button><button class="an-item" data-route="advisor" data-tab="conduct"><i data-lucide="clipboard-check"></i> Rèn luyện</button><button class="an-item" data-route="advisor" data-tab="notices"><i data-lucide="megaphone"></i> Thông báo</button><button class="an-item an-user" data-route="login"><span class="pt-avatar" data-account-initials></span> <span data-account></span></button></nav>
+      <nav class="advisor-nav" data-for="lecturer" aria-label="Cổng Giảng viên"><img src="/static/ued-logo.png" alt="" /><strong>Student Hub</strong><button class="an-item" data-route="advisor" data-tab="home"><i data-lucide="layout-dashboard"></i> Tổng quan</button><button class="an-item" data-route="advisor" data-tab="class"><i data-lucide="users"></i> Sinh viên</button><button class="an-item" data-route="advisor" data-tab="cases"><i data-lucide="messages-square"></i> Tư vấn</button><button class="an-item" data-route="advisor" data-tab="slots"><i data-lucide="calendar-clock"></i> Giờ tiếp</button><button class="an-item" data-route="advisor" data-tab="conduct"><i data-lucide="clipboard-check"></i> Rèn luyện</button><button class="an-item" data-route="advisor" data-tab="notices"><i data-lucide="megaphone"></i> Thông báo</button><button class="an-item an-user" data-route="login"><span class="pt-avatar" data-account-initials></span> <span data-account></span></button></nav>
       <header class="topbar">
         <div class="row">
           <div class="mobile-brand">
@@ -192,6 +195,6 @@
   <script src="/static/vendor/lucide.min.js"></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
   <script src="/static/vendor/qrcode.js"></script>
-  <script type="module" src="/static/app/main.js?v=kt1"></script>
+  <script type="module" src="/static/app/main.js?v=kt2"></script>
 </body>
 </html>

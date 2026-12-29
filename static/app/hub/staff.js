@@ -107,17 +107,32 @@ export function cvTab(body, list, reload) {
     });
 }
 
-export function ticketTab(body, list, reload) {
+export function ticketTab(root, list, reload) {
+    // Lọc ngay trên máy: chờ trả lời, quá hạn, đã trả lời, theo chữ.
+    const kinds = { all: ['Tất cả', () => true], open: ['Chưa trả lời', (r) => r.status === 'open'], late: ['Quá hạn', (r) => r.late], done: ['Đã trả lời', (r) => r.status !== 'open'] };
+    let kind = 'all';
+    root.innerHTML = `<div class="pt-filters">${Object.entries(kinds).map(([k, [label, test]]) => `<button class="chip" data-kind="${k}">${label}: ${list.filter(test).length}</button>`).join('')}<input class="input" type="search" id="tq" placeholder="Tìm trong câu hỏi, tên, mã sinh viên" aria-label="Tìm câu hỏi"></div><div id="tickets"></div>`;
+    const draw = () => {
+        const q = root.querySelector('#tq').value.trim().toLowerCase();
+        root.querySelectorAll('[data-kind]').forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
+        ticketList(root.querySelector('#tickets'), list.filter((r) => kinds[kind][1](r) && (!q || `${r.question} ${r.name} ${r.studentId}`.toLowerCase().includes(q))), reload, list.length > 0);
+    };
+    root.querySelectorAll('[data-kind]').forEach((b) => { b.onclick = () => { kind = b.dataset.kind; draw(); }; });
+    root.querySelector('#tq').oninput = draw;
+    draw();
+}
+
+function ticketList(body, list, reload, any) {
     const rows = [...list].sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1));
     const offices = { 'dao-tao': 'Phòng Đào tạo', ctsv: 'Phòng Công tác sinh viên', 'tai-chinh': 'Phòng Kế hoạch – Tài chính', 'khao-thi': 'Phòng Khảo thí', khoa: 'Khoa quản lý sinh viên', khac: 'Chưa rõ nơi nhận' };
     const past = (x) => `<div class="file-row"><p class="small" style="margin:0;white-space:pre-line;">${esc(x.text)}</p><span class="xs muted">${x.role === 'student' ? 'Sinh viên hỏi tiếp' : esc(x.by)}, ${whenVn(x.at)}</span></div>`;
-    body.innerHTML = rows.map((r, i) => `<section class="card stack" style="margin-bottom:14px;"><div class="row-between"><span class="small muted">${offices[r.office]}, ngày ${dateVn(r.createdAt)}, ${r.anonymous ? 'ẩn danh' : `${esc([r.name, r.studentId].filter(Boolean).join(' '))}${r.verified ? '' : ' (tự khai)'}`}</span><span class="badge badge-${r.status === 'open' ? 'orange' : 'green'}">${r.status === 'open' ? 'Chưa trả lời' : 'Đã trả lời'}</span></div>
+    body.innerHTML = rows.map((r, i) => `<section class="card stack" style="margin-bottom:14px;"><div class="row-between"><span class="small muted">${offices[r.office]}, ngày ${dateVn(r.createdAt)}, ${r.anonymous ? 'ẩn danh' : `${esc([r.name, r.studentId].filter(Boolean).join(' '))}${r.verified ? '' : ' (tự khai)'}`}</span><span class="badge badge-${r.late ? 'red' : r.status === 'open' ? 'orange' : 'green'}">${r.late ? 'Quá hạn' : r.status === 'open' ? 'Chưa trả lời' : 'Đã trả lời'}</span></div>
         <p style="margin:0;white-space:pre-line;font-size:16px;">${esc(r.question)}</p>${(r.turns || []).map(past).join('')}
         ${(r.moves || []).map((m) => `<p class="xs muted" style="margin:0;">${esc(m.by)} chuyển từ ${offices[m.from]} lúc ${whenVn(m.at)}${m.note ? `: ${esc(m.note)}` : ''}</p>`).join('')}
         <form class="stack" data-answer="${i}"><div class="field"><label for="tk${i}">Trả lời</label><textarea class="textarea" id="tk${i}" name="text" rows="3" required maxlength="4000">${esc(r.answer?.text || '')}</textarea></div>
         <div class="row-between"><span class="small muted">${r.answer ? `${esc(r.answer.by)} trả lời lúc ${whenVn(r.answer.at)}` : ''}</span><button class="btn btn-primary">${r.answer ? 'Sửa câu trả lời' : 'Gửi trả lời'}</button></div></form>
         ${r.status === 'open' ? `<details><summary>Không thuộc đơn vị này? Chuyển đi</summary><form class="pt-filters" data-move="${i}" style="margin-top:10px;"><select class="select" name="office" aria-label="Chuyển tới">${Object.entries(offices).filter(([k]) => k !== r.office && k !== 'khac').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><input class="input" name="note" maxlength="200" placeholder="Ghi chú cho nơi nhận" aria-label="Ghi chú"><button class="btn btn-soft">Chuyển</button></form></details>` : ''}</section>`).join('')
-        || '<div class="card empty-state"><h4>Chưa có câu hỏi nào</h4><p>Câu hỏi sinh viên gửi từ trợ lý sẽ hiện ở đây.</p></div>';
+        || (any ? '<div class="card empty-state"><h4>Không có câu hỏi khớp</h4><p>Bỏ bớt điều kiện lọc.</p></div>' : '<div class="card empty-state"><h4>Chưa có câu hỏi nào</h4><p>Câu hỏi sinh viên gửi từ trợ lý sẽ hiện ở đây.</p></div>');
     const send = (form, path, payload, done) => {
         form.onsubmit = async (e) => {
             e.preventDefault();
