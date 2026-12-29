@@ -57,7 +57,8 @@ const step = async (name, run) => {
         assert.ok(wide <= 1, `${hash} tràn ngang ${wide}px`);
     };
     const see = (text) => page.getByText(text, { exact: false }).first().waitFor();
-    const front = () => sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"');
+    // Đang chuyển màn hình thì có lúc chưa màn hình nào ở phía trước: trả rỗng để chỗ gọi chờ tiếp.
+    const front = () => sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" || true');
     const inApp = () => until('app ở phía trước', () => front().includes(PKG));
     const login = async (role, who) => {
         await page.evaluate(() => { location.hash = '#login'; });
