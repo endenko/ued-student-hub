@@ -275,7 +275,7 @@ export async function renderSettings(container, navigate) {
                 link.click();
                 setTimeout(()=>URL.revokeObjectURL(link.href),30000);
             }
-            status.textContent = save?'Đã lưu lên Atlas, trừ lịch sử OCR và bộ nhớ đệm tin tức.':'Đã tải bản sao. Dữ liệu trên máy vẫn giữ nguyên.';
+            status.textContent = save?'Đã lưu lên Atlas, trừ lịch sử quét ảnh và bộ nhớ đệm tin tức.':'Đã tải bản sao. Dữ liệu trên máy vẫn giữ nguyên.';
         } catch (error) {status.textContent=error.message;}
         finally {btn.disabled=false;}
     });

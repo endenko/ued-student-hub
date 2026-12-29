@@ -8,7 +8,7 @@ export async function renderNews(root) {
         <a class="btn btn-soft" target="_blank" rel="noopener" href="https://ued.udn.vn/about/phong-chuc-nang/phong-chuc-cong-tac-sinh-vien/">Phòng CTSV ↗</a>
         ${[['ueddn','UED'],['CTSV.UED','CTSV']].map(([id,name])=>`<a target="_blank" rel="noopener" class="btn btn-outline" href="https://www.facebook.com/${id}">Facebook ${name} ↗</a>`).join('')}</div>
         <div class="row"><button class="btn btn-outline" id="reload">Tải lại</button><span id="newsState" role="status"></span></div>
-        <div class="form-grid"><input class="input" type="search" placeholder="Tìm học bổng, lịch thi, học phí…" id="newsQuery"><select id="category" class="select"></select></div></div>
+        <div class="form-grid"><input class="input" type="search" aria-label="Tìm tin" placeholder="Tìm học bổng, lịch thi, học phí…" id="newsQuery"><select id="category" class="select" aria-label="Chủ đề"></select></div></div>
         <section id="articles" class="stack" style="margin-top:16px"></section>`;
     const box = root.querySelector('#articles'), status = root.querySelector('#newsState');
     const q = root.querySelector('#newsQuery'), category = root.querySelector('#category');

@@ -419,12 +419,12 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         ${streak > 0 ? `<span class="badge badge-green tabular">Chuỗi ${streak} ngày</span>` : ''}
                     </div>
                 </div>
-                <div class="small" style="opacity:0.9;margin-top:6px;">Bấm giờ tập trung, theo dõi giới hạn vắng 20% cấm thi, dự toán học phí tín chỉ và tạo lộ trình ôn thi tự động.</div>
+                <div class="small" style="opacity:0.9;margin-top:6px;">Bấm giờ tập trung, theo dõi số tiết vắng, dự toán học phí tín chỉ và tạo lộ trình ôn thi tự động.</div>
             </section>
 
             <div class="segmented" style="margin-bottom:16px;">
                 <button class="seg-btn ${state.tab === 'pomodoro' ? 'active' : ''}" data-tab="pomodoro">${icon('timer')} Tự học</button>
-                <button class="seg-btn ${state.tab === 'attendance' ? 'active' : ''}" data-tab="attendance">${icon('user-check')} Chuyên cần 20%</button>
+                <button class="seg-btn ${state.tab === 'attendance' ? 'active' : ''}" data-tab="attendance">${icon('user-check')} Chuyên cần</button>
                 <button class="seg-btn ${state.tab === 'tuition' ? 'active' : ''}" data-tab="tuition">${icon('wallet')} Học phí</button>
                 <button class="seg-btn ${state.tab === 'exam_prep' ? 'active' : ''}" data-tab="exam_prep">${icon('sparkles')} Trợ lý ôn thi</button>
                 <button class="seg-btn ${state.tab === 'flashcards' ? 'active' : ''}" data-tab="flashcards">${icon('layers')} Thẻ nhớ</button>
@@ -503,14 +503,14 @@ export async function renderStudyHub(container, navigate, params = {}) {
                             </div>
                         </div>
 
-                        <div class="xs fw-700" id="pomoFocusScore" style="color:${timerState.distractions > 0 ? 'var(--orange)' : 'var(--green)'};">
+                        <div class="xs fw-700" id="pomoFocusScore" style="color:${timerState.distractions > 0 ? 'var(--orange-text)' : 'var(--green-text)'};">
                             Điểm tập trung: ${computeFocusScore()}%${timerState.distractions > 0 ? ` (${timerState.distractions} lần rời tab)` : ''}
                         </div>
 
                         <div class="form-grid" style="width:100%;text-align:left;">
                             <div class="field">
                                 <label>Môn đang học</label>
-                                <select class="select" id="pomoCourse">
+                                <select class="select" id="pomoCourse" aria-label="Môn học">
                                     <option value="">-- Tự học chung --</option>
                                     ${semCourses.map((c) => `<option value="${esc(c.courseKey)}" ${timerState.selectedCourseKey === c.courseKey ? 'selected' : ''}>${esc(c.courseName)}</option>`).join('')}
                                 </select>
@@ -553,7 +553,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                             </div>
                             <div class="row" style="gap:8px;padding-top:6px;border-top:1px solid var(--border);align-items:center;">
                                 <span class="xs fw-700">${icon('volume-2')} Âm nền:</span>
-                                <select class="select" id="ambientMode" style="width:auto;padding:5px 10px;font-size:12.5px;">
+                                <select class="select" id="ambientMode" aria-label="Âm thanh nền" style="width:auto;padding:5px 10px;font-size:12.5px;">
                                     ${AMBIENT_MODES.map((am) => `<option value="${am.id}" ${timerState.ambientMode === am.id ? 'selected' : ''}>${esc(am.label)}</option>`).join('')}
                                 </select>
                                 <input type="range" id="ambientVol" min="0" max="1" step="0.05" value="${timerState.ambientVol}" style="width:90px;" aria-label="Âm lượng âm nền" />
@@ -569,7 +569,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                             </div>
                             <div class="kpi-card">
                                 <div class="kpi-label">Chuỗi ngày</div>
-                                <div class="kpi-val tabular" style="color:var(--green);">${streak}</div>
+                                <div class="kpi-val tabular" style="color:var(--green-text);">${streak}</div>
                             </div>
                             <div class="kpi-card">
                                 <div class="kpi-label">Mục tiêu</div>
@@ -730,10 +730,10 @@ export async function renderStudyHub(container, navigate, params = {}) {
                 <div class="card" style="margin-bottom:14px;">
                     <div class="row-between">
                         <div>
-                            <div class="fw-800">Theo dõi chuyên cần &amp; Giới hạn vắng 20% (Quy chế UED)</div>
-                            <div class="xs muted">Sinh viên nghỉ vượt quá 20% tổng số tiết của học phần có nguy cơ bị cấm thi kết thúc học phần. (Mặc định 1 TC = 15 tiết, có thể chỉnh theo môn.)</div>
+                            <div class="fw-800">Theo dõi chuyên cần</div>
+                            <div class="xs muted">Ứng dụng tính theo mức thường dùng là vắng không quá 20% số tiết. Mức thật nằm trong đề cương từng môn, hãy hỏi giảng viên. 1 tín chỉ tính 15 tiết, bạn chỉnh được theo môn.</div>
                         </div>
-                        <select class="select" id="attSemSel" style="width:auto;min-width:150px;">
+                        <select class="select" id="attSemSel" aria-label="Học kỳ" style="width:auto;min-width:150px;">
                             ${semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.semesterId ? 'selected' : ''}>${esc(semesterShortLabel(s))}</option>`).join('')}
                         </select>
                     </div>
@@ -752,7 +752,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                             const pct = Math.min(100, Math.round(ratio * 100));
                             const statusCls = ratio >= 0.85 ? 'danger' : (ratio >= 0.5 ? 'warn' : 'safe');
                             const badgeCls = ratio >= 0.85 ? 'badge-red' : (ratio >= 0.5 ? 'badge-orange' : 'badge-green');
-                            const badgeText = absentPeriods > maxAllowed ? 'Vượt 20% — Nguy cơ cấm thi!' : (ratio >= 0.85 ? 'Sát giới hạn cấm thi!' : (ratio >= 0.5 ? 'Cần chú ý' : 'An toàn'));
+                            const badgeText = absentPeriods > maxAllowed ? 'Vượt mức 20%, có thể bị cấm thi' : (ratio >= 0.85 ? 'Sát mức 20%' : (ratio >= 0.5 ? 'Cần chú ý' : 'An toàn'));
                             const expanded = state.expandedCourseKey === c.courseKey || state.expandedCourseKey === c.courseCode;
                             return `
                                 <div class="card att-card">
@@ -801,7 +801,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         <div class="empty-icon">${icon('user-check')}</div>
                         <h4>Chưa có môn học trong học kỳ này</h4>
                         <p>Nhập thời khóa biểu hoặc bảng điểm học kỳ để hệ thống tự động lập danh sách theo dõi chuyên cần.</p>
-                        <button class="btn btn-primary" id="btnGoOcrAtt">${icon('camera')} Quét TKB bằng OCR</button>
+                        <button class="btn btn-primary" id="btnGoOcrAtt">${icon('camera')} Quét ảnh thời khóa biểu</button>
                     </div>
                 `}
             `;
@@ -923,7 +923,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         <div class="fw-800">Cấu hình dự toán học phí UED</div>
                         <div class="field">
                             <label>Học kỳ tính toán</label>
-                            <select class="select" id="tuiSemSel">
+                            <select class="select" id="tuiSemSel" aria-label="Học kỳ">
                                 ${semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.semesterId ? 'selected' : ''}>${esc(semesterShortLabel(s))}</option>`).join('')}
                             </select>
                         </div>
@@ -937,7 +937,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                             <div class="field"><label>Đơn giá (đ/tín chỉ)</label><input class="input tabular" type="number" step="10000" min="0" id="tuiRate" value="${state.ratePerCredit}" /></div>
                             <div class="field"><label>Hệ số học lại</label><input class="input tabular" type="number" step="0.1" min="0.5" max="3" id="tuiMult" value="${state.retakeMultiplier}" /></div>
                         </div>
-                        <div class="warn-strip xs">Số liệu mang tính <strong>ước tính</strong> theo đơn giá bạn nhập — vui lòng đối chiếu thông báo thu học phí chính thức trên cổng sinh viên UED.</div>
+                        <div class="warn-strip xs"><span>Đây là số <strong>ước tính</strong> theo đơn giá bạn nhập. Hãy đối chiếu với thông báo thu học phí của Trường.</span></div>
                     </div>
 
                     <div class="stack">
@@ -1020,7 +1020,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-label">Đã thuộc</div>
-                        <div class="kpi-val tabular" style="color:var(--green);">${masteredInDeck}</div>
+                        <div class="kpi-val tabular" style="color:var(--green-text);">${masteredInDeck}</div>
                     </div>
                     <div class="kpi-card">
                         <div class="kpi-label">Độ thành thạo</div>
@@ -1031,7 +1031,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
                 <div class="card stack" style="margin-bottom:14px;">
                     <div class="row-between" style="flex-wrap:wrap;gap:8px;">
-                        <select class="select" id="fcDeckSel" style="width:auto;min-width:170px;">
+                        <select class="select" id="fcDeckSel" aria-label="Bộ thẻ" style="width:auto;min-width:170px;">
                             <option value="all" ${state.fcDeck === 'all' ? 'selected' : ''}>Tất cả môn học (${flashcards.length})</option>
                             ${Array.from(deckNames.entries()).map(([k, name]) => `<option value="${esc(k)}" ${state.fcDeck === k ? 'selected' : ''}>${esc(name)}</option>`).join('')}
                         </select>
@@ -1072,7 +1072,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                     <form id="fcAddForm" class="stack" style="gap:10px;">
                         <div class="form-grid">
                             <div class="field"><label>Môn học</label>
-                                <select class="select" id="fcNewDeck">
+                                <select class="select" id="fcNewDeck" aria-label="Lưu vào bộ thẻ">
                                     <option value="chung">Tự học chung</option>
                                     ${semCourses.map((c) => `<option value="${esc(c.courseKey)}" ${state.fcDeck === c.courseKey ? 'selected' : ''}>${esc(c.courseName)}</option>`).join('')}
                                 </select>
@@ -1272,7 +1272,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                 <div class="card empty-state">
                     <div class="empty-icon">${icon('sparkles')}</div>
                     <h4>Chưa có lịch thi sắp tới để lập kế hoạch ôn</h4>
-                    <p>Quét ảnh lịch thi bằng OCR hoặc thêm lịch thi thủ công — trợ lý sẽ tự sinh các mốc ôn tập T-7, T-3 và T-1 ngày.</p>
+                    <p>Quét ảnh lịch thi hoặc thêm lịch thi thủ công — trợ lý sẽ tự sinh các mốc ôn tập T-7, T-3 và T-1 ngày.</p>
                     <button class="btn btn-primary" id="btnGoOcrExam">${icon('camera')} Quét ảnh lịch thi</button>
                 </div>
             `}

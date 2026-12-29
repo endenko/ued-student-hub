@@ -68,6 +68,17 @@ const ROUTES = {
 
 let activeRoute = 'dashboard';
 
+/** Nối chữ của ô nhập với ô đó, để chạm vào chữ cũng chọn được ô và trình đọc màn hình đọc đúng tên. */
+let fieldNo = 0;
+function labelFields() {
+    document.querySelectorAll('.field > label:not([for])').forEach((label) => {
+        const box = label.querySelector('input,select,textarea') || label.parentElement.querySelector('input:not([type=hidden]),select,textarea');
+        if (box && !label.contains(box)) label.htmlFor = box.id ||= `f-${++fieldNo}`;
+    });
+    // Bảng rộng hơn màn hình phải cuộn được bằng bàn phím.
+    document.querySelectorAll('.table-wrap:not([tabindex])').forEach((w) => { if (w.scrollWidth > w.clientWidth) w.tabIndex = 0; });
+}
+
 /** "#procedures?id=hoan-thi" -> { route, params }. Liên kết gửi cho lớp trưởng cần tham số. */
 function parseHash() {
     const [route, query = ''] = (location.hash || '#dashboard').slice(1).split('?');
@@ -143,7 +154,7 @@ async function openGlobalSearch() {
         { label: 'Tổng quan hôm nay', sub: 'Lịch học, CPA & nhắc nhở', route: 'dashboard', ic: 'home' },
         { label: 'Tự học 40-20 & Khóa thông báo', sub: 'Focus Lock, âm nền, toàn màn hình', route: 'study', params: { tab: 'pomodoro' }, ic: 'timer' },
         { label: 'Thẻ nhớ ôn thi (Flashcards)', sub: 'Lật thẻ, trộn thẻ & nhập nhanh', route: 'study', params: { tab: 'flashcards' }, ic: 'layers' },
-        { label: 'Chuyên cần 20% (Cấm thi UED)', sub: 'Theo dõi số tiết vắng', route: 'study', params: { tab: 'attendance' }, ic: 'user-check' },
+        { label: 'Chuyên cần', sub: 'Theo dõi số tiết vắng', route: 'study', params: { tab: 'attendance' }, ic: 'user-check' },
         { label: 'Dự toán học phí UED', sub: 'Sư phạm NĐ 116 / Ngoài SP', route: 'study', params: { tab: 'tuition' }, ic: 'wallet' },
         { label: 'Bản đồ & Phòng học UED', sub: '459 Tôn Đức Thắng · giải mã phòng', route: 'campus', ic: 'map-pin' },
         { label: 'Quét ảnh', sub: 'Quét TKB, lịch thi, bảng điểm, CPA', route: 'ocr', ic: 'scan-text' },
@@ -388,6 +399,8 @@ async function boot() {
     // Giảng viên và cán bộ mở app thì vào thẳng cổng của mình.
     if (!location.hash && getSession()) initial.route = homeOf();
     renderIcons(document);
+    labelFields();
+    new MutationObserver(labelFields).observe(document.body, { childList: true, subtree: true });
     await navigate(initial.route, initial.params, false);
 
     // 9. Rà soát rủi ro học vụ khi mở app và sau mỗi lần dữ liệu đổi

@@ -201,7 +201,8 @@ export function assessRisk(input = {}) {
         const hasClass = timetables.some((t) => t.semesterId === semester.semesterId);
         const start = new Date(`${semester.weekStartDate}T00:00:00`);
         const daysTo = Math.ceil((start - now) / DAY);
-        if (!mine.length && !hasClass && daysTo <= 14) {
+        // Máy chưa nhập gì thì không biết sinh viên đã đăng ký hay chưa, đừng báo động.
+        if (!mine.length && !hasClass && daysTo <= 14 && (courses.length || timetables.length)) {
             add(`unregistered:${semester.semesterId}`, daysTo <= 0 ? 'high' : 'medium', 'Chưa thấy học phần nào của học kỳ này',
                 daysTo <= 0 ? `Học kỳ đã vào tuần ${currentWeekNumber(semester.weekStartDate, now)} nhưng ứng dụng chưa có môn học.` : `Còn ${daysTo} ngày là vào học kỳ.`,
                 'Kiểm tra trên QLHT. Đã đăng ký thì nhập thời khóa biểu, chưa đăng ký thì liên hệ Phòng Đào tạo.', 'ocr', 'QĐ 1586, Điều 10 khoản 3d', { type: 'timetable' });

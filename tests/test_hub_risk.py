@@ -83,6 +83,8 @@ class RiskTests(unittest.TestCase):
         sem = {"semesterId": "2026-2027__hk1", "semesterType": "1", "weekStartDate": "2026-08-17"}
         rows = [course(i, "2025-2026", "1", 8.0) for i in range(6)]
         self.assertIn("unregistered:2026-2027__hk1", assess(courses=rows, semester=sem, profile=self.P, now=self.NOW)["ids"])
+        # Người mới chưa nhập gì thì không bị báo động
+        self.assertNotIn("unregistered:2026-2027__hk1", assess(courses=[], semester=sem, profile=self.P, now=self.NOW)["ids"])
 
     def test_at_most_two_reminders(self):
         r = js("""import {planAlerts} from './static/app/hub/risk-engine.js';

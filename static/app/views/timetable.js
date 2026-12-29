@@ -349,7 +349,7 @@ export async function renderTimetable(container, navigate, params = {}) {
                         <button class="btn btn-danger btn-sm" id="btnQuickDel">${icon('trash-2')} Xóa</button>
                         <div class="row" style="gap:6px;">
                             ${cl.classroom ? `<button class="btn btn-soft btn-sm" id="btnQuickMap">${icon('map-pin')} Bản đồ UED</button>` : ''}
-                            <button class="btn btn-soft btn-sm" id="btnQuickAtt">${icon('user-check')} Chuyên cần 20%</button>
+                            <button class="btn btn-soft btn-sm" id="btnQuickAtt">${icon('user-check')} Chuyên cần</button>
                             <button class="btn btn-primary btn-sm" id="btnQuickEdit">${icon('pencil')} Chỉnh sửa</button>
                         </div>
                     </div>
@@ -405,7 +405,7 @@ export async function renderTimetable(container, navigate, params = {}) {
                         ${upcoming ? `<div class="small" style="opacity:.94;margin-top:2px;">${upcoming.state === 'now' ? 'Đang học' : 'Buổi tới'}: <strong>${esc(upcoming.courseName)}</strong>, ${esc(dayTitle(upcoming.date).toLowerCase())} lúc ${esc(upcoming.startTime)}${upcoming.classroom ? `, phòng ${esc(upcoming.classroom)}` : ''}</div>` : semClasses.length ? '<div class="small" style="opacity:.94;margin-top:2px;">Không còn buổi học nào trong học kỳ này.</div>' : ''}
                     </div>
                     <div class="row">
-                        <button class="hero-pill-btn" data-ocr-tt>${icon('camera')} OCR TKB</button>
+                        <button class="hero-pill-btn" data-ocr-tt>${icon('camera')} Quét ảnh</button>
                         <button class="hero-pill-btn" id="btnQrTimetable">${icon('qr-code')} Mã QR</button>
                         <button class="hero-pill-btn" id="btnSyncCal">${icon('calendar-arrow-up')} Đồng bộ lịch</button>
                     </div>
@@ -423,7 +423,7 @@ export async function renderTimetable(container, navigate, params = {}) {
             <!-- Controls Row -->
             <div class="row-between" style="margin-bottom:14px;">
                 <div class="row">
-                    <select class="select" id="ttSemSelect" style="width:auto;min-width:140px;font-weight:700;">
+                    <select class="select" id="ttSemSelect" aria-label="Học kỳ" style="width:auto;min-width:140px;font-weight:700;">
                         ${semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.semesterId ? 'selected' : ''}>${esc(semesterShortLabel(s))}</option>`).join('')}
                     </select>
                     <button class="btn btn-primary btn-sm" id="btnAddClass">${icon('plus')} Thêm buổi học</button>

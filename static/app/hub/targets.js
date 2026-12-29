@@ -62,7 +62,7 @@ export async function renderTargets(root, navigate) {
                 : rest ? `Cần trung bình ${need} ở ${esc([...res.missing, 'bài thi'].join(', ').toLowerCase())} để được ${row.letter}`
                     : `Cần thi từ ${need} để được ${row.letter}`;
         out.innerHTML = `<p class="target-line ${row.ok ? '' : 'no'}">${line}</p>
-            <div class="target-strip" role="list">${res.rows.map((r) => `<span role="listitem" class="${r.letter === row.letter ? 'on' : ''} ${r.ok ? '' : 'off'}"><b>${r.letter}</b>${r.ok ? formatVnNumber(r.exam, 1) : 'không thể'}</span>`).join('')}</div>`;
+            <div class="target-strip" role="list" tabindex="0" aria-label="Điểm cần đạt theo từng mức">${res.rows.map((r) => `<span role="listitem" class="${r.letter === row.letter ? 'on' : ''} ${r.ok ? '' : 'off'}"><b>${r.letter}</b>${r.ok ? formatVnNumber(r.exam, 1) : 'không thể'}</span>`).join('')}</div>`;
         plan.set(c.recordId, row.ok ? row : null);
         return { ps, ew, valid: true, goal: row.letter };
     }

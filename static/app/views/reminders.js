@@ -115,7 +115,7 @@ export async function renderReminders(container, navigate, params = {}) {
                     <button class="seg-btn ${state.filter === 'done' ? 'active' : ''}" data-flt="done">Đã xong (${all.filter((x) => x.isCompleted).length})</button>
                     <button class="seg-btn ${state.filter === 'all' ? 'active' : ''}" data-flt="all">Tất cả</button>
                 </div>
-                <select class="select" id="rmCatSel" style="width:auto;min-width:160px;">
+                <select class="select" id="rmCatSel" aria-label="Loại nhắc việc" style="width:auto;min-width:160px;">
                     <option value="all">Tất cả loại việc</option>
                     ${CATEGORIES.map(([v, l]) => `<option value="${v}" ${state.category === v ? 'selected' : ''}>${l}</option>`).join('')}
                 </select>

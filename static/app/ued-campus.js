@@ -45,7 +45,7 @@ export const UED_BUILDINGS = [
         description: 'Các phòng giảng đường, văn phòng bộ môn và khối phòng ban phục vụ sinh viên (Phòng Đào tạo, CTSV…).',
         walkingTip: 'Từ cổng chính đi thẳng rẽ phải sang khối nhà B1–B3.',
         keywords: ['khu b', 'b1', 'b2', 'b3', 'dao tao', 'ctsv', 'cong tac sinh vien', 'hanh chinh', 'mot cua', 'tai vu'],
-        map: { x: 520, y: 245, w: 205, h: 108, color: '#3975EE', textColor: '#FFFFFF' },
+        map: { x: 520, y: 245, w: 205, h: 108, color: '#2F68DB', textColor: '#FFFFFF' },
     },
     {
         id: 'C',
@@ -57,7 +57,7 @@ export const UED_BUILDINGS = [
         description: 'Giảng đường quy mô lớn và hệ thống gần 30 phòng thí nghiệm/thực hành Lý – Hóa – Sinh – Nông nghiệp & Môi trường.',
         walkingTip: 'Đi tiếp qua sân trung tâm Khu A về phía Tây–Bắc khuôn viên để đến Khu C và khu thí nghiệm.',
         keywords: ['khu c', 'c1', 'c2', 'c3', 'khai tri', 'khai tam', 'thi nghiem', 'ly', 'hoa', 'sinh'],
-        map: { x: 75, y: 112, w: 205, h: 105, color: '#16A085', textColor: '#FFFFFF' },
+        map: { x: 75, y: 112, w: 205, h: 105, color: '#16A085', textColor: '#182230' },
     },
     {
         id: 'D',
@@ -81,7 +81,7 @@ export const UED_BUILDINGS = [
         description: 'Giáo trình, sách chuyên khảo, không gian đọc yên tĩnh, máy tính tra cứu tài liệu điện tử và học thuật.',
         walkingTip: 'Nằm ngay trục trung tâm giữa Khu A–B và C–D — rất thuận tiện ngồi tự học giữa các ca.',
         keywords: ['thu vien', 'hoc lieu', 'tu hoc', 'doc sach', 'library', 'tv'],
-        map: { x: 315, y: 195, w: 170, h: 86, color: '#E89B35', textColor: '#FFFFFF' },
+        map: { x: 315, y: 195, w: 170, h: 86, color: '#E89B35', textColor: '#182230' },
     },
     {
         id: 'TC',
@@ -93,7 +93,7 @@ export const UED_BUILDINGS = [
         description: 'Cụm phòng máy tính thực hành (ký hiệu TC-xxx) và không gian sáng tạo, câu lạc bộ công nghệ.',
         walkingTip: 'Di chuyển qua Thư viện hướng về phía Bắc sân trường để tới khu phòng máy TC.',
         keywords: ['tc', 'tin hoc', 'thuc hanh', 'phong may', 'sang tao', 'lab'],
-        map: { x: 315, y: 92, w: 170, h: 78, color: '#0EA5E9', textColor: '#FFFFFF' },
+        map: { x: 315, y: 92, w: 170, h: 78, color: '#0EA5E9', textColor: '#182230' },
     },
     {
         id: 'SPORT',
@@ -105,7 +105,7 @@ export const UED_BUILDINGS = [
         description: 'Nhà thi đấu đa năng, sân bóng đá, sân Pickleball, sân tập GDTC và GDQP-AN.',
         walkingTip: 'Đi về phía Đông–Bắc phía sau dãy D và nhà thi đấu đa năng.',
         keywords: ['san a', 'san b', 'san bong', 'tdtt', 'the duc', 'the chat', 'gdqp', 'pickleball', 'nha tap', 'nha thi dau'],
-        map: { x: 520, y: 20, w: 205, h: 68, color: '#14B8A6', textColor: '#FFFFFF' },
+        map: { x: 520, y: 20, w: 205, h: 68, color: '#14B8A6', textColor: '#182230' },
     },
     {
         id: 'DORM',

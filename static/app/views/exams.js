@@ -219,7 +219,7 @@ export async function renderExams(container, navigate, params = {}) {
                         <h1 class="hero-title">Lịch thi &amp; Hạn</h1>
                     </div>
                     <div class="row">
-                        <button class="hero-pill-btn" id="btnOcrExam">${icon('camera')} OCR lịch thi</button>
+                        <button class="hero-pill-btn" id="btnOcrExam">${icon('camera')} Quét ảnh</button>
                         <button class="hero-pill-btn" id="btnExIcs">${icon('calendar-arrow-up')} Xuất .ics</button>
                     </div>
                 </div>
@@ -248,7 +248,7 @@ export async function renderExams(container, navigate, params = {}) {
 
             <div class="row-between" style="margin-bottom:14px;">
                 <div class="row">
-                    <select class="select" id="exSemSel" style="width:auto;min-width:136px;font-weight:700;">
+                    <select class="select" id="exSemSel" aria-label="Học kỳ" style="width:auto;min-width:136px;font-weight:700;">
                         ${semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.semesterId ? 'selected' : ''}>${esc(semesterShortLabel(s))}</option>`).join('')}
                     </select>
                     <div class="segmented">

@@ -263,7 +263,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data), signal: AbortSignal.timeout(30000)
             });
-            if (!res.ok) throw new Error(res.status === 429 ? 'Vui lòng đợi một chút rồi quét lại.' : 'Không thể tạo tác vụ OCR (' + res.status + ').');
+            if (!res.ok) throw new Error(res.status === 429 ? 'Vui lòng đợi một chút rồi quét lại.' : 'Không thể tạo lượt quét (' + res.status + ').');
             return res.json();
         };
         const { id, upload } = await post('uploads', { mode });
@@ -289,7 +289,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 cache: 'no-store', signal: AbortSignal.timeout(15000)
             }).catch(() => null);
             if (!res || res.status === 429 || res.status >= 500) continue;
-            if (!res.ok) throw new Error('Không tìm thấy tác vụ OCR. Hãy quét lại.');
+            if (!res.ok) throw new Error('Không tìm thấy lượt quét. Hãy quét lại.');
             const job = await res.json();
             progress((job.status==='running'?'Đang đọc chữ và đối chiếu học phần':'Đang chờ xử lý')+' · '+Math.round((Date.now()-started)/1000)+' giây');
             if (job.status === 'done' && job.result?.success) return job.result;
@@ -674,7 +674,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 academicYear: sem.academicYear,
                 semesterType: sem.semesterType,
                 courseCode: sum.ma_hp || '',
-                courseName: sum.ten_mon || sum.ma_hp || 'Học phần từ OCR',
+                courseName: sum.ten_mon || sum.ma_hp || 'Học phần từ ảnh quét',
                 credits: Number(sum.tin_chi) || 3,
                 bp: sum.bp !== '' && sum.bp != null ? Number(sum.bp) : null,
                 gk: sum.gk !== '' && sum.gk != null ? Number(sum.gk) : null,

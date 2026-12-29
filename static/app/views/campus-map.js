@@ -176,7 +176,7 @@ export async function renderCampusMap(container, navigate, params = {}) {
                         ${activeBuilding.floors ? `<span class="badge badge-blue">${esc(activeBuilding.floors)}</span>` : ''}
                     </div>
                     <p class="small" style="margin:0;">${esc(activeBuilding.description)}</p>
-                    <div class="ok-strip" style="background:var(--blue-light);color:var(--blue-deep);">
+                    <div class="ok-strip" style="background:var(--blue-light);color:var(--accent-text);">
                         ${icon('footprints')}
                         <span>${esc(activeBuilding.walkingTip)}</span>
                     </div>

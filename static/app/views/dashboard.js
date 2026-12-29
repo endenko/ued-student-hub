@@ -121,7 +121,7 @@ export async function renderDashboard(container, navigate) {
                 </div>
                 <button class="hero-pill-btn" data-nav="ocr">${icon('camera')} Quét ảnh</button>
             </div>
-            <div class="day-timeline-bar" aria-label="Tiến độ học hôm nay">
+            <div class="day-timeline-bar" role="img" aria-label="Tiến độ học hôm nay">
                 ${timelineSegs}
                 ${nowMin >= startWindow && nowMin <= startWindow + spanWindow ? `<div class="day-timeline-pin" style="left:${pinPct.toFixed(1)}%;"></div>` : ''}
             </div>
@@ -231,7 +231,7 @@ export async function renderDashboard(container, navigate) {
             ${riskyAtt.length ? `
                 <div class="error-strip" style="margin-top:12px;cursor:pointer;" data-nav="study" data-study-tab="attendance">
                     ${icon('alert-triangle')}
-                    <span><strong>Cảnh báo chuyên cần 20%:</strong> ${riskyAtt.map((r) => esc(r.courseName)).join(', ')} đang sát/vượt giới hạn cấm thi. Nhấn để kiểm tra.</span>
+                    <span><strong>Chuyên cần:</strong> ${riskyAtt.map((r) => esc(r.courseName)).join(', ')} đang sát hoặc vượt mức vắng 20% số tiết. Nhấn để kiểm tra.</span>
                 </div>
             ` : ''}
         </section>
@@ -250,7 +250,7 @@ export async function renderDashboard(container, navigate) {
             </div>
             <div class="kpi-card" data-nav="grades">
                 <div class="kpi-label">${icon('check-circle-2')} Môn hoàn thành</div>
-                <div class="kpi-val" style="color:var(--green);">${stats.counts.completed}</div>
+                <div class="kpi-val" style="color:var(--green-text);">${stats.counts.completed}</div>
                 <div class="kpi-sub">${stats.counts.inProgress} đang học · Còn ${stats.remainingCredits} TC</div>
             </div>
             <div class="kpi-card" data-nav="grades">

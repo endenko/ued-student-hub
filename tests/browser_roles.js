@@ -40,7 +40,14 @@ async function open(browser, viewport, theme) {
     return page;
 }
 const go = async (p, hash) => { await p.evaluate((h) => { history.replaceState(null, '', '#x'); location.hash = `#${h}${h.includes('?') ? '&' : '?'}r=1`; }, hash); await p.waitForTimeout(700); assert.doesNotMatch(await p.innerText('main'), /Lỗi hiển thị/); };
-const noSideScroll = async (p, name) => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name} bị tràn ngang`);
+// body cắt phần tràn nên phải tìm từng phần tử lòi ra khỏi màn hình, trừ thứ nằm trong khung tự cuộn.
+const noSideScroll = async (p, name) => {
+    const out = await p.evaluate(() => {
+        const scrolls = (e) => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return true; return false; };
+        return [...document.querySelectorAll('main *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1 && !e.closest('svg') && !scrolls(e); }).slice(0, 3).map((e) => e.outerHTML.slice(0, 120));
+    });
+    assert.deepEqual(out, [], `${name} bị tràn ngang`);
+};
 const shot = async (p, name) => { await noSideScroll(p, name); await p.evaluate(() => document.querySelectorAll('.toast').forEach((t) => t.remove())); await p.screenshot({ path: `${OUT}/${name}.png` }); };
 const enter = async (p, role, who) => { await p.goto(`${BASE}/#login`); await p.waitForSelector('.login-wrap'); await signIn(p, role, who.login, who.password); };
 
