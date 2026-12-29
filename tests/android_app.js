@@ -179,6 +179,9 @@ const step = async (name, run) => {
         sh('settings put system font_scale 1.0'); sh('cmd uimode night no');
     });
     await step('cài đè bản mới vẫn còn dữ liệu', async () => {
+        // Đổi cỡ chữ của máy làm Android dựng lại màn hình, nên mở lại app trước khi đếm.
+        sh(`am force-stop ${PKG}`);
+        await start();
         const before = await courses();
         assert.ok(before > 0);
         adb('install', '-r', '-t', APK);
