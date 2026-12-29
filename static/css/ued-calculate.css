@@ -71,6 +71,8 @@ html, body {
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
+/* body mà cũng hidden thì thành khung cuộn riêng, position: sticky bên trong mất tác dụng. */
+body { overflow-x: clip; }
 
 a { color: var(--accent-text); text-decoration: none; }
 button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
@@ -1572,7 +1574,7 @@ table.data-table tr.row-danger { background: var(--red-soft); }
 .chat-starters .chip { white-space: normal; text-align: left; height: auto; }
 .chat-vote { gap: 2px; align-items: center; }
 @media (max-width: 760px) {
-  .chat-form { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); padding: 10px 0; background: var(--card); z-index: 2; }
+  .chat-form { position: sticky; bottom: calc(var(--bottomnav-h) + env(safe-area-inset-bottom)); padding: 10px 0; background: var(--card); z-index: 2; }
   .msg { scroll-margin-top: calc(var(--topbar-h) + 12px); }
 }
 .btn-ghost { background: none; color: var(--text-2); }

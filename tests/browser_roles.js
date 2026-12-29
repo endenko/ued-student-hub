@@ -66,7 +66,7 @@ const enter = async (p, role, who) => { await p.goto(`${BASE}/#login`); await p.
         await school.getByText(/80 sinh viên trong/).waitFor();
         await school.click('#up');
         await school.getByRole('button', { name: 'Lưu', exact: true }).click();
-        await school.getByText('Đã lưu 80 sinh viên').waitFor();
+        await school.getByText('Đã lưu 80 sinh viên').last().waitFor();
         await school.getByText('4 lớp chưa có giảng viên phụ trách').waitFor();
         await school.keyboard.press('Escape');
     }

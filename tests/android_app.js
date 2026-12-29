@@ -89,7 +89,8 @@ const step = async (name, run) => {
     await step('bàn phím không che ô nhập', async () => {
         await go('assistant');
         // Chạm thật bằng adb để bàn phím bật lên; trang nằm dưới thanh trạng thái.
-        await page.locator('#msg').scrollIntoViewIfNeeded();
+        // Không cuộn: ô nhập phải thấy và bấm được ngay khi mở trang.
+        await page.waitForSelector('#msg');
         const at = await page.evaluate(() => { const b = document.querySelector('#msg').getBoundingClientRect(); return { x: (b.left + b.width / 2) * devicePixelRatio, y: (b.top + b.height / 2) * devicePixelRatio }; });
         const top = Number((/statusBars[^\n]*?frame=\[0,0\]\[\d+,(\d+)\]/.exec(sh('dumpsys window')) || [0, 0])[1]);
         sh(`input tap ${Math.round(at.x)} ${Math.round(at.y + top)}`);

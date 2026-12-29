@@ -122,9 +122,31 @@ async function termEdges(browser) {
     await next.context().close();
 }
 
+async function stickyParts(browser) {
+    // Ô hỏi trợ lý phải bấm được ngay khi mở trang, không nằm dưới thanh điều hướng.
+    const page = await open(browser);
+    await go(page, 'assistant');
+    await page.waitForSelector('#msg');
+    const hit = () => page.evaluate(() => { const b = document.querySelector('#msg').getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.id; });
+    assert.equal(await hit(), 'msg');
+    // Cuộn dài thì thanh trên cùng và dải kết quả vẫn ở lại.
+    await db(page, (d) => d.loadDemoData());
+    await go(page, 'simulator');
+    await page.locator('main .segmented button, main .seg button, main [role=tab]').nth(1).click();
+    await page.waitForSelector('#out');
+    const top = (s) => page.locator(s).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+    const from = await top('#out');
+    await page.evaluate((y) => scrollTo(0, y), from + 60);
+    await page.waitForTimeout(200);
+    assert.equal(await top('.topbar'), 0);
+    assert.ok(await top('#out') >= 50, `dải kết quả trôi mất: ${await top('#out')}`);
+    await page.screenshot({ path: '/tmp/sticky.png' });
+    await page.context().close();
+}
+
 (async () => {
     const browser = await chromium.launch();
-    for (const [name, run] of Object.entries({ backup, calendarFile, typing, termEdges })) { await run(browser); console.log('ok', name); }
+    for (const [name, run] of Object.entries({ backup, calendarFile, typing, termEdges, stickyParts })) { await run(browser); console.log('ok', name); }
     assert.deepEqual(errors, []);
     console.log('Đạt');
     await browser.close();
