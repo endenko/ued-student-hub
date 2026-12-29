@@ -20,7 +20,7 @@ export async function renderLogin(root, navigate, params = {}) {
         <form class="stack" id="loginForm"><div class="field"><label for="lgName" id="lgLabel"></label><input class="input" id="lgName" name="login" autocomplete="username" autocapitalize="none" required maxlength="60"></div>
             <div class="field"><label for="lgPass">Mật khẩu</label><input class="input" id="lgPass" name="password" type="password" autocomplete="current-password" required maxlength="200"></div><div id="lgErr" role="alert"></div>
             <button class="btn btn-yellow btn-lg">Đăng nhập</button><p class="small muted" style="margin:0;">Tài khoản do Nhà trường cấp riêng cho Student Hub. Không nhập mật khẩu QLHT ở đây.</p></form>
-        <button class="btn btn-soft" id="guest">Dùng không cần tài khoản</button></section></div>`;
+        <button class="btn btn-soft" id="guest">Dùng không cần tài khoản</button><button class="btn btn-ghost" id="help">Xem hướng dẫn</button></section></div>`;
     const pick = (id) => {
         role = id;
         root.querySelectorAll('[data-role-pick]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.rolePick === id)));
@@ -29,6 +29,7 @@ export async function renderLogin(root, navigate, params = {}) {
     };
     root.querySelectorAll('[data-role-pick]').forEach((b) => { b.onclick = () => pick(b.dataset.rolePick); });
     pick(role);
+    root.querySelector('#help').onclick = () => navigate('guide', role === 'student' ? {} : { role });
     root.querySelector('#guest').onclick = () => navigate('dashboard');
     root.querySelector('#loginForm').onsubmit = async (e) => {
         e.preventDefault();

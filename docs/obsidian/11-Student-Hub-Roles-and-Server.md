@@ -101,3 +101,11 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
 ### Nhắc giờ trên Android 14 trở lên
 
 Quyền "Chuông báo và lời nhắc" mặc định tắt. Plugin thông báo tự mở trang Cài đặt mỗi lần được yêu cầu đặt lịch đúng phút mà chưa có quyền, trong khi app đặt lại lịch mỗi lần dữ liệu đổi. Vì vậy `scripts/native-bridge.js` chỉ yêu cầu đúng phút khi đã có quyền; app hỏi quyền một lần lúc bật nhắc, và trong Cá nhân có nút Cho phép. Thử bằng `tests/browser_notify.js` và `tests/android_app.js`.
+
+## Hướng dẫn sử dụng và ô lịch
+
+- Trang `#guide`, mọi vai trò. Lời viết và chỗ khoanh số nằm ở `scripts/guide-content.js`; `static/data/guide.json` và `static/help/*.webp` là bản sinh ra, không sửa tay.
+- Đổi giao diện thì chụp lại, máy chủ phải có cơ sở dữ liệu trống: `BASE=http://localhost:5057 node scripts/make-guide.js [mã bài]`. Lệnh báo tên chỗ khoanh nào không còn trên trang.
+- Bản PDF: `BASE=... OUT=thư-mục node scripts/make-guide-pdf.js`.
+- Đổi `VERSION` trong `static/app/version.js` mỗi lần phát hành. App Android so số này với `/api/hub/status` để báo có bản mới, nên phát hành APK trước, đưa máy chủ lên sau.
+- Ô "Lịch hôm nay": `static/app/hub/widget.js` ghi lịch 14 ngày, `TodayWidget.java` tự chọn ngày để vẽ.

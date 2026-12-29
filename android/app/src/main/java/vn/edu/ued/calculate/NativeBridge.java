@@ -1,6 +1,8 @@
 package vn.edu.ued.calculate;
 
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -21,7 +23,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 
-/** Ba việc WebView không tự làm được: in A4 hoặc lưu PDF, lưu tệp vào Tải về, chia sẻ sang app khác. */
+/** Những việc WebView không tự làm được: in A4 hoặc lưu PDF, lưu tệp vào Tải về, chia sẻ sang app khác, ô lịch trên màn hình chính. */
 @CapacitorPlugin(name = "UedNativeBridge")
 public class NativeBridge extends Plugin {
 
@@ -50,6 +52,18 @@ public class NativeBridge extends Plugin {
     public void share(String title, String text) {
         Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
         activity.runOnUiThread(() -> activity.startActivity(Intent.createChooser(send, title)));
+    }
+
+    @JavascriptInterface
+    public void setWidget(String days) {
+        TodayWidget.save(activity.getApplicationContext(), days);
+    }
+
+    /** Hiện hộp hỏi thêm ô lịch vào màn hình chính. Trả false khi màn hình chính của máy không hỗ trợ. */
+    @JavascriptInterface
+    public boolean pinWidget() {
+        AppWidgetManager manager = AppWidgetManager.getInstance(activity);
+        return manager.isRequestPinAppWidgetSupported() && manager.requestPinAppWidget(new ComponentName(activity, TodayWidget.class), null, null);
     }
 
     @JavascriptInterface

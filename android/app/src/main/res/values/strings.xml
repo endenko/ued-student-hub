@@ -4,4 +4,7 @@
     <string name="title_activity_main">UED Student Hub</string>
     <string name="package_name">vn.edu.ued.calculate</string>
     <string name="custom_url_scheme">vn.edu.ued.calculate</string>
+    <string name="widget_name">Lịch hôm nay</string>
+    <string name="widget_about">Buổi học, lịch thi và hạn nộp sắp tới</string>
+    <string name="widget_empty">Mở app để đưa lịch vào đây.</string>
 </resources>

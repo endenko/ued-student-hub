@@ -101,7 +101,8 @@ export function startCard(steps, fresh) {
             <span class="start-mark">${s.done ? icon('check') : i + 1}</span>
             <div><strong>${s.label}</strong>${s.done ? '<span class="sr-only">, đã xong</span>' : `<span class="small muted">${s.why}</span>
             <span class="row">${s.acts.map(([id, text, ic], k) => `<button class="btn btn-sm ${s.id === next && !k ? 'btn-primary' : 'btn-soft'}" data-start="${id}">${icon(ic)} ${text}</button>`).join('')}</span>`}</div></li>`)).join('')}</ol>
-        ${fresh ? `<div class="start-demo"><span class="small muted">Chưa có sẵn dữ liệu? Xem thử ứng dụng với một sinh viên mẫu.</span><button class="btn btn-sm btn-outline" data-start="demo">${icon('eye')} Xem thử</button></div>` : ''}
+        ${fresh ? `<div class="start-demo"><span class="small muted">Chưa có sẵn dữ liệu? Xem thử ứng dụng với một sinh viên mẫu.</span><button class="btn btn-sm btn-outline" data-start="demo">${icon('eye')} Xem thử</button></div>
+        <div class="start-demo"><span class="small muted">Muốn xem cách làm từng bước?</span><button class="btn btn-sm btn-outline" data-start="guide">${icon('circle-help')} Hướng dẫn có ảnh</button></div>` : ''}
     </section>`;
 }
 
@@ -159,6 +160,7 @@ export function bindStart(root, navigate, redraw) {
         bell: async () => { await setReminders(true); redraw(); },
         demo: async () => { await loadDemoData(); redraw(); },
         undemo: async () => { if (await removeDemo()) redraw(); },
+        guide: () => navigate('guide', { id: 'bat-dau' }),
         hide: () => save({ onboardingDismissed: true }),
         backup: async () => { await (await import('../backup.js')).exportJsonBackup(); toast('Đã lưu tệp. Hãy cất ở Google Drive hoặc gửi cho chính bạn.', 'success'); redraw(); },
         later: () => save({ backupLater: Date.now() + 30 * DAY }),

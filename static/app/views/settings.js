@@ -8,6 +8,7 @@ import {
     loadDemoData, putItem, exportAllData,
 } from '../db.js';
 import { allowExact, bindProgramFields, loadPrograms, programFields, removeDemo, setReminders } from '../hub/start.js';
+import { canPin, syncWidget } from '../hub/widget.js';
 import { ruleForCohort, ruleLabel } from '../calc-engine.js';
 import {
     exportGradesExcel, exportIcsCalendar, exportJsonBackup,
@@ -44,6 +45,7 @@ export async function renderSettings(container, navigate) {
             <button data-go="campus"><span class="ag-icon">${icon('map-pin')}</span><span><strong>Bản đồ, phòng học</strong><span class="xs muted">459 Tôn Đức Thắng</span></span></button>
             <button data-go="ocr"><span class="ag-icon">${icon('scan-text')}</span><span><strong>Quét ảnh</strong><span class="xs muted">Lịch học, lịch thi, bảng điểm</span></span></button>
             <button data-go="news"><span class="ag-icon">${icon('newspaper')}</span><span><strong>Tin tức UED</strong><span class="xs muted">Thông báo của trường</span></span></button>
+            <button data-go="guide"><span class="ag-icon">${icon('circle-help')}</span><span><strong>Hướng dẫn</strong><span class="xs muted">Từng bước, có ảnh</span></span></button>
         </nav>
 
         <div class="grid grid-2">
@@ -92,6 +94,10 @@ export async function renderSettings(container, navigate) {
                         <span class="xs muted fw-700">Lời nhắc có thể đến trễ vì máy chưa cho phép báo đúng giờ.</span>
                         <button type="button" class="btn btn-soft btn-sm" id="btnExact">Cho phép</button>
                     </div>
+                    ${canPin() ? `<div class="row-between" style="flex-wrap:wrap;gap:8px;">
+                        <span><span class="fw-700 small">Lịch trên màn hình chính</span><br><span class="xs muted">Xem buổi học kế tiếp mà không cần mở app</span></span>
+                        <button type="button" class="btn btn-soft btn-sm" id="btnPin">Thêm</button>
+                    </div>` : ''}
                     <div style="border-top:1px solid var(--border);padding-top:10px;" id="settingsThemePanel">
                         ${renderThemeControlsHtml({ theme: settings?.theme, accentId: settings?.accentId, customColor: settings?.customColor })}
                     </div>
@@ -174,6 +180,10 @@ export async function renderSettings(container, navigate) {
         await putItem('app_settings', await getSettings());
         toast('Điện thoại sẽ báo đúng giờ.', 'success');
     };
+    container.querySelector('#btnPin')?.addEventListener('click', async () => {
+        await syncWidget();
+        if (!window.UedNative.pinWidget()) toast('Máy không cho thêm từ đây. Giữ ngón tay trên màn hình chính, chọn Tiện ích, tìm Student Hub.', 'warning', 8000);
+    });
     container.querySelector('#btnTestNotif').onclick = async () => {
         // Trong app điện thoại, thử đúng đường thông báo của máy mà nhắc giờ dùng.
         if (window.UedNotify) {

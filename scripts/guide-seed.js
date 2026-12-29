@@ -1,0 +1,45 @@
+/* Dữ liệu mẫu cho ảnh trong trang Hướng dẫn. Mọi tên và mã đều là bịa. Chạy trên máy chủ thử có cơ sở dữ liệu trống. */
+const { api } = require('../tests/browser_roles_lib');
+
+const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); if (!d.getDay()) d.setDate(d.getDate() + 1); return d.toLocaleDateString('sv-SE'); };
+const NAMES = ['Lê Minh An', 'Trần Thu Hà', 'Võ Gia Huy', 'Phạm Ngọc Linh', 'Đỗ Quang Minh', 'Hồ Khánh Vy', 'Bùi Bảo Trân', 'Ngô Nhật Nam'];
+const LEVELS = ['critical', 'high', 'high', 'medium', 'ok', 'ok', 'ok', 'ok'];
+const CPA = [1.12, 1.76, 1.88, 2.24, 2.91, 3.35, 3.08, 2.76];
+const row = (i, cls, shift = 0) => {
+    const level = LEVELS[(i + shift) % 8];
+    return { studentId: `SV${cls.slice(-3)}${i}`, name: NAMES[(i + shift) % 8], className: cls, faculty: cls === '24SPV1' ? 'Khoa Ngữ văn' : 'Khoa Toán – Tin', cohort: 'K2024', level, cpa: CPA[(i + shift) % 8], credits: 48 + i, debt: level === 'critical' ? 9 : level === 'high' ? 3 : 0, reasons: level === 'ok' ? [] : [level === 'medium' ? 'Điểm học kỳ gần nhất giảm' : 'Tích lũy dưới 2,00'] };
+};
+
+async function seed(base) {
+    const admin = await api.admin(base);
+    const post = (path, who, body) => api.call(base, path, who, body);
+    const all = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [row(i, '24SPT1'), row(i, '24SPV1', 3)]);
+    await post('admin/students', admin, { last: true, asOf: '2025-2026__hk1', students: all.map((s, i) => ({ ...s, level: i % 3 ? s.level : 'high' })) });
+    await post('admin/students', admin, { last: true, asOf: '2025-2026__hk2', students: all });
+    const make = (a) => api.account(base, admin, a);
+    const gv = await make({ role: 'lecturer', login: 'hoant', name: 'Nguyễn Thị Hoa', classes: ['24SPT1'] });
+    await make({ role: 'lecturer', login: 'maitt', name: 'Trần Thị Mai', classes: [] });
+    const ctsv = await make({ role: 'staff', login: 'phongctsv', name: 'Trần Văn Phòng', unit: 'ctsv' });
+    const an = await make({ role: 'student', login: 'svpt10', studentId: 'SVPT10', name: NAMES[0] });
+    const ha = await make({ role: 'student', login: 'svpt11', studentId: 'SVPT11', name: NAMES[1] });
+
+    const c = await post('cases', an.token, { topic: 'hoc-tap', text: 'Em chào cô, em đang nợ Giải tích 1. Kỳ này em nên học lại hay để kỳ sau ạ?' });
+    await post(`cases/${c.id}`, gv.token, { text: 'Chào An. Em học lại ngay kỳ này vì môn sau cần Giải tích 1. Cô giao em hai việc bên dưới.' });
+    for (const [text, n] of [['Đăng ký học lại Giải tích 1', 5], ['Nộp kế hoạch học kỳ', 9]]) await post(`cases/${c.id}/plan`, gv.token, { text, due: day(n) }).catch((e) => console.log('plan', e.message));
+    await post('cases', ha.token, { topic: 'hoc-tap', text: 'Em muốn hỏi cách nâng điểm tích lũy trước khi xét học bổng ạ.' });
+    await post('notices', gv.token, { title: 'Sinh hoạt lớp tháng này', text: 'Chiều thứ Sáu tại phòng A5-201. Cả lớp mang theo phiếu rèn luyện.', className: '24SPT1' }).catch((e) => console.log('notice', e.message));
+    await post('notices', admin, { title: 'Mở cổng đăng ký học phần', text: 'Sinh viên đăng ký trên QLHT trong tuần này.', audience: 'all' }).catch((e) => console.log('notice2', e.message));
+    await post('slots', gv.token, { date: day(3), from: '08:00', to: '10:00', minutes: 20, place: 'A5-201' });
+    const { slots } = await post('slots', ha.token);
+    await post(`slots/${slots[1].id}/book`, ha.token, { topic: 'hoc-tap', text: 'Em muốn xếp lịch học lại.' });
+    const marks = (less) => Object.fromEntries([23, 18, 16, 14, 12].map((v, i) => [`p${i}_0`, v - less]));
+    for (const [who, name, less] of [[an, NAMES[0], 0], [ha, NAMES[1], 1]]) {
+        const sheet = await post('drl', who.token, { rubric: 'tt40', name, studentId: name === NAMES[0] ? 'SVPT10' : 'SVPT11', className: '24SPT1', term: 'Học kỳ 1 · 2026-2027', discipline: 0, scores: marks(0), evidence: ['Giấy chứng nhận hiến máu'] });
+        await fetch(`${base}/api/hub/drl/${sheet.id}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Key': sheet.reviewKey }, body: JSON.stringify({ scores: marks(less), reviewer: 'Phạm Ngọc Linh', note: '' }) }).then(async (r) => { if (!r.ok) throw Error(await r.text()); });
+    }
+    await post('tickets', an.token, { office: 'ctsv', question: 'Em xin giấy xác nhận vay vốn ở đâu ạ?' });
+    await post('tickets', ha.token, { office: 'ctsv', question: 'Thẻ sinh viên của em bị mất thì làm lại thế nào ạ?' });
+    await post('cv', an.token, { name: NAMES[0], studentId: 'SVPT10', items: [{ type: 'volunteer', title: 'Mùa hè xanh 2026', org: 'Đoàn Trường', role: 'Thành viên', date: '07/2026' }] });
+    return { admin: api.adminLogin(), gv, ctsv, an, ha };
+}
+module.exports = { seed, day };

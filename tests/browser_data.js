@@ -106,7 +106,12 @@ async function typing(browser) {
 async function termEdges(browser) {
     // Trước ngày vào học kỳ không được báo có buổi học.
     const early = await open(browser, '2026-08-12T06:00:00');
-    await db(early, async (d) => { await d.loadDemoData(); });
+    await db(early, async (d) => {
+        await d.loadDemoData();
+        const { semesterId } = await d.ensureSemesterExists('2026-2027', '1');
+        await d.setCurrentSemester(semesterId);
+        await d.bulkPut('timetables', (await d.getAll('timetables')).map((t) => ({ ...t, semesterId })));
+    });
     await go(early, 'exams'); await go(early, 'dashboard');
     assert.match(await early.locator('main .hero-blue').innerText(), /Chưa vào học kỳ[\s\S]*Không có lịch hôm nay/);
     await early.context().close();
@@ -120,6 +125,18 @@ async function termEdges(browser) {
     const next = await open(browser, '2026-12-28T00:30:00');
     assert.match(await next.locator('main .hero-blue').innerText(), /28\/12\/2026 · Tuần 1 · Học kỳ 2/);
     await next.context().close();
+}
+
+async function demoToday(browser) {
+    // Mở xem thử vào ngày học nào cũng thấy buổi học của hôm nay, học kỳ đang diễn ra.
+    for (const [now, term] of [['2026-12-30T06:00:00', 'Học kỳ 2'], ['2027-01-04T06:00:00', 'Học kỳ 2'], ['2027-10-09T06:00:00', 'Học kỳ 1']]) {
+        const page = await open(browser, now);
+        await db(page, async (d) => { await d.loadDemoData(); });
+        await go(page, 'exams'); await go(page, 'dashboard');
+        const hero = await page.locator('main .hero-blue').innerText();
+        assert.ok(hero.includes(term) && hero.includes('Còn 2 buổi học'), `${now}: ${hero}`);
+        await page.context().close();
+    }
 }
 
 async function firstRun(browser) {
@@ -194,7 +211,7 @@ async function stickyParts(browser) {
 
 (async () => {
     const browser = await chromium.launch();
-    for (const [name, run] of Object.entries({ backup, calendarFile, typing, termEdges, firstRun, stickyParts })) { await run(browser); console.log('ok', name); }
+    for (const [name, run] of Object.entries({ backup, calendarFile, typing, termEdges, demoToday, firstRun, stickyParts })) { await run(browser); console.log('ok', name); }
     assert.deepEqual(errors, []);
     console.log('Đạt');
     await browser.close();

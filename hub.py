@@ -32,6 +32,9 @@ log = logging.getLogger("hub")
 AI_MODEL = os.environ.get("HUB_AI_MODEL", "claude-opus-5-6")
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "data")
 APP_ORIGINS = {"https://localhost", "capacitor://localhost"}
+# App điện thoại so số này với bản nằm trong máy để báo có bản mới.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "app", "version.js"), encoding="utf-8") as _fh:
+    APP_VERSION = re.search(r"VERSION = '(\w+)'", _fh.read())[1]
 CV_TYPES = {"academic", "club", "volunteer", "culture", "civic", "community", "leader", "award", "teaching", "certificate"}
 # Mỗi câu hỏi AI giữ một luồng tới 40 giây. Chặn số câu chạy cùng lúc để các trang khác vẫn có luồng phục vụ.
 _ai_slots = threading.BoundedSemaphore(int(os.environ.get("HUB_AI_SLOTS", "4")))
@@ -59,7 +62,7 @@ def _identity(data) -> dict:
 def status():
     return jsonify(storage=storage_ready(), accounts=storage_ready(),
                    ai=bool(os.environ.get("ANTHROPIC_API_KEY")), retentionDays=RETENTION_DAYS, offices=OFFICES,
-                   studentApi=student_directory.enabled())
+                   studentApi=student_directory.enabled(), app=APP_VERSION)
 
 
 # ---------- phiếu rèn luyện: sinh viên gửi, lớp trưởng chấm ----------

@@ -1,11 +1,11 @@
 /* UED Calculate Service Worker v3 — offline-first app shell + deduplicated local reminders */
-const CACHE = 'ued-calculate-static-v30';
+const CACHE = 'ued-calculate-static-v31';
 const PRECACHE = [
     '/',
     '/offline.html',
     '/manifest.webmanifest',
-    '/static/css/ued-calculate.css?v=kt7',
-    '/static/css/portal.css?v=kt7',
+    '/static/css/ued-calculate.css?v=kt8',
+    '/static/css/portal.css?v=kt8',
     '/static/app/device.js',
     '/static/app/db.js',
     '/static/app/calc-engine.js',
@@ -30,7 +30,7 @@ const PRECACHE = [
     '/static/app/views/settings.js',
     '/static/campus.webp',
     '/static/app/views/student.js?v=hub1',
-    '/static/app/main.js?v=kt7',
+    '/static/app/main.js?v=kt8',
     '/static/app/hub/data.js',
     '/static/app/hub/agenda.js',
     '/static/app/hub/agenda-view.js',
@@ -67,6 +67,11 @@ const PRECACHE = [
     '/static/app/hub/school.js',
     '/static/data/procedures.json',
     '/static/data/faq.json',
+    '/static/data/guide.json',
+    '/static/app/version.js',
+    '/static/app/hub/update.js',
+    '/static/app/hub/widget.js',
+    '/static/app/views/guide.js',
     '/static/vendor/chart.umd.min.js',
     '/static/vendor/lucide.min.js',
     '/static/vendor/qrcode.js',

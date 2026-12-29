@@ -141,6 +141,21 @@ const step = async (name, run) => {
         await until('lịch nhắc vẫn còn sau khi cho phép', async () => (await page.evaluate(async () => (await window.capacitorLocalNotifications.LocalNotifications.getPending()).notifications.length)) > 0);
         await page.evaluate(async () => (await import('/static/app/db.js')).deleteItem('examinations', 'thu-nhac'));
     });
+    await step('ô lịch hôm nay trên màn hình chính', async () => {
+        await go('dashboard'); await go('settings');
+        const button = (re) => { sh('uiautomator dump /sdcard/ui.xml'); const xml = sh('cat /sdcard/ui.xml'); const m = [...xml.matchAll(/<node [^>]*>/g)].map((x) => x[0]).find((n) => re.test(n)); const b = m && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m); return b && [(Number(b[1]) + Number(b[3])) / 2, (Number(b[2]) + Number(b[4])) / 2].map(Math.round); };
+        await page.click('#btnPin');
+        let at;
+        await until('hộp hỏi thêm vào màn hình chính', () => (at = button(/text="(Add to home screen|Add automatically|Add)"/i)), 30000);
+        await wait(800); shot('07-hoi-them-o-lich');
+        sh(`input tap ${at.join(' ')}`);
+        await until('máy nhận ô lịch', () => new RegExp(`${PKG}[^\\n]*TodayWidget`).test(sh('dumpsys appwidget').split('Hosts:')[0].split('Widgets:')[1] || ''));
+        await wait(1000); sh('input keyevent HOME');
+        const title = await page.evaluate(async () => { const { days } = (await import('/static/app/hub/agenda.js')).buildAgenda({ classes: await (await import('/static/app/db.js')).getAll('timetables'), sem: await (await import('/static/app/db.js')).getCurrentSemester(), span: 14 }); return days.flatMap((d) => d.items).find((x) => !x.past).title; });
+        await until(`ô lịch hiện ${title}`, () => button(new RegExp(`text="${title}"`)), 30000);
+        shot('08-o-lich');
+        sh(`am start -n ${PKG}/vn.edu.ued.calculate.MainActivity`); await inApp();
+    });
     await step('quét ảnh thời khóa biểu trong máy', async () => {
         await go('ocr');
         await page.setInputFiles('#fileGallery', { name: 'tkb.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync('tests/fixtures/scan/timetable0-zalo.jpg') });

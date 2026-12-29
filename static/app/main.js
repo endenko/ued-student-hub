@@ -19,6 +19,7 @@ import { renderReminders } from './views/reminders.js';
 import { renderSettings } from './views/settings.js';
 import { renderStudyHub } from './views/study-hub.js';
 import { renderCampusMap } from './views/campus-map.js';
+import { guideFor, renderGuide } from './views/guide.js';
 import { renderCreditPlanner } from './views/credit-planner.js?v=plan2';
 
 import { renderNews } from './views/student.js?v=hub1';
@@ -35,6 +36,8 @@ import { renderSchool } from './hub/school.js';
 import { applyRole, getSession, homeOf, portalOf } from './hub/session.js';
 import { renderSupport } from './hub/support.js';
 import { refreshAlerts } from './hub/alerts.js';
+import { syncWidget } from './hub/widget.js';
+import { checkUpdate } from './hub/update.js';
 
 const ROUTES = {
     conduct: { title: 'Điểm rèn luyện', render: renderConduct },
@@ -64,9 +67,11 @@ const ROUTES = {
     study: { title: 'Tự học & Tiện ích SV', render: renderStudyHub },
     campus: { title: 'Bản đồ & Phòng học UED', render: renderCampusMap },
     settings: { title: 'Cá nhân & Cài đặt', render: renderSettings },
+    guide: { title: 'Hướng dẫn sử dụng', render: renderGuide },
 };
 
 let activeRoute = 'dashboard';
+let activeTab = '';
 
 /** Nối chữ của ô nhập với ô đó, để chạm vào chữ cũng chọn được ô và trình đọc màn hình đọc đúng tên. */
 let fieldNo = 0;
@@ -90,6 +95,7 @@ async function navigate(route, params = {}, pushHash = true) {
     const key = ROUTES[route] ? route : 'dashboard';
     if (key !== activeRoute) closeModal();
     activeRoute = key;
+    activeTab = params.tab || '';
     if (pushHash && location.hash !== `#${key}`) {
         history.pushState(null, '', `#${key}`); // nút Quay lại phải về trang trước, không thoát ứng dụng
     }
@@ -130,6 +136,7 @@ function updateNetworkStatus() {
 }
 
 async function syncRemindersToSW() {
+    syncWidget().catch((e) => console.warn('[widget]', e));
     try {
         const [exams, reminders, settings, classes, currentSem] = await Promise.all([
             getAll('examinations'),
@@ -150,7 +157,9 @@ async function openGlobalSearch() {
         getAll('reminders'),
         getAll('flashcards'),
     ]);
-    const shortcuts = [
+    // Giảng viên và cán bộ tìm trong mục của cổng mình, không tìm trong trang của sinh viên.
+    const portal = portalOf();
+    const shortcuts = portal !== 'student' ? [...document.querySelectorAll(`.sidebar [data-for="${portal}"] [data-route], .sidebar [data-route=guide]`)].map((b) => ({ label: b.textContent.trim(), sub: 'Mở trang', route: b.dataset.route, params: b.dataset.tab ? { tab: b.dataset.tab } : {}, ic: 'arrow-right' })) : [
         { label: 'Tổng quan hôm nay', sub: 'Lịch học, CPA & nhắc nhở', route: 'dashboard', ic: 'home' },
         { label: 'Tự học 40-20 & Khóa thông báo', sub: 'Focus Lock, âm nền, toàn màn hình', route: 'study', params: { tab: 'pomodoro' }, ic: 'timer' },
         { label: 'Thẻ nhớ ôn thi (Flashcards)', sub: 'Lật thẻ, trộn thẻ & nhập nhanh', route: 'study', params: { tab: 'flashcards' }, ic: 'layers' },
@@ -168,17 +177,18 @@ async function openGlobalSearch() {
         { label: 'Hồ sơ năng lực & CV', sub: 'Hoạt động, xin Trường xác nhận', route: 'portfolio', ic: 'id-card' },
         { label: 'Trợ lý hỏi đáp', sub: 'Hỏi quy chế, gửi câu hỏi cho phòng ban', route: 'assistant', ic: 'message-circle' },
         { label: 'Lớp trưởng chấm rèn luyện', sub: 'Bảng điểm lớp', route: 'conduct-review', ic: 'clipboard-list' },
+        { label: 'Hướng dẫn sử dụng', sub: 'Từng bước, có ảnh', route: 'guide', ic: 'circle-help' },
         { label: 'Tin tức UED', sub: 'Thông báo, CTSV', route: 'news', ic: 'newspaper' },
         { label: 'Cá nhân, ĐRL & Sao lưu JSON', sub: 'Thông báo, dữ liệu cục bộ', route: 'settings', ic: 'settings' },
     ];
-    for (const [route, meta] of Object.entries(ROUTES)) {
+    if (portal === 'student') for (const [route, meta] of Object.entries(ROUTES)) {
+        if (['advisor', 'school'].includes(route)) continue;
         if (!shortcuts.some(item => item.route === route)) {
             shortcuts.push({ route, label: meta.title, sub: 'Mở chức năng', ic: 'arrow-right' });
         }
     }
     for (const item of shortcuts) {
-        const nav = document.querySelector(`.sidebar [data-route="${item.route}"]`);
-        item.alias = nav?.textContent.trim() || '';
+        item.alias = document.querySelector(`.sidebar [data-route="${item.route}"]`)?.textContent.trim() || '';
     }
     const fold = (s) => String(s || '').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -312,6 +322,10 @@ async function boot() {
             },
         });
     });
+    document.getElementById('btnHelp')?.addEventListener('click', async () => {
+        const topic = activeRoute === 'guide' ? null : await guideFor(activeRoute, activeTab).catch(() => null);
+        navigate('guide', topic ? { id: topic.id } : {});
+    });
     document.getElementById('btnGlobalSearch')?.addEventListener('click', () => openGlobalSearch());
     window.addEventListener('keydown', (ev) => {
         if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
@@ -415,6 +429,7 @@ async function boot() {
         if (['student_courses', 'examinations', 'timetables', 'attendance_logs', 'student_profile', 'semesters', '*'].includes(ev.detail?.store)) scheduleRisk(1200);
     });
     scheduleRisk(1500);
+    setTimeout(checkUpdate, 3000);
 }
 
 boot();

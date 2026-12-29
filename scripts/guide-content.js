@@ -1,0 +1,294 @@
+/* Nội dung trang Hướng dẫn. Mỗi ảnh có các bước: [chữ, chỗ cần khoanh trên màn hình].
+ * scripts/make-guide.js đọc tệp này, chụp ảnh và ghi static/data/guide.json. Sửa chữ ở đây, không sửa tệp JSON. */
+const click = (sel) => (p) => p.click(sel);
+const fill = (values, then) => async (p) => { for (const [s, v] of Object.entries(values)) await p.fill(s, v); if (then) await then(p); };
+const TABLE = 'Học kỳ 1 năm học 2026-2027\n31241022\tCấu trúc dữ liệu và giải thuật\t4\t8,1\tB+\n00101216\tTiếng Anh II\t4\t7,4\tB\n00101220\tXác suất thống kê\t3\t6,8\tC+';
+
+const student = [
+    { id: 'bat-dau', title: 'Bắt đầu lần đầu', route: 'dashboard', icon: 'rocket', why: 'Bốn bước, làm một lần. Không cần tài khoản.', pics: [
+        { at: 'dashboard', fresh: true, h: 980, steps: [
+            ['Bấm **Chọn ngành**, chọn khóa và ngành của bạn. App dùng nó để tính đúng quy chế.', '[data-start=who]'],
+            ['Thêm thời khóa biểu: **Chọn ảnh** chụp trang QLHT, hoặc **Dán từ QLHT** nếu đang dùng máy tính.', '[data-start=tt-paste]'],
+            ['Thêm bảng điểm theo cách tương tự.', '[data-start=gr-paste]'],
+            ['Bấm **Bật nhắc** để điện thoại báo trước giờ học, giờ thi.', '[data-start=bell]'],
+            ['Chưa có dữ liệu thì bấm **Xem thử**. App tạo một sinh viên mẫu, xóa lại được bất cứ lúc nào.', '[data-start=demo]'],
+        ] }],
+        tips: ['Điểm và lịch chỉ nằm trên máy bạn. Đổi máy thì xem bài Sao lưu và chuyển máy.'] },
+    { id: 'cai-app', title: 'Cài app lên điện thoại', icon: 'smartphone', route: '', why: 'Cài xong thì mở được cả khi không có mạng và nhận được nhắc giờ.', pics: [], list: [
+        '**Android:** mở [tệp cài đặt APK](https://github.com/endenko/ued-student-hub/releases/download/apk-thu-nghiem/ued-student-hub.apk) bằng Chrome trên điện thoại và tải về.',
+        'Mở tệp vừa tải. Nếu máy hỏi, cho phép Chrome **cài ứng dụng từ nguồn này**, rồi bấm **Cài đặt**. Đây là bản thử nghiệm chưa lên Google Play nên máy sẽ hỏi như vậy.',
+        'Mở app **Student Hub** và cho phép gửi thông báo.',
+        '**iPhone:** mở trang web bằng Safari, bấm nút Chia sẻ, chọn **Thêm vào MH chính**. Bản này nhắc giờ được khi app đang mở.',
+        '**Máy tính:** mở trang web bằng Chrome hoặc Edge, bấm biểu tượng cài đặt ở cuối thanh địa chỉ.',
+    ], tips: ['Khi có bản mới, app báo ngay ở trang Tổng quan. Cài đè lên bản cũ, không cần gỡ, dữ liệu vẫn còn.'] },
+    { id: 'hom-nay', title: 'Xem hôm nay học gì', route: 'dashboard', icon: 'home', why: 'Trang Tổng quan gom buổi học, lịch thi và hạn nộp của bảy ngày tới.', pics: [
+        { at: 'dashboard', h: 880, steps: [
+            ['Dải xanh cho biết hôm nay còn mấy buổi, vào lúc nào.', 'main .hero-blue'],
+            ['Thẻ này là buổi học kế tiếp và phòng học.', 'main .card-yellow'],
+            ['Chạm vào một dòng để xem phòng, giảng viên hoặc sửa.', '.ag-card .ag-row'],
+            ['Bấm **Hạn nộp** để ghi bài tập, tiểu luận.', '[data-nav=reminders][data-add]'],
+        ] }] },
+    { id: 'lich-hoc', title: 'Nhập và xem thời khóa biểu', route: 'timetable', also: ['semesters'], icon: 'calendar-days', why: 'Nhập một lần cho cả học kỳ. App tự biết tuần nào có học, tuần nào nghỉ.', pics: [
+        { at: 'ocr?type=timetable&paste=1', h: 640, top: 'main details:has(textarea)', steps: [
+            ['Trên QLHT, mở thời khóa biểu, bôi đen cả bảng rồi chép. Dán vào ô này.', 'main details textarea'],
+            ['Bấm **Đọc bảng**. App hiện các buổi đọc được để bạn soát, đúng thì bấm lưu.', 'main button:has-text("Đọc bảng")'],
+        ] },
+        { at: 'timetable', h: 780, steps: [
+            ['Chạm vào một cột để xem tuần đó. Cột cao là tuần học nhiều.', '[data-week="14"]'],
+            ['Thiếu buổi nào thì bấm **Thêm buổi học**.', '#btnAddClass'],
+            ['Đổi cách xem: theo tuần, lưới giờ hoặc theo môn.', '[data-view=grid]'],
+            ['Chạm vào buổi học để sửa, xem phòng trên bản đồ hoặc ghi vắng.', '#ttBody .ag-row, .tt-list .ag-row'],
+        ] }], tips: ['Bấm **Đồng bộ lịch** để đưa lịch vào Google Calendar hoặc lịch của iPhone.', 'Tuần 1 bị lệch ngày thì vào Quản lý học kỳ, sửa ngày bắt đầu tuần 1.'] },
+    { id: 'quet-anh', title: 'Quét ảnh từ QLHT', route: 'ocr', icon: 'camera', why: 'Chụp màn hình hoặc chụp giấy, app tự đọc thành lịch và điểm.', pics: [
+        { at: 'ocr', h: 700, steps: [
+            ['Chọn loại ảnh. Không chắc thì để **Tự nhận loại ảnh**.', '[data-mode=auto]'],
+            ['Bấm **Chọn ảnh** để lấy ảnh có sẵn, chọn được nhiều ảnh một lần.', 'main label:has-text("Chọn ảnh"):not(:has(label))'],
+            ['Hoặc bấm **Chụp ảnh**. Giữ máy thẳng, đủ sáng, thấy hết bảng.', 'main label:has-text("Chụp ảnh"):not(:has(label))'],
+        ] }], tips: ['Luôn soát lại kết quả trước khi lưu, nhất là mã phòng và điểm.', 'Ảnh chụp màn hình đọc chính xác hơn ảnh chụp giấy.', 'Lần quét đầu trên web tải khoảng 20 MB bộ đọc ảnh, nên dùng Wi-Fi.'] },
+    { id: 'lich-thi', title: 'Lịch thi và hạn nộp', route: 'exams', also: ['reminders'], icon: 'clock-alert', why: 'Lịch thi, bài tập, tiểu luận nằm chung một danh sách theo ngày.', pics: [
+        { at: 'exams', h: 920, steps: [
+            ['Thêm một buổi thi: tên môn, ngày, giờ, phòng, số báo danh.', '#btnAddEx'],
+            ['Thêm một hạn nộp bài.', '#btnAddTask'],
+            ['Bấm **Cần đạt** để biết phải thi mấy điểm.', '[data-need]'],
+            ['Thi hoặc nộp xong thì chạm vào ô tròn để đánh dấu.', '[data-toggle-ex]'],
+        ] }] },
+    { id: 'bang-diem', title: 'Nhập và xem bảng điểm', route: 'grades', icon: 'graduation-cap', why: 'App tính điểm học kỳ và điểm tích lũy theo quy chế của Trường.', pics: [
+        { at: 'grades?add=import', h: 700, act: fill({ '#impText': TABLE }), steps: [
+            ['Vào **Bảng điểm**, bấm **Nhập điểm**, chọn **Dán bảng**. Chép bảng điểm trên QLHT rồi dán vào đây.', '#impText'],
+            ['Hoặc chọn tệp Excel đã tải từ QLHT.', '#activeModal label:has-text("Chọn tệp")'],
+            ['Dòng nào không ghi học kỳ thì được đưa vào học kỳ chọn ở đây.', '#impTerm'],
+        ] },
+        { at: 'grades', h: 860, steps: [
+            ['Điểm tích lũy và số tín chỉ đã đạt.', 'main .hero-blue, main .grade-hero'],
+            ['Chọn một học kỳ để xem riêng.', '#scope'],
+            ['Lọc môn chưa đạt, môn dưới B hoặc môn học lại.', '[data-filter=fail]'],
+            ['Chạm vào môn để sửa điểm.', '[data-edit-c]'],
+        ] }], tips: ['So số trên app với QLHT. Lệch thì thường do thiếu môn hoặc môn học lại chưa ghi lần học.'] },
+    { id: 'diem-thi', title: 'Phải thi mấy điểm', route: 'targets', icon: 'target', why: 'Nhập điểm quá trình, giữa kỳ rồi chọn điểm chữ mong muốn.', pics: [
+        { at: 'targets', h: 760, act: async (p) => { await p.fill('[data-s="0"]', '8'); await p.fill('[data-s="1"]', '7'); await p.waitForTimeout(300); }, steps: [
+            ['Nhập điểm quá trình.', '[data-s="0"]'],
+            ['Nhập điểm giữa kỳ.', '[data-s="1"]'],
+            ['Chọn điểm chữ bạn muốn. App báo điểm thi cần đạt ngay bên cạnh.', 'main [data-goal]'],
+            ['Dòng trên cùng là điểm tích lũy nếu đạt hết các mức đã chọn.', '#forecast'],
+        ] }], tips: ['Môn nào chia tỷ lệ khác thì sửa số phần trăm cạnh từng ô điểm.'] },
+    { id: 'thu-diem', title: 'Thử điểm trước khi quyết định', route: 'simulator', icon: 'calculator', why: 'Xem học lại môn nào thì lợi nhất. Điểm thật không bị thay đổi.', pics: [
+        { at: 'simulator', h: 760, act: async (p) => { await p.click('[data-tab=improvement]'); await p.waitForTimeout(300); await p.click('main [data-k]'); }, steps: [
+            ['Chọn kiểu tính: mục tiêu, thử điểm, học lại hoặc điểm thi.', '[data-tab=improvement]'],
+            ['Chọn điểm bạn nghĩ sẽ đạt khi học lại.', '[data-l="A"]'],
+            ['Đánh dấu môn định học lại. Môn lợi nhất xếp trên cùng.', 'label:has([data-k])'],
+        ] }] },
+    { id: 'xep-tin-chi', title: 'Xếp tín chỉ cho các kỳ tới', route: 'planner', icon: 'sliders-horizontal', why: 'App chia các môn còn thiếu ra từng học kỳ đến khi tốt nghiệp.', pics: [
+        { at: 'planner', h: 960, act: async (p) => { if (!await p.locator('#plProgram').isVisible()) await p.locator('main summary').first().click(); await p.waitForTimeout(300); }, steps: [
+            ['Chọn chương trình đào tạo của bạn.', '#plProgram'],
+            ['Kéo để chọn mỗi kỳ học bao nhiêu tín chỉ.', '#plTarget'],
+            ['Mỗi cột là một học kỳ. Chạm để xem môn của kỳ đó.', '[data-bar="0"]'],
+            ['Xem **Gợi ý môn** nên học lại hoặc cải thiện.', '[data-ptab=recommend]'],
+        ] }], tips: ['Dùng mũi tên cạnh từng môn để chuyển sang kỳ khác.', 'Đây là kế hoạch của riêng bạn. Đăng ký thật vẫn làm trên QLHT.'] },
+    { id: 'canh-bao', title: 'Cảnh báo học vụ và tốt nghiệp', route: 'warnings', also: ['roadmap', 'catalog'], icon: 'shield-alert', why: 'Biết sớm nguy cơ bị cảnh báo và còn thiếu gì để ra trường.', pics: [
+        { at: 'warnings', h: 1040, steps: [
+            ['Kết luận chung: có rủi ro nào hay không.', 'main h1'],
+            ['Danh sách điều kiện tốt nghiệp. Tự đánh dấu chứng chỉ đã có.', 'label:has([data-grad=language])'],
+            ['Mở kế hoạch tín chỉ để bù phần còn thiếu.', '[data-go=planner]'],
+        ] }], tips: ['Kết quả dựa trên điểm bạn đã nhập. Quyết định chính thức là của Trường.'] },
+    { id: 'thu-tuc', title: 'Thủ tục và mẫu đơn', route: 'procedures', icon: 'file-text', why: 'Mỗi thủ tục ghi rõ nộp ở đâu, cần giấy gì, mấy ngày có.', pics: [
+        { at: 'procedures', h: 640, steps: [
+            ['Gõ việc cần làm, không cần dấu.', '#q'],
+            ['Hoặc chọn theo nhóm.', '[data-cat=hoc-vu]'],
+            ['Chạm vào thủ tục để xem chi tiết.', '[data-id=giay-xac-nhan]'],
+        ] },
+        { at: 'procedures?id=giay-xac-nhan', h: 760, steps: [
+            ['Làm đến đâu đánh dấu đến đó, lần sau mở lại vẫn còn.', 'label:has([data-step="0"])'],
+            ['Giấy tờ cần chuẩn bị.', '.card:has(> .card-title:has-text("Cần chuẩn bị"))'],
+        ] }] },
+    { id: 'ren-luyen', title: 'Chấm điểm rèn luyện', route: 'conduct', also: ['conduct-review'], icon: 'clipboard-check', why: 'Tự chấm trên điện thoại, gửi lớp trưởng, giảng viên duyệt rồi in phiếu.', pics: [
+        { at: 'conduct', as: 'an', h: 820, act: async (p) => { for (const [i, v] of [23, 18, 16, 14, 12].entries()) await p.fill(`[name=p${i}_0]`, String(v)); await p.waitForTimeout(400); }, top: '[name=p0_0]', lift: 190, steps: [
+            ['Chọn học kỳ, mẫu phiếu và điền thông tin ở đầu trang. Sau đó nhập điểm từng mục, app không cho vượt mức tối đa.', '[name=p0_0]'],
+        ] }, { at: 'conduct', as: 'an', h: 620, top: '[data-send]', lift: 150, steps: [
+            ['Bấm **Gửi cho lớp trưởng**. App chép sẵn một liên kết, dán vào Zalo của lớp trưởng.', '[data-send]'],
+            ['Xong thì in hoặc lưu PDF để nộp.', '#printSheet'],
+        ] }], tips: ['Lớp trưởng mở liên kết là chấm được, không cần tài khoản.', 'Giảng viên duyệt rồi thì điểm khóa lại. Cần sửa thì nhờ giảng viên mở phiếu.'] },
+    { id: 'cv', title: 'Hồ sơ năng lực và CV', route: 'portfolio', icon: 'id-card', why: 'Ghi hoạt động một lần, dùng cho cả điểm rèn luyện và CV.', pics: [
+        { at: 'portfolio', as: 'an', cv: true, h: 860, steps: [
+            ['Bấm **Thêm hoạt động**: tên, vai trò, ngày, kèm ảnh minh chứng.', '[data-add]'],
+            ['Bấm **Gửi xin xác nhận** để cán bộ Trường duyệt. Kết quả hiện tại đây.', '#sendCv'],
+        ] }, { at: 'portfolio', as: 'an', cv: true, h: 700, top: '#cv_skills', lift: 40, steps: [
+            ['Điền vị trí mong muốn, liên hệ, kỹ năng.', '#cv_skills'],
+            ['Chọn **Chỉ đưa các mục đã xác nhận** nếu nơi tuyển dụng cần chắc chắn.', 'label:has([name=onlyConfirmed])'],
+            ['In hoặc lưu CV thành PDF. Mục đã duyệt có mã QR để kiểm tra.', '#printCv'],
+        ] }] },
+    { id: 'tro-ly', title: 'Hỏi trợ lý và phòng ban', route: 'assistant', icon: 'message-circle', why: 'Trợ lý trả lời ngay về điểm, lịch, quy định. Việc riêng thì hỏi phòng ban.', pics: [
+        { at: 'assistant', h: 760, act: async (p) => { await p.click('[data-q="CPA của em bao nhiêu?"]'); await p.waitForTimeout(900); }, steps: [
+            ['Gõ câu hỏi như nói chuyện bình thường.', '#msg'],
+            ['Chạm vào nút dưới câu trả lời để mở đúng trang.', '[data-act]'],
+            ['Chưa đủ thì bấm **Gửi câu hỏi** cho phòng ban. Có thể ẩn tên.', '#newTicket'],
+        ] }], tips: ['Điểm của bạn được tính ngay trên máy, không gửi cho máy chủ hay AI.'] },
+    { id: 'giang-vien', title: 'Nhắn và hẹn gặp giảng viên', route: 'support', icon: 'users', why: 'Cần đăng nhập bằng tài khoản Nhà trường cấp cho Student Hub.', pics: [
+        { at: 'support', as: 'an', h: 900, steps: [
+            ['Mở cuộc trao đổi để đọc trả lời của thầy cô.', 'details summary'],
+            ['Việc thầy cô giao. Làm xong thì đánh dấu.', '.pt-task'],
+            ['Viết trả lời rồi bấm **Gửi**.', '[data-reply] textarea'],
+        ] }, { at: 'support', as: 'an', h: 620, top: '#book', steps: [
+            ['Chọn một giờ còn trống của giảng viên.', '#sl'],
+            ['Ghi việc cần gặp rồi bấm **Đặt giờ này**.', '#book .btn-primary'],
+        ] }], tips: ['Không nhập mật khẩu QLHT vào Student Hub.'] },
+    { id: 'nhac-gio', title: 'Bật nhắc giờ', route: 'settings', icon: 'bell', why: 'Điện thoại báo trước buổi học, buổi thi và hạn nộp.', pics: [
+        { at: 'settings', h: 620, top: '#btnToggleNotif', lift: 120, steps: [
+            ['Vào **Cá nhân**, kéo đến phần Thông báo, bấm **Bật thông báo** rồi chọn Cho phép.', '#btnToggleNotif'],
+            ['Chọn báo trước buổi học bao lâu.', '[data-class-lead="30m"]'],
+            ['Bấm **Gửi thử**. Máy phải hiện một thông báo.', '#btnTestNotif'],
+        ] }], tips: ['Bản APK báo được cả khi đã tắt app. Bản web chỉ báo chắc chắn khi trang đang mở.', 'Không thấy báo: vào Cài đặt của điện thoại, mục Pin, cho Student Hub chạy không giới hạn.'] },
+    { id: 'man-hinh-chinh', title: 'Lịch trên màn hình chính', route: 'settings', icon: 'layout-grid', why: 'Xem buổi học kế tiếp mà không cần mở app. Chỉ có trên bản cài Android.', pics: [], list: [
+        'Vào **Cá nhân**, phần Thông báo & Giao diện, bấm **Thêm** ở dòng **Lịch trên màn hình chính**.',
+        'Máy hỏi thì chọn **Thêm vào màn hình chính**.',
+        'Máy không hỏi: giữ ngón tay trên chỗ trống của màn hình chính, chọn **Tiện ích**, tìm **Student Hub** rồi kéo ra.',
+        'Chạm vào ô lịch để mở app.',
+    ], tips: ['Ô này hiện ba việc sắp tới, hết việc hôm nay thì chuyển sang ngày kế tiếp. Máy làm mới khoảng nửa giờ một lần.', 'App ghi sẵn lịch cho 14 ngày. Lâu không mở app thì mở một lần để cập nhật.'] },
+    { id: 'tu-hoc', title: 'Tự học, chuyên cần, thẻ nhớ', route: 'study', icon: 'timer', why: 'Bấm giờ học, đếm số tiết đã vắng, ôn bằng thẻ nhớ, dự toán học phí.', pics: [
+        { at: 'study?tab=attendance', h: 700, steps: [
+            ['Chọn công cụ ở hàng này. Vuốt ngang để thấy hết.', '[data-tab=attendance]'],
+            ['Nghỉ buổi nào thì bấm **Vắng 1 buổi**. App báo khi gần chạm mức tối đa.', '[data-abs-quick]'],
+        ] }] },
+    { id: 'phong-hoc', title: 'Tìm phòng học', route: 'campus', icon: 'map-pin', why: 'Gõ mã phòng để biết khu, tầng và lối đi.', pics: [
+        { at: 'campus?room=A5-201', h: 820, steps: [
+            ['Gõ mã phòng như trên lịch, ví dụ A5-201.', '#campusRoomInput'],
+            ['App chỉ khu nhà, tầng và đường đi từ cổng.', 'main .card:has(#roomNoteInput)'],
+            ['Phòng trong lịch của bạn có sẵn ở đây, chạm là tìm.', '[data-pick-room]'],
+        ] }] },
+    { id: 'sao-luu', title: 'Sao lưu và chuyển máy', route: 'settings', icon: 'hard-drive-download', why: 'Dữ liệu chỉ nằm trên máy bạn. Mất máy hoặc gỡ app là mất theo.', pics: [
+        { at: 'settings', h: 560, top: '.card-title:has-text("Sao lưu")', steps: [
+            ['Bấm **Lưu tệp dự phòng**, cất tệp vào Google Drive hoặc gửi cho chính mình.', 'button:has-text("Lưu tệp dự phòng")'],
+            ['Trên máy mới, bấm **Khôi phục từ tệp** và chọn tệp đó.', 'main :is(label,button):has-text("Khôi phục từ tệp")'],
+        ] }], tips: ['Khôi phục nhầm thì bấm **Hoàn tác khôi phục**.', 'Nên lưu lại mỗi khi có điểm mới.'] },
+];
+
+const lecturer = [
+    { id: 'gv-dang-nhap', title: 'Đăng nhập lần đầu', route: 'login', icon: 'log-in', why: 'Tài khoản và mật khẩu tạm do quản trị Nhà trường cấp.', pics: [
+        { at: 'login?role=lecturer', wide: true, h: 640, steps: [
+            ['Chọn **Giảng viên**.', '[data-role-pick=lecturer]'],
+            ['Nhập tên đăng nhập và mật khẩu tạm.', '#lgName'],
+            ['Bấm **Đăng nhập**. Lần đầu, app yêu cầu đặt mật khẩu mới từ 10 ký tự.', '#loginForm .btn-yellow'],
+        ] }], tips: ['Quên mật khẩu thì nhờ quản trị bấm Cấp lại mật khẩu.'] },
+    { id: 'gv-tong-quan', title: 'Việc cần làm hôm nay', route: 'advisor', tab: 'home', icon: 'layout-dashboard', why: 'Một trang cho biết ai cần liên hệ, ai đang chờ trả lời.', pics: [
+        { at: 'advisor?tab=home', as: 'gv', h: 700, steps: [
+            ['Bấm vào từng ô để mở danh sách tương ứng.', 'main [data-go=cases]'],
+            ['Sinh viên có nguy cơ mà chưa được liên hệ trong 60 ngày.', '#msgAll'],
+            ['Lịch hẹn sắp tới.', '.card-title:has-text("Lịch hẹn")'],
+            ['Phiếu rèn luyện lớp đã chấm, chờ thầy cô duyệt.', '[data-go=conduct]'],
+        ] }] },
+    { id: 'gv-lop', title: 'Theo dõi và nhắn cả nhóm', route: 'advisor', tab: 'class', icon: 'users', why: 'Lọc sinh viên theo mức học vụ rồi nhắn một lần cho nhiều người.', pics: [
+        { at: 'advisor?tab=class', as: 'gv', h: 640, act: async (p) => { await p.check('[data-pick="SVPT11"]'); await p.check('[data-pick="SVPT12"]'); }, steps: [
+            ['Lọc theo mức: Khẩn, Cao, Để ý, Bình thường.', '#lv'],
+            ['Chỉ hiện người chưa được liên hệ.', '#fresh'],
+            ['Đánh dấu những người cần nhắn.', '[data-pick="SVPT11"]'],
+            ['Bấm nút này để soạn. Có sẵn mẫu, tên từng người được điền tự động.', '#many'],
+            ['Bấm vào tên để xem hồ sơ học vụ.', '[data-student="SVPT10"]'],
+        ] }] },
+    { id: 'gv-tu-van', title: 'Tư vấn, giao việc, hẹn gặp', route: 'advisor', tab: 'cases', icon: 'messages-square', why: 'Mỗi sinh viên một cuộc trao đổi, có việc cần làm và lịch hẹn.', pics: [
+        { at: 'advisor?tab=cases', as: 'gv', h: 860, act: async (p) => { await p.locator('main [data-open]').filter({ hasText: 'Lê Minh An' }).click(); await p.waitForTimeout(500); }, steps: [
+            ['Chọn cuộc trao đổi. Nhãn cho biết đang chờ ai.', 'main [data-open]'],
+            ['Giao việc kèm hạn. Sinh viên thấy và tự đánh dấu khi xong.', '[data-plan] [name=text]'],
+            ['Trả lời sinh viên. Chọn **Ghi chú riêng** thì sinh viên không thấy.', 'main textarea[name=text]'],
+            ['In biên bản tư vấn để lưu hồ sơ.', '#print'],
+            ['Xong việc thì đánh dấu để danh sách gọn lại.', '#close'],
+        ] }], tips: ['Mục **Hẹn gặp** ở cuối trang gửi lời mời kèm giờ và địa điểm. Sinh viên nhận hoặc xin đổi.'] },
+    { id: 'gv-gio-tiep', title: 'Mở giờ tiếp sinh viên', route: 'advisor', tab: 'slots', icon: 'calendar-clock', why: 'Mở một buổi, app chia thành nhiều lượt để sinh viên tự đặt.', pics: [
+        { at: 'advisor?tab=slots', as: 'gv', h: 640, steps: [
+            ['Chọn ngày và khoảng giờ.', '#od'],
+            ['Chọn mỗi lượt bao nhiêu phút.', '#om'],
+            ['Ghi địa điểm rồi bấm **Mở giờ**.', '#open .btn-primary'],
+            ['Lượt có người đặt hiện tên sinh viên. Bấm để mở cuộc tư vấn.', 'main [data-case]'],
+        ] }], tips: ['Trên điện thoại, mục này nằm trong **Menu**.'] },
+    { id: 'gv-ren-luyen', title: 'Duyệt phiếu rèn luyện', route: 'advisor', tab: 'conduct', icon: 'clipboard-check', why: 'Lớp trưởng chấm xong thì phiếu về đây.', pics: [
+        { at: 'advisor?tab=conduct', as: 'gv', h: 560, steps: [
+            ['Bấm **Mở phiếu** để xem từng mục, sửa điểm hoặc trả lại kèm lý do.', '[data-sheet]'],
+            ['Đồng ý hết thì duyệt một lần theo điểm lớp chấm.', '#bulk'],
+            ['Tải bảng điểm của lớp.', '#csv'],
+            ['Xem ai chưa gửi phiếu.', 'main summary'],
+        ] }] },
+    { id: 'gv-thong-bao', title: 'Đăng thông báo cho lớp', route: 'advisor', tab: 'notices', icon: 'megaphone', why: 'Thông báo hiện trên trang chính của sinh viên trong lớp.', pics: [
+        { at: 'advisor?tab=notices', as: 'gv', h: 720, steps: [
+            ['Chọn lớp, ghi tiêu đề và nội dung.', '#nt'],
+            ['Đặt ngày hết hạn để thông báo tự ẩn.', '#nu'],
+            ['Bấm **Đăng**.', 'main form .btn-primary'],
+        ] }] },
+];
+
+const school = [
+    { id: 'nt-du-lieu', title: 'Nhập dữ liệu từ QLHT', route: 'school', tab: 'data', icon: 'database', why: 'Làm đầu tiên. Có dữ liệu thì các trang khác mới có số.', pics: [
+        { at: 'school?tab=data', as: 'admin', h: 460, steps: [
+            ['Tải tệp mẫu để xem các cột cần có.', '#sample'],
+            ['Chọn tệp điểm .xlsx hoặc .csv xuất từ QLHT. App hiện kết quả để xem trước rồi mới lưu.', 'main label:has-text("Chọn tệp")'],
+            ['Tệp không có cột khóa học thì điền ở đây.', '#coh'],
+        ] }], tips: ['Tệp được đọc ngay trên máy. Điểm từng môn không gửi lên máy chủ, chỉ gửi mức học vụ, điểm tích lũy, số tín chỉ.', 'Nhập lại mỗi học kỳ để có biểu đồ so sánh.'] },
+    { id: 'nt-tai-khoan', title: 'Cấp tài khoản, phân lớp', route: 'school', tab: 'accounts', icon: 'user-cog', why: 'Tạo tài khoản cho giảng viên, chuyên viên và sinh viên.', pics: [
+        { at: 'school?tab=accounts', as: 'admin', h: 680, steps: [
+            ['Chọn vai trò, nhập họ tên và tên đăng nhập.', '#ar'],
+            ['Giảng viên thì ghi lớp phụ trách, cách nhau bằng dấu phẩy.', '#ac'],
+            ['Bấm **Tạo và tải mật khẩu tạm**. Gửi mật khẩu riêng cho từng người.', '#add .btn-primary'],
+            ['Nhiều giảng viên thì dán cả danh sách.', '#paste'],
+            ['Quên mật khẩu hoặc nghỉ việc thì xử lý ở đây.', 'main [data-reset]'],
+        ] }], tips: ['Tài khoản sinh viên cấp hàng loạt ở mục Dữ liệu học vụ sau khi chọn tệp.', 'Mật khẩu tạm chỉ hiện một lần trong tệp tải về.'] },
+    { id: 'nt-bao-cao', title: 'Đọc báo cáo toàn trường', route: 'school', tab: 'home', icon: 'chart-column', why: 'Tình hình học vụ, câu hỏi và hồ sơ trên một trang.', pics: [
+        { at: 'school?tab=home', as: 'admin', h: 720, steps: [
+            ['Bốn con số chính. Bấm để mở danh sách.', 'main [data-go=students]'],
+            ['Số sinh viên theo từng mức học vụ.', '.card-title:has-text("Mức học vụ toàn trường")'],
+            ['So sánh qua các học kỳ, theo khoa, theo lớp.', '.card-title:has-text("qua các học kỳ")'],
+        ] }], tips: ['Cuối trang có nút **Tải báo cáo** và **In báo cáo**.'] },
+    { id: 'nt-tra-cuu', title: 'Tra cứu sinh viên', route: 'school', tab: 'students', icon: 'users', why: 'Lọc theo khoa, lớp, mức học vụ và tình trạng liên hệ.', pics: [
+        { at: 'school?tab=students', as: 'admin', h: 640, steps: [
+            ['Gõ tên hoặc mã, chọn thêm bộ lọc.', '[name=q]'],
+            ['Bấm **Tìm**.', 'main form .btn-primary, main button:has-text("Tìm")'],
+            ['Tải danh sách đang lọc thành tệp Excel đọc được.', '#csv'],
+            ['Bấm tên để xem quá trình hỗ trợ.', '[data-sv]'],
+        ] }], tips: ['Nội dung trao đổi giữa giảng viên và sinh viên không hiện ở đây.'] },
+    { id: 'nt-giang-vien', title: 'Theo dõi giảng viên', route: 'school', tab: 'advisors', icon: 'user-check', why: 'Biết lớp nào chưa có người phụ trách, ai còn việc quá hạn.', pics: [
+        { at: 'school?tab=advisors', as: 'admin', h: 600, vw: 1280, steps: [
+            ['Lớp chưa có giảng viên: chọn người rồi bấm **Phân lớp**.', '[data-assign] select'],
+            ['Bảng cho biết đã liên hệ bao nhiêu sinh viên, còn việc nào quá hạn.', 'main table'],
+            ['Gửi lời nhắc đến giảng viên.', '[data-nudge]'],
+        ] }] },
+    { id: 'nt-quy-trinh', title: 'Cập nhật thủ tục', route: 'school', tab: 'process', icon: 'workflow', why: 'Trạng thái và hạn nộp hiện ngay trên trang Thủ tục của sinh viên.', pics: [
+        { at: 'school?tab=process', as: 'admin', h: 600, act: click('main summary'), steps: [
+            ['Bấm vào thủ tục cần sửa.', 'main summary'],
+            ['Chọn trạng thái: đang nhận, tạm dừng.', 'main [name=state]'],
+            ['Đặt hạn nộp và ghi chú.', 'main [name=deadline]'],
+            ['Bấm nút lưu ở cuối dòng.', 'main details[open] button'],
+        ] }] },
+    { id: 'nt-cau-hoi', title: 'Trả lời câu hỏi sinh viên', route: 'school', tab: 'tickets', icon: 'inbox', why: 'Mỗi phòng ban thấy câu hỏi gửi cho mình.', pics: [
+        { at: 'school?tab=tickets', as: 'ctsv', h: 620, steps: [
+            ['Lọc câu chưa trả lời hoặc quá hạn.', '[data-kind=open]'],
+            ['Viết câu trả lời rồi bấm **Gửi trả lời**.', '#tk0'],
+            ['Không thuộc phòng mình thì chuyển đúng nơi, kèm ghi chú.', 'main summary'],
+        ] }], tips: ['Quá ba ngày làm việc chưa trả lời thì tính là quá hạn.'] },
+    { id: 'nt-ho-so', title: 'Xác nhận hồ sơ năng lực', route: 'school', tab: 'cv', icon: 'badge-check', why: 'Duyệt hoạt động để CV của sinh viên có mã kiểm tra.', pics: [
+        { at: 'school?tab=cv', as: 'ctsv', h: 460, steps: [
+            ['Chọn **Xác nhận** hoặc **Từ chối** cho từng hoạt động.', '[name=d0]'],
+            ['Từ chối thì ghi lý do để sinh viên biết.', '[name=r0]'],
+            ['Bấm **Lưu kết quả duyệt**.', 'main form .btn-primary'],
+        ] }], tips: ['Duyệt nhầm thì thu hồi được. Trang kiểm tra bằng mã QR sẽ báo đã thu hồi.'] },
+    { id: 'nt-ren-luyen', title: 'Tổng hợp điểm rèn luyện', route: 'school', tab: 'conduct', icon: 'clipboard-check', why: 'Xem lớp nào còn thiếu phiếu, xếp loại toàn trường.', pics: [
+        { at: 'school?tab=conduct', as: 'ctsv', h: 460, steps: [
+            ['Chọn học kỳ.', '#term'],
+            ['Bấm vào lớp để xem từng sinh viên.', '[data-cls]'],
+            ['Tải bảng tổng hợp để nộp hoặc lưu.', '#csv'],
+        ] }] },
+    { id: 'nt-thong-bao', title: 'Thông báo và nhật ký', route: 'school', tab: 'notices', also: ['school/audit'], icon: 'megaphone', why: 'Gửi cho toàn trường, một lớp hoặc riêng giảng viên.', pics: [
+        { at: 'school?tab=notices', as: 'admin', h: 640, steps: [
+            ['Chọn nơi nhận.', '#na'],
+            ['Ghi tiêu đề, nội dung, ngày hết hạn.', '#nt'],
+            ['Bấm **Đăng**.', 'main form .btn-primary'],
+        ] }, { at: 'school?tab=audit', as: 'admin', h: 560, steps: [
+            ['Mục **Nhật ký** ghi lại ai đã làm gì. Tìm theo người hoặc loại việc.', '[name=q]'],
+            ['Tải nhật ký khi cần đối chiếu.', '#csv'],
+        ] }] },
+];
+
+/** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
+const log = [
+    { date: '2026-12-30', title: 'Hướng dẫn có hình', items: ['Thêm trang Hướng dẫn này cho cả ba vai trò và nút dấu hỏi mở đúng bài của trang đang xem.', 'App báo khi có bản cài mới.', 'Thêm ô Lịch hôm nay cho màn hình chính Android.', 'Sinh viên mẫu luôn có lịch đúng ngày hôm nay.', 'Tìm nhanh của giảng viên và Nhà trường chỉ hiện mục của mình.'] },
+    { date: '2026-12-29', title: 'Bản cài Android đầu tiên và kiểm tra với QLHT', items: ['Có tệp APK, chạy được khi không có mạng.', 'Sửa cách tính cho khớp QLHT: tín chỉ điều kiện, học kỳ đang học dở, ngày bắt đầu tuần 1.', 'Đọc ảnh ngay trên điện thoại.', 'Bốn bước bắt đầu cho máy mới, xem thử bằng dữ liệu mẫu, nhắc sao lưu.', 'Sửa lỗi bật nhắc giờ làm điện thoại tự mở trang Cài đặt.', 'Giảng viên: nhắn nhiều sinh viên, giao việc có hạn, mở giờ tiếp, in biên bản.', 'Nhà trường: tra cứu toàn trường, theo dõi giảng viên, so sánh qua các học kỳ.'] },
+    { date: '2026-12-28', title: 'Ba vai trò và trang sinh viên mới', items: ['Tài khoản riêng cho sinh viên, giảng viên, Nhà trường.', 'Làm lại Tổng quan, lịch học, lịch thi, bảng điểm, trợ lý hỏi đáp, xếp tín chỉ.', 'Chịu được khoảng 1000 người dùng cùng lúc trong bài thử tải.'] },
+    { date: '2026-12-27', title: 'Khởi đầu Student Hub', items: ['Kế thừa UEDCalculate: thời khóa biểu, lịch thi, bảng điểm, quét ảnh.', 'Thêm cảnh báo học vụ, thủ tục, điểm rèn luyện, hồ sơ và CV, trợ lý.'] },
+];
+
+module.exports = { roles: [{ id: 'student', name: 'Sinh viên', topics: student }, { id: 'lecturer', name: 'Giảng viên', topics: lecturer }, { id: 'school', name: 'Nhà trường', topics: school }], log };

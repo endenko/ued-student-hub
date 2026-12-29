@@ -6,6 +6,7 @@
 const DB_NAME = 'ued_calculate_db';
 const DB_VERSION = 6;
 
+import { currentWeekNumber, vnDayFromDate } from './calc-engine.js';
 import { localIso } from './hub/agenda.js';
 
 export const STORES = [
@@ -551,10 +552,20 @@ export async function loadDemoData() {
         const [profile, sem, sems, years] = await Promise.all([getProfile(), getCurrentSemester(), getAll('semesters'), getAll('academic_years')]);
         await putItem('app_settings', { ...settings, demo: { profile, semesterId: sem?.semesterId || '', semesters: sems.map((s) => s.semesterId), years: years.map((y) => y.academicYearId) } }, true);
     }
-    await ensureSemesterExists('2025-2026', '1');
-    await ensureSemesterExists('2025-2026', '2');
-    await ensureSemesterExists('2026-2027', '1');
-    await setCurrentSemester('2026-2027__hk1');
+    // Học kỳ mẫu là học kỳ đang diễn ra, để hôm nào mở xem thử cũng có buổi học.
+    const now = new Date();
+    const terms = [];
+    for (let y = now.getFullYear() - 3; y <= now.getFullYear(); y++) for (const t of ['1', '2']) if (defaultWeekStartForSemester(y, t) <= localIso(now)) terms.push([`${y}-${y + 1}`, t]);
+    const sems = [];
+    for (const [y, t] of terms.slice(-3)) sems.push(await ensureSemesterExists(y, t));
+    const [first, second, term] = sems;
+    await setCurrentSemester(term.semesterId);
+    const week = currentWeekNumber(term.weekStartDate, now);
+    const last = Math.max(15, week + 1);
+    const weeks = (keep) => Array.from({ length: last }, (_, i) => i + 1).filter(keep);
+    // Xoay thứ trong tuần để hôm nay rơi vào ngày có hai buổi; Chủ nhật vẫn nghỉ.
+    const turn = now.getDay() ? vnDayFromDate(now) - 4 : 0;
+    const day = (d) => ((d - 2 + turn + 6) % 6) + 2;
 
     const profile = await getProfile();
     profile.fullName = 'Nguyễn Minh Anh';
@@ -569,29 +580,30 @@ export async function loadDemoData() {
     profile.targetClassification = 'Giỏi';
     await putItem('student_profile', profile, true);
 
+    const of = (s) => ({ semesterId: s.semesterId, academicYear: s.academicYear, semesterType: s.semesterType });
     const demoCourses = [
-        { recordId: 'demo_c1', semesterId: '2025-2026__hk1', academicYear: '2025-2026', semesterType: '1', courseCode: '00101201', courseName: 'Giải tích 1', credits: 3, score10: 6.2, letterGrade: 'C', gradePoint: 2.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c2', semesterId: '2025-2026__hk1', academicYear: '2025-2026', semesterType: '1', courseCode: '00101202', courseName: 'Đại số tuyến tính', credits: 3, score10: 7.5, letterGrade: 'B', gradePoint: 3.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c3', semesterId: '2025-2026__hk1', academicYear: '2025-2026', semesterType: '1', courseCode: '31241001', courseName: 'Nhập môn lập trình', credits: 3, score10: 8.6, letterGrade: 'A', gradePoint: 4.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c4', semesterId: '2025-2026__hk1', academicYear: '2025-2026', semesterType: '1', courseCode: '00101205', courseName: 'Triết học Mác – Lênin', credits: 3, score10: 5.2, letterGrade: 'D+', gradePoint: 1.5, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c5', semesterId: '2025-2026__hk2', academicYear: '2025-2026', semesterType: '2', courseCode: '31241014', courseName: 'Lập trình Java', credits: 4, score10: 8.2, letterGrade: 'B+', gradePoint: 3.5, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c6', semesterId: '2025-2026__hk2', academicYear: '2025-2026', semesterType: '2', courseCode: '31241018', courseName: 'Cơ sở dữ liệu', credits: 3, score10: 8.8, letterGrade: 'A', gradePoint: 4.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c7', semesterId: '2025-2026__hk2', academicYear: '2025-2026', semesterType: '2', courseCode: '00101210', courseName: 'Tư tưởng Hồ Chí Minh', credits: 2, score10: 7.4, letterGrade: 'B', gradePoint: 3.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c8', semesterId: '2025-2026__hk2', academicYear: '2025-2026', semesterType: '2', courseCode: '00101215', courseName: 'Tiếng Anh I', credits: 4, score10: 7.6, letterGrade: 'B', gradePoint: 3.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c9', semesterId: '2026-2027__hk1', academicYear: '2026-2027', semesterType: '1', courseCode: '31241022', courseName: 'Cấu trúc dữ liệu và giải thuật', credits: 4, score10: null, letterGrade: '', gradePoint: null, courseStatus: 'in_progress', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c10', semesterId: '2026-2027__hk1', academicYear: '2026-2027', semesterType: '1', courseCode: '00101216', courseName: 'Tiếng Anh II', credits: 4, score10: null, letterGrade: '', gradePoint: null, courseStatus: 'in_progress', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c11', semesterId: '2026-2027__hk1', academicYear: '2026-2027', semesterType: '1', courseCode: '00101220', courseName: 'Xác suất thống kê', credits: 3, score10: null, letterGrade: '', gradePoint: null, courseStatus: 'in_progress', attemptNumber: 1, source: 'manual' },
-        { recordId: 'demo_c12', semesterId: '2026-2027__hk1', academicYear: '2026-2027', semesterType: '1', courseCode: '00101225', courseName: 'Kinh tế chính trị Mác – Lênin', credits: 3, score10: null, letterGrade: '', gradePoint: null, courseStatus: 'in_progress', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c1', ...of(first), courseCode: '00101201', courseName: 'Giải tích 1', credits: 3, score10: 6.2, letterGrade: 'C', gradePoint: 2.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c2', ...of(first), courseCode: '00101202', courseName: 'Đại số tuyến tính', credits: 3, score10: 7.5, letterGrade: 'B', gradePoint: 3.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c3', ...of(first), courseCode: '31241001', courseName: 'Nhập môn lập trình', credits: 3, score10: 8.6, letterGrade: 'A', gradePoint: 4.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c4', ...of(first), courseCode: '00101205', courseName: 'Triết học Mác – Lênin', credits: 3, score10: 5.2, letterGrade: 'D+', gradePoint: 1.5, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c5', ...of(second), courseCode: '31241014', courseName: 'Lập trình Java', credits: 4, score10: 8.2, letterGrade: 'B+', gradePoint: 3.5, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c6', ...of(second), courseCode: '31241018', courseName: 'Cơ sở dữ liệu', credits: 3, score10: 8.8, letterGrade: 'A', gradePoint: 4.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c7', ...of(second), courseCode: '00101210', courseName: 'Tư tưởng Hồ Chí Minh', credits: 2, score10: 7.4, letterGrade: 'B', gradePoint: 3.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c8', ...of(second), courseCode: '00101215', courseName: 'Tiếng Anh I', credits: 4, score10: 7.6, letterGrade: 'B', gradePoint: 3.0, courseStatus: 'completed', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c9', ...of(term), courseCode: '31241022', courseName: 'Cấu trúc dữ liệu và giải thuật', credits: 4, score10: null, letterGrade: '', gradePoint: null, courseStatus: 'in_progress', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c10', ...of(term), courseCode: '00101216', courseName: 'Tiếng Anh II', credits: 4, score10: null, letterGrade: '', gradePoint: null, courseStatus: 'in_progress', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c11', ...of(term), courseCode: '00101220', courseName: 'Xác suất thống kê', credits: 3, score10: null, letterGrade: '', gradePoint: null, courseStatus: 'in_progress', attemptNumber: 1, source: 'manual' },
+        { recordId: 'demo_c12', ...of(term), courseCode: '00101225', courseName: 'Kinh tế chính trị Mác – Lênin', credits: 3, score10: null, letterGrade: '', gradePoint: null, courseStatus: 'in_progress', attemptNumber: 1, source: 'manual' },
     ];
     await bulkPut('student_courses', demoCourses, true);
 
     const demoTt = [
-        { timetableId: 'demo_t1', semesterId: '2026-2027__hk1', courseCode: '31241022', courseName: 'Cấu trúc dữ liệu và giải thuật', classroom: 'D9-301', weekday: 2, periods: [1, 2, 3], startPeriod: 1, endPeriod: 3, startTime: '07:00', endTime: '09:40', studyWeeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], lecturer: 'TS. Nguyễn Văn A', classType: 'Lý thuyết', color: '#E8F0FF' },
-        { timetableId: 'demo_t2', semesterId: '2026-2027__hk1', courseCode: '00101220', courseName: 'Xác suất thống kê', classroom: 'D3-101', weekday: 3, periods: [3, 4, 5], startPeriod: 3, endPeriod: 5, startTime: '08:50', endTime: '11:40', studyWeeks: [2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], lecturer: 'ThS. Trần Thị B', classType: 'Lý thuyết', color: '#EEE8FF' },
-        { timetableId: 'demo_t3', semesterId: '2026-2027__hk1', courseCode: '00101216', courseName: 'Tiếng Anh II', classroom: 'D5-404', weekday: 4, periods: [1, 2, 3], startPeriod: 1, endPeriod: 3, startTime: '07:00', endTime: '09:40', studyWeeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], lecturer: 'ThS. Lê Minh C', classType: 'Lý thuyết', color: '#FFE45C' },
-        { timetableId: 'demo_t4', semesterId: '2026-2027__hk1', courseCode: '31241022', courseName: 'Cấu trúc dữ liệu và giải thuật', classroom: 'TC-207', weekday: 4, periods: [6, 7, 8], startPeriod: 6, endPeriod: 8, startTime: '13:00', endTime: '15:40', studyWeeks: [2, 4, 6, 8, 10, 12, 14], lecturer: 'TS. Nguyễn Văn A', classType: 'Thực hành', color: '#FDE8EA' },
-        { timetableId: 'demo_t5', semesterId: '2026-2027__hk1', courseCode: '00101225', courseName: 'Kinh tế chính trị Mác – Lênin', classroom: 'D3-301', weekday: 5, periods: [1, 2], startPeriod: 1, endPeriod: 2, startTime: '07:00', endTime: '08:45', studyWeeks: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], lecturer: 'TS. Phạm Quốc D', classType: 'Lý thuyết', color: '#FEF5DC' },
-        { timetableId: 'demo_t6', semesterId: '2026-2027__hk1', courseCode: '00201264', courseName: 'Giáo dục quốc phòng – an ninh', classroom: 'Sân B', weekday: 7, periods: [1, 2, 3, 4], startPeriod: 1, endPeriod: 4, startTime: '07:00', endTime: '10:45', studyWeeks: [8, 9, 10, 11], lecturer: 'Bộ môn GDQP', classType: 'Thực hành', color: '#DCF4EE' },
+        { timetableId: 'demo_t1', semesterId: term.semesterId, courseCode: '31241022', courseName: 'Cấu trúc dữ liệu và giải thuật', classroom: 'D9-301', weekday: day(2), periods: [1, 2, 3], startPeriod: 1, endPeriod: 3, startTime: '07:00', endTime: '09:40', studyWeeks: weeks(() => true), lecturer: 'TS. Nguyễn Văn A', classType: 'Lý thuyết', color: '#E8F0FF' },
+        { timetableId: 'demo_t2', semesterId: term.semesterId, courseCode: '00101220', courseName: 'Xác suất thống kê', classroom: 'D3-101', weekday: day(3), periods: [3, 4, 5], startPeriod: 3, endPeriod: 5, startTime: '08:50', endTime: '11:40', studyWeeks: weeks((w) => w > 1 && w % 4 !== 1), lecturer: 'ThS. Trần Thị B', classType: 'Lý thuyết', color: '#EEE8FF' },
+        { timetableId: 'demo_t3', semesterId: term.semesterId, courseCode: '00101216', courseName: 'Tiếng Anh II', classroom: 'D5-404', weekday: day(4), periods: [1, 2, 3], startPeriod: 1, endPeriod: 3, startTime: '07:00', endTime: '09:40', studyWeeks: weeks(() => true), lecturer: 'ThS. Lê Minh C', classType: 'Lý thuyết', color: '#FFE45C' },
+        { timetableId: 'demo_t4', semesterId: term.semesterId, courseCode: '31241022', courseName: 'Cấu trúc dữ liệu và giải thuật', classroom: 'TC-207', weekday: day(4), periods: [6, 7, 8], startPeriod: 6, endPeriod: 8, startTime: '13:00', endTime: '15:40', studyWeeks: weeks((w) => w % 2 === week % 2), lecturer: 'TS. Nguyễn Văn A', classType: 'Thực hành', color: '#FDE8EA' },
+        { timetableId: 'demo_t5', semesterId: term.semesterId, courseCode: '00101225', courseName: 'Kinh tế chính trị Mác – Lênin', classroom: 'D3-301', weekday: day(5), periods: [1, 2], startPeriod: 1, endPeriod: 2, startTime: '07:00', endTime: '08:45', studyWeeks: weeks((w) => w <= Math.max(12, week)), lecturer: 'TS. Phạm Quốc D', classType: 'Lý thuyết', color: '#FEF5DC' },
+        { timetableId: 'demo_t6', semesterId: term.semesterId, courseCode: '00201264', courseName: 'Giáo dục quốc phòng – an ninh', classroom: 'Sân B', weekday: day(7), periods: [1, 2, 3, 4], startPeriod: 1, endPeriod: 4, startTime: '07:00', endTime: '10:45', studyWeeks: weeks((w) => w >= 8 && w <= 11), lecturer: 'Bộ môn GDQP', classType: 'Thực hành', color: '#DCF4EE' },
     ];
     await bulkPut('timetables', demoTt, true);
 
@@ -601,15 +613,15 @@ export async function loadDemoData() {
         return localIso(d);
     };
     await bulkPut('examinations', [
-        { examId: 'demo_e1', semesterId: '2026-2027__hk1', courseCode: '00101220', courseName: 'Xác suất thống kê', examDate: addDays(2), startTime: '07:30', endTime: '09:00', classroom: 'D5-104', sbd: '128', examMethod: 'Trắc nghiệm', examType: 'Giữa kỳ', notes: 'Mang máy tính bỏ túi', status: 'upcoming', reminderLeads: ['7d', '3d', '1d', '3h', '30m'] },
-        { examId: 'demo_e2', semesterId: '2026-2027__hk1', courseCode: '31241022', courseName: 'Cấu trúc dữ liệu và giải thuật', examDate: addDays(6), startTime: '13:30', endTime: '15:00', classroom: 'TC-207', sbd: '045', examMethod: 'Thực hành máy', examType: 'Cuối kỳ', notes: 'Ôn cây nhị phân & đồ thị', status: 'upcoming', reminderLeads: ['7d', '3d', '1d', '3h', '30m'] },
-        { examId: 'demo_e3', semesterId: '2026-2027__hk1', courseCode: '00101216', courseName: 'Tiếng Anh II', examDate: addDays(14), startTime: '08:00', endTime: '09:30', classroom: 'D5-404', sbd: '076', examMethod: 'Tự luận + Nghe', examType: 'Cuối kỳ', notes: '', status: 'upcoming', reminderLeads: ['7d', '3d', '1d'] },
+        { examId: 'demo_e1', semesterId: term.semesterId, courseCode: '00101220', courseName: 'Xác suất thống kê', examDate: addDays(2), startTime: '07:30', endTime: '09:00', classroom: 'D5-104', sbd: '128', examMethod: 'Trắc nghiệm', examType: 'Giữa kỳ', notes: 'Mang máy tính bỏ túi', status: 'upcoming', reminderLeads: ['7d', '3d', '1d', '3h', '30m'] },
+        { examId: 'demo_e2', semesterId: term.semesterId, courseCode: '31241022', courseName: 'Cấu trúc dữ liệu và giải thuật', examDate: addDays(6), startTime: '13:30', endTime: '15:00', classroom: 'TC-207', sbd: '045', examMethod: 'Thực hành máy', examType: 'Cuối kỳ', notes: 'Ôn cây nhị phân & đồ thị', status: 'upcoming', reminderLeads: ['7d', '3d', '1d', '3h', '30m'] },
+        { examId: 'demo_e3', semesterId: term.semesterId, courseCode: '00101216', courseName: 'Tiếng Anh II', examDate: addDays(14), startTime: '08:00', endTime: '09:30', classroom: 'D5-404', sbd: '076', examMethod: 'Tự luận + Nghe', examType: 'Cuối kỳ', notes: '', status: 'upcoming', reminderLeads: ['7d', '3d', '1d'] },
     ], true);
 
     await bulkPut('reminders', [
         { reminderId: 'demo_r1', title: 'Tiểu luận nhóm', description: 'Hoàn thiện slide báo cáo chương 3', subject: 'Kinh tế chính trị Mác – Lênin', category: 'group_project', dueDate: `${addDays(2)}T23:59`, priority: 'high', isCompleted: false, notificationSettings: { leads: ['1d', '3h'] } },
         { reminderId: 'demo_r2', title: 'Nộp bài tập thực hành Lab 4', description: 'Upload file .zip lên LMS', subject: 'Cấu trúc dữ liệu và giải thuật', category: 'assignment', dueDate: `${addDays(5)}T20:00`, priority: 'medium', isCompleted: false, notificationSettings: { leads: ['1d'] } },
-        { reminderId: 'demo_r3', title: 'Đóng học phí HK1', description: 'Kiểm tra biên lai trên cổng sinh viên', subject: '', category: 'tuition', dueDate: `${addDays(10)}T17:00`, priority: 'high', isCompleted: false, notificationSettings: { leads: ['3d', '1d'] } },
+        { reminderId: 'demo_r3', title: 'Đóng học phí học kỳ này', description: 'Kiểm tra biên lai trên cổng sinh viên', subject: '', category: 'tuition', dueDate: `${addDays(10)}T17:00`, priority: 'high', isCompleted: false, notificationSettings: { leads: ['3d', '1d'] } },
     ], true);
 
     emitChange('*', 'loadDemo');

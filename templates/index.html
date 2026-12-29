@@ -16,8 +16,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=kt7" />
-  <link rel="stylesheet" href="/static/css/portal.css?v=kt7" />
+  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=kt8" />
+  <link rel="stylesheet" href="/static/css/portal.css?v=kt8" />
   <script>
     (function () {
       try {
@@ -50,7 +50,7 @@
   </script>
   <style>
     @media (max-width: 480px) {
-      #netStatusText, .mobile-brand img { display: none; }
+      #netStatusText, .mobile-brand img, #btnThemePalette { display: none; }
       .topbar-actions { gap: 5px; }
       .topbar-actions .btn-icon { width: 38px; height: 38px; }
       #topbarFocusPill span { display: none; }
@@ -126,6 +126,8 @@
         <button class="nav-item" data-route="school" data-tab="audit"><i data-lucide="history"></i> Nhật ký</button>
       </div>
 
+      <button class="nav-item" data-route="guide"><i data-lucide="circle-help"></i> Hướng dẫn</button>
+
       <div class="sidebar-footer">
         <button class="btn btn-soft btn-sm" id="btnInstallPwa" hidden><i data-lucide="download"></i> Cài ứng dụng (PWA)</button>
         <div class="xs muted" data-for="student" style="padding:0 6px;display:flex;align-items:center;gap:6px;">
@@ -152,6 +154,7 @@
           <span class="status-pill" id="netStatusPill"><span class="status-dot"></span><span id="netStatusText">Trực tuyến</span></span>
           <button class="btn btn-outline btn-icon" id="btnGlobalSearch" title="Tìm nhanh (Ctrl+K)" aria-label="Tìm nhanh toàn ứng dụng"><i data-lucide="search"></i></button>
           <button class="btn btn-soft btn-sm desktop-only only-student" data-route="ocr"><i data-lucide="camera"></i> Quét ảnh</button>
+          <button class="btn btn-outline btn-icon" id="btnHelp" title="Hướng dẫn trang này" aria-label="Hướng dẫn trang này"><i data-lucide="circle-help"></i></button>
           <button class="btn btn-outline btn-icon" id="btnThemePalette" title="Chọn màu &amp; giao diện" aria-label="Chọn màu và giao diện"><i data-lucide="palette"></i></button>
           <button class="btn btn-outline btn-icon" id="btnThemeToggle" title="Đổi giao diện Sáng/Tối" aria-label="Đổi giao diện Sáng/Tối"><i data-lucide="moon"></i></button>
         </div>
@@ -195,6 +198,6 @@
   <script src="/static/vendor/lucide.min.js"></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
   <script src="/static/vendor/qrcode.js"></script>
-  <script type="module" src="/static/app/main.js?v=kt7"></script>
+  <script type="module" src="/static/app/main.js?v=kt8"></script>
 </body>
 </html>
