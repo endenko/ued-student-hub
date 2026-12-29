@@ -239,9 +239,11 @@ export async function importAllData(dump, mode = 'replace') {
 }
 
 export function defaultWeekStartForSemester(yearStart, type) {
-    if (type === '1') return `${yearStart}-08-17`;
-    if (type === '2') return `${yearStart + 1}-01-11`;
-    return `${yearStart + 1}-06-15`;
+    // Năm 2026-2027 QLHT ghi học kỳ 1 từ 17/08, học kỳ 2 từ 28/12, cách nhau 19 tuần. Các năm khác lấy theo mẫu này, sửa được ở Quản lý học kỳ.
+    const first = new Date(Date.UTC(yearStart, 7, 14));
+    first.setUTCDate(first.getUTCDate() + ((8 - first.getUTCDay()) % 7));
+    first.setUTCDate(first.getUTCDate() + ({ 1: 0, 2: 19 }[type] ?? 43) * 7);
+    return first.toISOString().slice(0, 10);
 }
 
 export async function ensureSemesterExists(namHoc, hocKy) {
@@ -320,7 +322,7 @@ export async function ensureBootstrap(skipMigration = false) {
                 semesterName: 'Học kỳ 1',
                 semesterType: '1',
                 weekStartDate: '2026-08-17',
-                totalWeeks: 18,
+                totalWeeks: 19,
                 isCurrent: true,
             },
             {
@@ -329,7 +331,7 @@ export async function ensureBootstrap(skipMigration = false) {
                 academicYear: '2026-2027',
                 semesterName: 'Học kỳ 2',
                 semesterType: '2',
-                weekStartDate: '2027-01-11',
+                weekStartDate: defaultWeekStartForSemester(2026, '2'),
                 totalWeeks: 18,
                 isCurrent: false,
             },
@@ -484,6 +486,24 @@ async function migrateLegacyLocalStorage() {
 export async function getCurrentSemester() {
     const sems = await getAll('semesters');
     return sems.find((s) => s.isCurrent) || sems.sort((a, b) => b.semesterId.localeCompare(a.semesterId))[0] || null;
+}
+
+/**
+ * Sang học kỳ mới thì tự chuyển học kỳ hiện tại, mỗi học kỳ một lần. Sinh viên đổi lại bằng tay thì giữ theo họ.
+ * Trả học kỳ vừa chuyển sang, hoặc null.
+ */
+export async function advanceSemester(today = localIso(new Date())) {
+    const sems = await getAll('semesters');
+    // Ngày mặc định cũ của học kỳ 2 lệch hai tuần so với QLHT.
+    const old = sems.find((s) => s.semesterId === '2026-2027__hk2' && s.weekStartDate === '2027-01-11');
+    if (old) { old.weekStartDate = '2026-12-28'; await putItem('semesters', old, true); }
+    const started = sems.filter((s) => s.weekStartDate && s.weekStartDate <= today).sort((a, b) => b.weekStartDate.localeCompare(a.weekStartDate))[0];
+    const current = sems.find((s) => s.isCurrent);
+    const settings = await getById('app_settings', 'main');
+    if (!started || !settings || settings.termSeen === started.semesterId) return null;
+    await putItem('app_settings', { ...settings, termSeen: started.semesterId }, true);
+    if (current && (current.weekStartDate || '') >= started.weekStartDate) return null;
+    return setCurrentSemester(started.semesterId);
 }
 
 export async function setCurrentSemester(semesterId) {

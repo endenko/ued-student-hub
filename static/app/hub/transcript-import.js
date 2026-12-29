@@ -1,12 +1,20 @@
 /** Đọc bảng điểm sinh viên chép từ QLHT hoặc Excel. Chạy trên máy, không gửi đi đâu. */
-import { courseKey, letterFromScore10, pointsFromLetter, termOrder } from '../calc-engine.js';
+import { courseKey, isConditionCourse, letterFromScore10, pointsFromLetter, termOrder } from '../calc-engine.js';
+import { fold } from './knowledge.js';
 import { findHeader, norm, parseCsv } from './table-file.js';
 
 const LETTER = /^(A\+|A|B\+|B|C\+|C|D\+|D|F|P|I|X|R)$/;
 const CODE = /^(\d{6,12}|[A-Z]{2,6}[.\-_]?\d{2,8}[A-Z]?)$/i;
 const TERM = { 1: '1', i: '1', thu: '1', 2: '2', ii: '2', xuan: '2', 3: 'he', iii: 'he', he: 'he', phu: 'phu' };
-const TOTAL = /^(tong|diem trung binh|trung binh|so tin chi|xep loai|gpa|cpa|ghi chu)/;
+const TOTAL = /^(tong|diem trung binh|trung binh|so tin chi|xep loai|gpa|cpa|ghi chu|diem ren luyen)/;
+const HEADING = /^(stt|ma hp|ma hoc phan|lan [12])$/;
+const PASSED = /^(diem )?dat$/;
 const toNum = (v) => { const s = String(v ?? '').trim().replace(',', '.'); return /^\d{1,3}(\.\d+)?$/.test(s) ? Number(s) : null; };
+
+const PRINTED = {
+    gpa: /trung binh hoc ky he 4 (\d[\d.,]*)/, cpa: /trung binh tich luy he 4 (\d[\d.,]*)/, credits: /so tin chi tich luy (\d[\d.,]*)/, conduct: /diem ren luyen (\d[\d.,]*)/,
+};
+const kindOf = (name) => (/(quoc phong|gdqp)/.test(norm(name)) ? 'qp' : 'tc');
 
 function yearOf(text) {
     const m = String(text).match(/(20\d\d)\s*[-–/_]\s*(20\d\d)/) || String(text).match(/\b(\d\d)\s*[-–]\s*(\d\d)\b/);
@@ -37,10 +45,10 @@ function guessRow(cells, rule) {
     if (nameAt < 0) return null;
     const code = full.slice(0, nameAt).reverse().find((c) => CODE.test(c)) || full.slice(nameAt + 1).find((c) => /[A-Z]/i.test(c) && CODE.test(c)) || '';
     const rest = full.slice(nameAt + 1);
-    const letter = rest.map((c) => c.toUpperCase()).filter((c) => LETTER.test(c)).pop() || '';
+    const letter = rest.map((c) => c.toUpperCase()).filter((c) => LETTER.test(c)).pop() || (rest.some((c) => PASSED.test(norm(c))) ? 'P' : '');
     const nums = rest.map(toNum).filter((n) => n !== null);
     const credits = nums.shift();
-    if (!(credits > 0 && credits <= 15)) return null;
+    if (!(credits > 0 || (credits === 0 && isConditionCourse(full[nameAt]))) || credits > 15) return null;
     const marks = nums.filter((n) => n <= 10);
     let score10 = null;
     if (letter && !['P', 'I', 'X', 'R'].includes(letter)) {
@@ -60,6 +68,10 @@ export function textToRows(text) {
     const s = String(text || '').replace(/\u00a0/g, ' ').replace(/\r\n?/g, '\n');
     if (s.includes('\t') || /^[^\n]*;[^\n]*;/m.test(s)) return parseCsv(s).map((r) => r.map((c) => c.trim()));
     return s.split('\n').map((l) => l.trim()).filter(Boolean).map((line) => {
+        // Dòng của QLHT khi mất dấu tab: số thứ tự, mã, tên, nhóm "23-0101" (học phần bảo lưu không có nhóm), tín chỉ, điểm.
+        const portal = line.match(/^(?:(\d{1,2})\s+)?(\d{6,12})\s+(.+?)\s+(\d\d-\d{3,5}[A-Z]?)\s+(\d{1,2})(?=\s|$)(.*)$/i) || line.match(/^(?:(\d{1,2})\s+)?(\d{6,12})\s+(.+?)()\s+(\d{1,2})\s+(Điểm đạt.*)$/i);
+        if (portal) return [portal[1] || '', portal[2], portal[3], portal[4], portal[5], ...(/đạt/i.test(portal[6]) ? ['Điểm đạt'] : portal[6].trim().split(/\s+/).filter(Boolean))];
+        if (/^(stt\s|lần 1\s|điểm |tổng |số tín chỉ)/i.test(line)) return [line];
         const wide = line.split(/\s{2,}|\s*\|\s*/).filter(Boolean);
         if (wide.length > 2) return wide;
         // Chỉ có một dấu cách: tách số ở hai đầu, phần giữa là tên môn.
@@ -85,8 +97,18 @@ export function readTranscript(rows, { rule = 'qd1586', fallback = {} } = {}) {
     let guessedTerm = 0;
     const skipped = [];
     const courses = [];
+    const printed = new Map();
+    const certificates = new Set();
     clean.forEach((cells, at) => {
         if (!cells.some(Boolean) || (mapped && at === head.at)) return;
+        if (cells.filter((c) => HEADING.test(norm(c))).length > 1) return;
+        const line = fold(cells.filter(Boolean).join(' '));
+        if (year && term && TOTAL.test(norm(line))) {
+            const id = `${year}__hk${term}`;
+            const got = printed.get(id) || { semesterId: id, gpa: null, cpa: null, credits: null, conduct: null };
+            Object.entries(PRINTED).forEach(([key, test]) => { const m = line.match(test); if (m) got[key] = Number(m[1].replace(',', '.')); });
+            printed.set(id, got);
+        }
         let row = null;
         if (mapped && at > head.at) {
             const get = (k) => (head.map[k] === undefined ? '' : cells[head.map[k]] || '');
@@ -96,6 +118,9 @@ export function readTranscript(rows, { rule = 'qd1586', fallback = {} } = {}) {
             if (get('course') && credits !== null && credits > 0) row = { code: get('code'), name: get('course'), credits, score10: score !== null && score <= 10 ? score : null, letter: LETTER.test(letter) ? letter : '', year: yearOf(get('year')), term: termOf(get('term')) };
         } else if (!mapped) row = guessRow(cells, rule);
         if (row && TOTAL.test(norm(row.name))) return;
+        const condition = row && isConditionCourse(row.name);
+        // "Chứng chỉ GDQP, 0 tín chỉ, Điểm đạt" không phải một môn: nó cho biết các học phần thể chất hay quốc phòng đã xong.
+        if (condition && row.credits === 0) { if (row.letter === 'P') certificates.add(kindOf(row.name)); return; }
         if (!row) {
             const sec = sectionOf(cells);
             if (sec) { year = sec.year || year; term = sec.term || term; } else if (cells.filter(Boolean).length > 2 && !(head.hit > 1 && at === head.at) && /\p{L}{3,}/u.test(cells.join(' ')) && !TOTAL.test(norm(cells.find(Boolean)))) skipped.push(cells.filter(Boolean).join(' ').slice(0, 90));
@@ -109,11 +134,14 @@ export function readTranscript(rows, { rule = 'qd1586', fallback = {} } = {}) {
         const scaled = conv ? conv.pointsScaled : pointsFromLetter(letter, rule);
         courses.push({
             courseCode: row.code, courseName: row.name.replace(/\s+/g, ' ').replace(/\s*\(\*\)$/, ''), credits: row.credits, score10: row.score10, letterGrade: letter,
-            gradePoint: scaled === null ? null : scaled / 10000, passOnly: letter === 'P', academicYear, semesterType, semesterId: `${academicYear}__hk${semesterType}`,
+            gradePoint: scaled === null ? null : scaled / 10000, passOnly: letter === 'P' || (condition && !letter), academicYear, semesterType, semesterId: `${academicYear}__hk${semesterType}`,
             courseStatus: !letter ? 'in_progress' : letter === 'F' ? 'failed' : 'completed',
         });
     });
-    return { courses, skipped, guessedTerm };
+    courses.forEach((c) => {
+        if (!c.letterGrade && c.passOnly && certificates.has(kindOf(c.courseName))) Object.assign(c, { letterGrade: 'P', courseStatus: 'completed' });
+    });
+    return { courses, skipped, guessedTerm, printed: [...printed.values()] };
 }
 
 /**

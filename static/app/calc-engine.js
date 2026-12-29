@@ -138,6 +138,13 @@ export function courseKey(c) {
     return code || name || c.recordId;
 }
 
+const CONDITION = /(giao duc the chat|\bgdtc\b|giao duc quoc phong|\bgdqp)/;
+/** Giáo dục thể chất, quốc phòng: phải đạt để ra trường nhưng QLHT và CTĐT không cộng vào tín chỉ tích lũy. */
+export function isConditionCourse(name) {
+    const s = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return CONDITION.test(s) && !/(phuong phap|ly luan|day hoc|tam ly)/.test(s);
+}
+
 export function termOrder(semId, c) {
     const ay = String(c.academicYear || (semId || '').split('__')[0] || '9999');
     const y = parseInt(ay.split('-')[0], 10) || 9999;
@@ -166,6 +173,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
     let failedCount = 0;
     let inProgressCount = 0;
     const letterDist = {};
+    const pending = new Map();
 
     for (const entry of sorted) {
         const c = entry.c;
@@ -175,6 +183,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
 
         if (!res.letter || c.courseStatus === 'in_progress' && !useSim && !res.letter) {
             inProgressCount += 1;
+            if (!passOnly) pending.set(c.semesterId, (pending.get(c.semesterId) || 0) + credits);
             continue;
         }
         if (['I', 'X', 'R'].includes(res.letter)) {
@@ -228,7 +237,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
         if (pOnly.length) {
             const last = pOnly[pOnly.length - 1];
             if (last.res.letter === 'P' || (last.res.letter && last.res.letter !== 'F')) {
-                passOnlyCredits += last.credits;
+                if (!isConditionCourse(last.course.courseName)) passOnlyCredits += last.credits;
                 completedCount += 1;
             }
         }
@@ -308,6 +317,8 @@ export function calculateAcademicStats(courses = [], options = {}) {
             semesterType: s.semesterType,
             gpa,
             cumulativeCpa: cum,
+            cumulativeCredits: rc,
+            pendingCredits: pending.get(s.semesterId) || 0,
             credits: s.credits,
             passedCredits: s.passedCredits,
             failedCredits: s.failedCredits,

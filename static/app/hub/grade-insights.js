@@ -3,13 +3,12 @@
  * Không gọi mạng, không đụng DOM. Mọi con số đi qua calculateAcademicStats nên khớp với bảng điểm.
  */
 import {
-    bandsForRule, calculateAcademicStats, courseKey, graduationRank, letterFromScore10, pointsFromLetter, requiredGpaForTarget, resolvePoints, ruleForCohort, termOrder,
+    bandsForRule, calculateAcademicStats, courseKey, graduationRank, isConditionCourse, letterFromScore10, pointsFromLetter, requiredGpaForTarget, resolvePoints, ruleForCohort, termOrder,
 } from '../calc-engine.js';
 import { fold } from './knowledge.js';
 
 export const RANKS = [['Khá', 2.5], ['Giỏi', 3.2], ['Xuất sắc', 3.6]];
 const SPECIAL = ['P', 'I', 'X', 'R'];
-const CONDITION = /(giao duc the chat|\bgdtc\b|giao duc quoc phong|\bgdqp)/;
 const round2 = (v) => Math.floor(v * 100 + 0.5 + 1e-9) / 100;
 const ruleOf = (o) => o.rule || ruleForCohort(o.cohort);
 const blank = (v) => v === null || v === undefined || v === '';
@@ -191,7 +190,7 @@ export function checkGrades(courses, options = {}, currentSemester = null) {
     });
     if (attempts.length) add('attempt', 'warn', 'Môn học lại chưa đánh số lần học', `${listed(attempts)}. Có nhiều lần học nhưng đang ghi trùng số lần.`, attempts, { label: 'Đánh số theo thứ tự học kỳ', put: attempts });
 
-    const condition = courses.filter((c) => !c.passOnly && String(c.letterGrade).toUpperCase() !== 'P' && CONDITION.test(fold(c.courseName)) && !/(phuong phap|ly luan|day hoc|tam ly)/.test(fold(c.courseName)));
+    const condition = courses.filter((c) => !c.passOnly && String(c.letterGrade).toUpperCase() !== 'P' && isConditionCourse(c.courseName));
     if (condition.length) {
         add('condition', 'warn', 'Thể chất, quốc phòng đang được tính vào điểm trung bình', `${listed(condition)}. Đây thường là học phần điều kiện, chỉ cần đạt. Sinh viên ngành Giáo dục thể chất thì bỏ qua mục này.`, condition,
             { label: 'Chuyển thành học phần điều kiện', put: condition.map((c) => ({ ...c, passOnly: true })) });
@@ -210,8 +209,8 @@ export function checkGrades(courses, options = {}, currentSemester = null) {
 
     if (currentSemester?.semesterId) {
         const now = termOrder(currentSemester.semesterId, currentSemester);
-        const late = courses.filter((c) => !markOf(c, rule).letter && termOrder(c.semesterId, c) < now);
-        if (late.length) add('missing', 'warn', 'Học kỳ đã qua nhưng chưa có điểm', `${listed(late)}. Nhập điểm để điểm tích lũy đúng.`, late);
+        const late = courses.filter((c) => !c.passOnly && !markOf(c, rule).letter && termOrder(c.semesterId, c) < now);
+        if (late.length) add('missing', 'warn', 'Học kỳ đã qua nhưng chưa có điểm', `${listed(late)}. Trường công bố thì chép lại bảng điểm từ QLHT, ứng dụng tự cập nhật.`, late);
     }
     const noTerm = courses.filter((c) => !c.semesterId && !c.academicYear);
     if (noTerm.length) add('term', 'warn', 'Môn chưa gắn học kỳ', `${listed(noTerm)}.`, noTerm);
@@ -223,11 +222,30 @@ export function checkGrades(courses, options = {}, currentSemester = null) {
  * Chỉ nói được phần học tập; xét thật còn phụ thuộc rèn luyện, quỹ và danh sách của Trường.
  */
 export function scholarship(stats, semesterId = '') {
-    const mains = stats.semesters.filter((s) => ['1', '2'].includes(String(s.semesterType)) && s.gpa !== null);
+    const mains = stats.semesters.filter((s) => ['1', '2'].includes(String(s.semesterType)) && s.gpa !== null && (semesterId || !s.pendingCredits));
     const s = semesterId ? mains.find((x) => x.semesterId === semesterId) : mains[mains.length - 1];
     if (!s) return null;
     const tier = s.gpa >= 3.6 ? ['Xuất sắc', 'xuất sắc'] : s.gpa >= 3.2 ? ['Giỏi', 'tốt trở lên'] : s.gpa >= 2.5 ? ['Khá', 'khá trở lên'] : null;
     return { semester: s, tier: tier?.[0] || null, conduct: tier?.[1] || '', failed: s.failedCredits, short: tier ? 0 : round2(2.5 - s.gpa) };
+}
+
+/**
+ * So điểm ứng dụng tính với các dòng tổng kết QLHT in dưới mỗi học kỳ.
+ * Học kỳ còn môn chưa có điểm thì QLHT tạm tính môn đó là 0 nên không so.
+ */
+export function compareWithPortal(courses, printed, options = {}) {
+    const stats = calculateAcademicStats(courses, options);
+    const rows = [];
+    const waiting = [];
+    printed.forEach((p) => {
+        const s = stats.semesters.find((x) => x.semesterId === p.semesterId);
+        const open = courses.some((c) => c.semesterId === p.semesterId && !c.passOnly && !markOf(c, stats.rule).letter);
+        if (!s || open || !p.credits) { if (open) waiting.push({ ...p, app: s?.gpa ?? null }); return; }
+        const cells = [['Điểm học kỳ', s.gpa, p.gpa], ['Điểm tích lũy', s.cumulativeCpa, p.cpa], ['Tín chỉ tích lũy', s.cumulativeCredits, p.credits]]
+            .filter(([, , theirs]) => theirs !== null).map(([label, app, portal]) => ({ label, app, portal, ok: Math.abs((app ?? -9) - portal) < 0.0051 }));
+        rows.push({ semesterId: p.semesterId, cells, ok: cells.every((c) => c.ok) });
+    });
+    return { rows, waiting, ok: rows.length > 0 && rows.every((r) => r.ok) };
 }
 
 export const lettersFor = (rule) => bandsForRule(rule).map(([l]) => l);

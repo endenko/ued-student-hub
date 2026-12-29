@@ -1,7 +1,7 @@
 /** Hộp nhập điểm: sửa một môn (kèm điểm thành phần) và nhập cả bảng từ tệp hoặc chữ chép từ QLHT. */
-import { bulkPut, deleteItem, getAll, ensureSemesterExists, putItem, uid } from '../db.js';
+import { bulkPut, deleteItem, getAll, ensureSemesterExists, getProfile, putItem, uid } from '../db.js';
 import { bandsForRule, formatVnNumber, letterFromScore10, pointsFromLetter, ruleForCohort, termOrder } from '../calc-engine.js';
-import { checkGrades, combineParts } from '../hub/grade-insights.js';
+import { checkGrades, combineParts, compareWithPortal, optionsOf } from '../hub/grade-insights.js';
 import { cohortYear } from '../hub/risk-engine.js';
 import { readTable } from '../hub/table-file.js';
 import { mergeTranscript, readTranscript, textToRows } from '../hub/transcript-import.js';
@@ -133,9 +133,24 @@ export function openCourseForm({ semesters, profile, semesterId, existing = null
 
 const ACTIONS = { add: ['badge-green', 'Thêm'], update: ['badge-orange', 'Cập nhật'], same: ['badge-muted', 'Đã có'] };
 
+/** Bảng chép từ QLHT có dòng tổng kết từng kỳ: tính lại và cho thấy khớp hay lệch trước khi ghi. */
+function portalCheck(plan, courses, printed, profile) {
+    const incoming = plan.map((p, i) => ({ ...p.course, recordId: p.course.recordId || `new${i}` }));
+    const ids = new Set(incoming.map((c) => c.recordId));
+    const r = compareWithPortal([...courses.filter((c) => !ids.has(c.recordId)), ...incoming], printed, optionsOf(profile));
+    if (!r.rows.length) return '';
+    const name = (x) => { const [academicYear, t] = x.semesterId.split('__hk'); return esc(semesterFullLabel({ ...x, academicYear, semesterType: t, semesterName: TERMS[t] })); };
+    const n = (v) => (Number.isInteger(v) ? String(v) : formatVnNumber(v));
+    const off = r.rows.filter((x) => !x.ok);
+    const waiting = r.waiting.filter((x) => x.gpa);
+    return `<div class="${off.length ? 'warn-strip' : 'ok-strip'}" id="impPortal" style="margin-bottom:10px;"><span>${off.length
+        ? `<b>Lệch với QLHT ở ${off.length}/${r.rows.length} học kỳ.</b><br>${off.slice(0, 4).map((x) => `${name(x)}: ${x.cells.filter((c) => !c.ok).map((c) => `${c.label.toLowerCase()} ${c.app === null ? 'chưa có' : n(c.app)}, QLHT ghi ${n(c.portal)}`).join('; ')}`).join('<br>')}<br>Xem bảng chép có thiếu dòng hay trong máy còn môn nhập sai không.`
+        : `<b>Khớp với QLHT cả ${r.rows.length} học kỳ</b>: điểm học kỳ, điểm tích lũy và tín chỉ tích lũy.`}${waiting.length ? `<br>${name(waiting[0])} còn môn chưa có điểm. QLHT tạm tính các môn đó là 0 nên ghi ${n(waiting[0].gpa)}, ứng dụng chỉ tính môn đã có điểm.` : ''}</span></div>`;
+}
+
 /** Dán bảng hoặc chọn tệp, xem trước từng dòng rồi mới ghi. */
 export function openImport({ semesters, profile, courses, onSaved }) {
-    const rule = ruleForCohort(profile?.cohort);
+    let rule = ruleForCohort(profile?.cohort);
     const terms = termChoices(semesters, profile);
     openModal({
         title: 'Nhập bảng điểm từ Excel hoặc QLHT', wide: true,
@@ -148,21 +163,28 @@ export function openImport({ semesters, profile, courses, onSaved }) {
             const $ = (s) => root.querySelector(s);
             let rows = [];
             let plan = [];
+            let cohort = profile?.cohort;
             const draw = () => {
                 const out = $('#impOut');
                 if (!rows.length) { out.innerHTML = ''; return; }
                 const fallback = terms.find((t) => t.semesterId === $('#impTerm').value);
-                const { courses: read, skipped, guessedTerm } = readTranscript(rows, { rule, fallback });
+                let table = readTranscript(rows, { rule, fallback });
+                // Kỳ có điểm học kỳ bằng điểm tích lũy là kỳ đầu tiên, nên năm học đó là năm vào trường.
+                const start = table.printed[0];
+                cohort = !profile?.major && !profile?.studentId && table.printed.length > 1 && start.gpa && start.gpa === start.cpa && start.semesterId.endsWith('hk1') ? `K${start.semesterId.slice(0, 4)}` : profile?.cohort;
+                rule = ruleForCohort(cohort);
+                table = readTranscript(rows, { rule, fallback });
+                const { courses: read, skipped, guessedTerm, printed } = table;
                 plan = mergeTranscript(read, courses);
                 if (!plan.length) { out.innerHTML = '<div class="error-strip">Chưa nhận ra môn nào. Mỗi dòng cần có tên học phần, số tín chỉ và điểm. Thử chép cả dòng tiêu đề của bảng.</div>'; return; }
                 const changed = plan.filter((p) => p.action !== 'same').length;
-                out.innerHTML = `${guessedTerm ? `<div class="warn-strip" style="margin-bottom:10px;">${guessedTerm} môn không ghi học kỳ, đang xếp vào ${esc(semesterFullLabel(fallback))}. Đổi ở ô bên trên nếu chưa đúng.</div>` : ''}
+                out.innerHTML = `${portalCheck(plan, courses, printed, { ...profile, cohort })}${cohort && cohort !== profile?.cohort ? `<p class="small" style="margin:0 0 10px;">Bảng bắt đầu từ năm ${esc(cohort.slice(1))} nên ứng dụng sẽ đặt khóa của bạn là <b>${esc(cohort)}</b>.</p>` : ''}${guessedTerm ? `<div class="warn-strip" style="margin-bottom:10px;">${guessedTerm} môn không ghi học kỳ, đang xếp vào ${esc(semesterFullLabel(fallback))}. Đổi ở ô bên trên nếu chưa đúng.</div>` : ''}
                     ${skipped.length ? `<details class="gf-more" style="margin-bottom:10px;"><summary>${skipped.length} dòng không đọc được</summary><p class="small muted" style="margin:8px 0 0;">${skipped.slice(0, 12).map(esc).join('<br>')}</p></details>` : ''}
                     <div class="imp-list">${plan.map((p, i) => {
                         const [cls, label] = ACTIONS[p.action];
                         const c = p.course;
                         return `<label class="imp-row"><input type="checkbox" data-i="${i}" ${p.action === 'same' ? 'disabled' : 'checked'}><span class="imp-name"><b>${esc(c.courseName)}</b><small>${esc(semesterFullLabel(c))}, ${show(c.credits)} tín chỉ${c.attemptNumber > 1 ? `, học lần ${c.attemptNumber}` : ''}</small></span>
-                            <span class="tabular">${p.action === 'update' && p.before.letterGrade ? `<s class="muted">${esc(p.before.letterGrade)}</s> ` : ''}${show(c.score10)} <b>${esc(c.letterGrade || 'đang học')}</b></span><span class="badge ${cls}">${label}</span></label>`;
+                            <span class="tabular">${p.action === 'update' && p.before.letterGrade ? `<s class="muted">${esc(p.before.letterGrade)}</s> ` : ''}${show(c.score10)} <b>${esc(c.letterGrade || (c.passOnly ? 'chưa có' : 'đang học'))}</b></span><span class="badge ${cls}">${label}</span></label>`;
                     }).join('')}</div>
                     <button class="btn btn-primary" id="impSave" style="margin-top:12px;" ${changed ? '' : 'disabled'}>${changed ? `Ghi ${changed} môn vào bảng điểm` : 'Bảng điểm đã có đủ các môn này'}</button>`;
                 const save = $('#impSave');
@@ -179,6 +201,7 @@ export function openImport({ semesters, profile, courses, onSaved }) {
                     const shifted = order.filter((c) => !touched.has(c.recordId)).map((c) => courses.find((x) => x.recordId === c.recordId)).filter(Boolean);
                     await bulkPut('student_courses', order);
                     const undo = { remove: saved.filter((_, i) => list[i].action === 'add').map((c) => c.recordId), put: list.filter((p) => p.action === 'update').map((p) => p.before).concat(shifted) };
+                    if (cohort && cohort !== profile?.cohort) await putItem('student_profile', { ...(await getProfile()), cohort });
                     closeModal();
                     toast(`Đã ghi ${list.length} môn.`, 'success');
                     onSaved({ ...undo, n: list.length });

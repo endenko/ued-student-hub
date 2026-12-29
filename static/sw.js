@@ -1,11 +1,11 @@
 /* UED Calculate Service Worker v3 — offline-first app shell + deduplicated local reminders */
-const CACHE = 'ued-calculate-static-v25';
+const CACHE = 'ued-calculate-static-v26';
 const PRECACHE = [
     '/',
     '/offline.html',
     '/manifest.webmanifest',
     '/static/css/ued-calculate.css?v=hub4',
-    '/static/css/portal.css?v=kt2',
+    '/static/css/portal.css?v=kt3',
     '/static/app/device.js',
     '/static/app/db.js',
     '/static/app/calc-engine.js',
@@ -30,7 +30,7 @@ const PRECACHE = [
     '/static/app/views/settings.js',
     '/static/campus.webp',
     '/static/app/views/student.js?v=hub1',
-    '/static/app/main.js?v=kt2',
+    '/static/app/main.js?v=kt3',
     '/static/app/hub/data.js',
     '/static/app/hub/agenda.js',
     '/static/app/hub/agenda-view.js',

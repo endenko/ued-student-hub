@@ -2,8 +2,8 @@
  * UED Calculate Application Entry & Router
  * Initializes IndexedDB, Service Worker v3, PWA install prompt, offline indicator, and theme.
  */
-import { ensureBootstrap, getAll, getCurrentSemester, getSettings, putItem } from './db.js';
-import { closeModal, esc, icon, openModal, renderIcons, syncServiceWorkerReminders, toast } from './ui.js';
+import { advanceSemester, ensureBootstrap, getAll, getCurrentSemester, getSettings, putItem } from './db.js';
+import { closeModal, esc, icon, openModal, renderIcons, semesterFullLabel, syncServiceWorkerReminders, toast } from './ui.js';
 import { decodeUedRoom } from './ued-campus.js';
 import { applyTheme, bindThemeControls, renderThemeControlsHtml } from './theme.js';
 import { renderDashboard } from './views/dashboard.js';
@@ -276,6 +276,8 @@ async function openGlobalSearch() {
 async function boot() {
     // 1. Initialize IndexedDB & safe legacy migration
     await ensureBootstrap();
+    const moved = await advanceSemester().catch(() => null);
+    if (moved && ((await getAll('timetables')).length || (await getAll('student_courses')).length)) toast(`Đã sang ${semesterFullLabel(moved).toLowerCase()}. Đổi lại ở Quản lý học kỳ nếu cần.`, 'info', 5000);
     const settings = await getSettings();
     applyTheme(settings || {});
     if (window.matchMedia) {

@@ -9,7 +9,7 @@ import {
     getProfile, putItem, uid,
 } from '../db.js';
 import { PERIODS, letterFromScore10, ruleForCohort } from '../calc-engine.js';
-import { pastedRows, readSchedule } from '../hub/schedule-paste.js';
+import { pastedRows, readSchedule, semesterOfCodes, weekStartFits } from '../hub/schedule-paste.js';
 import { parseXlsx } from '../hub/table-file.js';
 import { mountImageEditor, shrinkForUpload } from '../image-editor.js';
 import { CannotScanHere, canScanHere, readerSaved, scanHere } from '../scan.js';
@@ -396,6 +396,9 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         if (termObj && termObj.nam_hoc && termObj.hoc_ky) {
             const matchSem = semesters.find((s) => s.academicYear === termObj.nam_hoc && s.semesterType === String(termObj.hoc_ky));
             if (matchSem) targetSemId = matchSem.semesterId;
+        } else if (effMode === 'timetable' && Array.isArray(json.rows)) {
+            const known = semesterOfCodes(json.rows, await getAll('student_courses'));
+            if (semesters.some((s) => s.semesterId === known)) targetSemId = known;
         }
         let editedRows = Array.isArray(json.rows) ? json.rows.map((r) => ({ ...r, _include: true })) : [];
         if (effMode === 'transcript' && !editedRows.length && Array.isArray(json.data)) {
@@ -501,6 +504,12 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         item.resolvedMode = state.resolvedMode;
     }
 
+    /** Ngày tuần 1 dùng cho học kỳ đang chọn: ngày tự nhập, rồi ngày đọc được nếu hợp mùa, rồi ngày đã lưu. */
+    function weekOneFor(sem) {
+        const meta = state.result?.meta || {};
+        return meta.week_typed || (weekStartFits(meta.week_start, sem) ? meta.week_start : sem?.weekStartDate || '');
+    }
+
     async function saveConfirmed() {
         const effMode = activeEffectiveMode();
         const semList = await getAll('semesters');
@@ -564,8 +573,8 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                     sourceImageId: state.keepImage ? 'ocr' : '',
                 });
             });
-            if (state.result?.meta?.week_start) {
-                sem.weekStartDate = state.result.meta.week_start;
+            if (weekOneFor(sem)) {
+                sem.weekStartDate = weekOneFor(sem);
                 await putItem('semesters', sem, true);
             }
             await bulkPut('timetables', toAdd);
@@ -951,6 +960,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
 
         // Step: review
         const warnings = state.result?.warnings || [];
+        const targetSem = semesters.find((s) => s.semesterId === state.targetSemesterId);
         const semOptions = semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.targetSemesterId ? 'selected' : ''}>${esc(semesterFullLabel(s))}</option>`).join('');
         const autoBanner = state.result?.autoDetected
             ? `<div class="ok-strip">${icon('sparkles')}<span>App nhận ra đây là <strong>${esc(effObj.title.toLowerCase())}</strong>. Không đúng thì bấm Ảnh khác và chọn loại ảnh.</span></div>`
@@ -994,7 +1004,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 </div>
 
                 ${effMode==='timetable'?`<label>Ngày bắt đầu tuần 1 (áp dụng cho học kỳ đã chọn)
-                    <input class="input" type="date" id="weekOne" value="${esc(state.result?.meta?.week_start||'')}"></label>`:''}
+                    <input class="input" type="date" id="weekOne" value="${esc(weekOneFor(targetSem))}"></label>${state.result?.meta?.week_start && !state.result.meta.week_typed && targetSem && !weekStartFits(state.result.meta.week_start, targetSem) ? `<div class="warn-strip" id="weekOff"><span>QLHT ghi tuần 1 từ ${esc(state.result.meta.week_start.split('-').reverse().join('/'))}, đó là ngày của học kỳ khác. Ứng dụng giữ ngày của ${esc(semesterFullLabel(targetSem).toLowerCase())}.</span></div>` : ''}`:''}
                 ${effMode==='exam' && state.result?.meta?.faculty_courses?.length?`<details><summary>Học phần khoa bố trí · chưa có ngày thi</summary>
                     ${state.result.meta.faculty_courses.map((c,i)=>`<div class="form-grid">${Object.entries({ma_hp:'Mã HP',ten_mon:'Tên môn',nhom:'Nhóm',tin_chi:'TC',hinh_thuc:'Hình thức'}).map(([k,l])=>`<label>${l}<input class="input" data-faculty="${i}" data-prop="${k}" value="${esc(c[k]??'')}"></label>`).join('')}</div>`).join('')}</details>`:''}
                 <div id="ocrReviewBody"></div>
@@ -1015,7 +1025,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             preview.onclick = () => preview.classList.toggle('zoomed');
         }
         const weekOne = stage.querySelector('#weekOne');
-        if(weekOne) weekOne.onchange=()=>{(state.result.meta??={}).week_start=weekOne.value;};
+        if(weekOne) weekOne.onchange=()=>{(state.result.meta??={}).week_typed=weekOne.value;};
         stage.querySelectorAll('[data-faculty]').forEach(input=>input.oninput=()=>{
             state.result.meta.faculty_courses[+input.dataset.faculty][input.dataset.prop]=input.value;
         });

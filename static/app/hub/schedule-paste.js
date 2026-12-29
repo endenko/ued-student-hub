@@ -94,4 +94,24 @@ export function readSchedule(rows, kind) {
     };
 }
 
+/**
+ * QLHT luôn ghi "Tuần 1 bắt đầu từ" của học kỳ hiện hành, kể cả khi đang xem học kỳ khác.
+ * Chỉ nhận ngày đó khi nó rơi đúng mùa của học kỳ được chọn, không thì cả thời khóa biểu lệch nhiều tháng.
+ */
+export function weekStartFits(iso, sem) {
+    const m = String(iso || '').match(/^(\d{4})-(\d\d)/), first = Number(String(sem?.academicYear || '').slice(0, 4));
+    if (!m || !first) return false;
+    const month = (Number(m[1]) - first) * 12 + Number(m[2]), type = String(sem.semesterType);
+    return type === '1' ? month >= 7 && month <= 10 : type === '2' ? month >= 12 && month <= 15 : month >= 17 && month <= 20;
+}
+
+/** Bảng thời khóa biểu không ghi học kỳ. Nếu phần lớn mã môn đã có trong bảng điểm của một học kỳ thì là học kỳ đó. */
+export function semesterOfCodes(rows, courses) {
+    const codes = [...new Set(rows.map((r) => r.ma_hp).filter(Boolean))];
+    const hits = new Map();
+    courses.forEach((c) => { if (codes.includes(c.courseCode)) hits.set(c.semesterId, (hits.get(c.semesterId) || new Set()).add(c.courseCode)); });
+    const [best, next] = [...hits].map(([id, set]) => [id, set.size]).sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]));
+    return best && best[1] * 2 >= codes.length && best[1] > (next?.[1] || 0) ? best[0] : '';
+}
+
 export const pastedRows = (value) => parseCsv(text(value).replace(/\u00a0/g, ' '));

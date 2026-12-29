@@ -300,7 +300,7 @@ const HANDLERS = {
         const { stats } = d;
         const standing = yearStanding(stats.accumulatedCredits, d.rule);
         const cut = CUM_WARN[standing];
-        const last = [...d.history.semesters].reverse().find((s) => s.isMain && s.registered > 0);
+        const last = [...d.history.semesters].reverse().find((s) => s.isMain && !s.pending && s.registered > 0);
         const lines = [];
         lines.push(last?.warning ? `Học kỳ gần nhất của bạn thuộc diện cảnh báo: ${last.reasons.join('. ').toLowerCase()}.` : 'Theo điểm trên máy, bạn chưa thuộc diện cảnh báo học tập.');
         if (stats.cpa !== null) lines.push(`CPA ${f(stats.cpa)}, ngưỡng cảnh báo của năm thứ ${standing} là ${f(cut, 1)}, ${stats.cpa >= cut ? `còn cách ${f(stats.cpa - cut)}` : `đang thấp hơn ${f(cut - stats.cpa)}`}.`);

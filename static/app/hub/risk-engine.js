@@ -42,6 +42,8 @@ export function warningHistory(courses = [], options = {}) {
     const all = calculateAcademicStats(courses, { ...options, rule });
     const order = all.semesters.map((s) => s.semesterId);
     const firstMain = all.semesters.find((s) => ['1', '2'].includes(String(s.semesterType)))?.semesterId;
+    // Học kỳ mới nhất còn môn chưa công bố điểm thì chưa kết luận: một môn F ra trước không phải là trượt cả kỳ.
+    const lastMain = all.semesters.filter((s) => ['1', '2'].includes(String(s.semesterType))).pop();
     let count = 0;
     const rows = all.semesters.map((s, i) => {
         const upto = new Set(order.slice(0, i + 1));
@@ -50,13 +52,13 @@ export function warningHistory(courses = [], options = {}) {
             semesterId: s.semesterId, academicYear: s.academicYear, semesterType: String(s.semesterType),
             gpa: s.gpa, credits: s.credits, failed: s.failedCredits, registered: s.passedCredits + s.failedCredits,
             cpa: snap.cpa, accumulated: snap.accumulatedCredits, standing: yearStanding(snap.accumulatedCredits, rule),
-            isMain: ['1', '2'].includes(String(s.semesterType)), exempt: pastStandardTime(s.academicYear, options.cohort, rule), warning: false, reasons: [],
+            isMain: ['1', '2'].includes(String(s.semesterType)), exempt: pastStandardTime(s.academicYear, options.cohort, rule), warning: false, reasons: [], pending: s === lastMain ? s.pendingCredits : 0,
         };
         return row;
     });
     for (const row of rows) {
         if (!row.isMain) continue;
-        if (row.exempt) { row.warningsSoFar = count; continue; }
+        if (row.exempt || row.pending) { row.warningsSoFar = count; continue; }
         let { gpa, failed, registered } = row;
         const summer = row.semesterType === '2' && rows.find((r) => r.academicYear === row.academicYear && r.semesterType === 'he');
         if (summer) {
@@ -87,7 +89,7 @@ export function warningHistory(courses = [], options = {}) {
  * QĐ 1498 (khóa 2025 trở đi): đã 3 lần, hoặc hai học kỳ chính liền nhau.
  */
 export function dismissalCheck(history, warned = history.count) {
-    const mains = history.semesters.filter((s) => s.isMain);
+    const mains = history.semesters.filter((s) => s.isMain && !s.pending);
     const last = mains[mains.length - 1];
     if (last?.exempt) return null;
     const { stats, rule } = history;
@@ -124,15 +126,18 @@ function letterOf(c, rule) {
     return s.counts.failed ? 'F' : s.counts.completed ? 'pass' : '';
 }
 
-export function graduationForecast(stats, history, now = new Date()) {
-    const mains = history.semesters.filter((s) => s.isMain && s.registered > 0);
-    const pace = mains.length ? stats.accumulatedCredits / mains.length : 0;
+export function graduationForecast(stats, history, now = new Date(), semester = null) {
+    const mains = history.semesters.filter((s) => s.isMain && !s.pending && s.registered > 0);
+    // Kỳ đang ra điểm chưa đủ tín chỉ, tính vào thì tốc độ bị thấp đi.
+    const pace = mains.length ? mains[mains.length - 1].accumulated / mains.length : 0;
     if (stats.remainingCredits <= 0) return { semestersLeft: 0, pace, label: 'Đã đủ tín chỉ' };
     if (pace < 1) return { semestersLeft: null, pace, label: 'Cần ít nhất một học kỳ có điểm để dự kiến' };
     const semestersLeft = Math.ceil(stats.remainingCredits / pace);
     // Năm học của Trường: HK1 tháng 8–12, HK2 tháng 1–6. Đếm cả học kỳ đang diễn ra.
     let half = now.getMonth() >= 7 ? 1 : 2;
     let year = half === 1 ? now.getFullYear() : now.getFullYear() - 1;
+    // Học kỳ sinh viên đang đặt là hiện tại mới đúng: học kỳ 2 có thể bắt đầu từ cuối tháng 12.
+    if (['1', '2'].includes(String(semester?.semesterType)) && Number(String(semester.academicYear).slice(0, 4))) { half = Number(semester.semesterType); year = Number(String(semester.academicYear).slice(0, 4)); }
     for (let i = 1; i < semestersLeft; i += 1) {
         if (half === 1) half = 2; else { half = 1; year += 1; }
     }
@@ -151,7 +156,7 @@ export function assessRisk(input = {}) {
     const add = (id, severity, title, why, action, route, cite = '', params = {}) => items.push({ id, severity, title, why, action, route, cite, params });
 
     const warned = Math.max(history.count, Number(profile.officialWarnings) || 0);
-    const last = [...history.semesters].reverse().find((s) => s.isMain);
+    const last = [...history.semesters].reverse().find((s) => s.isMain && !s.pending);
     const dismissal = dismissalCheck(history, warned);
     if (dismissal) {
         add('dismissal', 'critical', dismissal.state === 'met' ? 'Có thể thuộc diện xét buộc thôi học' : 'Nguy cơ buộc thôi học', dismissal.why,
@@ -238,7 +243,7 @@ export function assessRisk(input = {}) {
     const level = !hasData ? 'unknown' : top === 'critical' ? 'critical' : top === 'high' ? 'high' : top === 'medium' ? 'medium' : 'ok';
     return {
         level, items, history, stats, rule, warned, dismissal, inProgressCredits,
-        safe: last?.exempt ? null : gpaToStaySafe(stats, inProgressCredits, rule), forecast: graduationForecast(stats, history, now),
+        safe: last?.exempt ? null : gpaToStaySafe(stats, inProgressCredits, rule), forecast: graduationForecast(stats, history, now, semester),
     };
 }
 

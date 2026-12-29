@@ -16,6 +16,7 @@ Những chỗ 1498 có thể sửa thì ghi unverified, không bịa số.
 from __future__ import annotations
 
 import re
+import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
 
 # QĐ 1586/QĐ-ĐHSP (30/9/2021) Điều 8.4 — khóa 2021 trở đi. A+ và A cùng 4,0.
@@ -634,6 +635,13 @@ def _year_rows(by_term, loose):
     return rows
 
 
+def _is_condition(name) -> bool:
+    """Giáo dục thể chất, quốc phòng không cộng vào tín chỉ tích lũy (QLHT và file CTĐT đều ghi vậy)."""
+    text = unicodedata.normalize("NFD", str(name or ""))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower()
+    return bool(re.search(r"giao duc the chat|\bgdtc\b|giao duc quoc phong|\bgdqp", text)) and not re.search(r"phuong phap|ly luan|day hoc|tam ly", text)
+
+
 def _snapshot(seen: dict, rule: str) -> dict:
     rows = []
     passed_credits = Decimal("0")
@@ -650,7 +658,7 @@ def _snapshot(seen: dict, rule: str) -> dict:
             ok = letter == "P" or (letter in LETTER_POINTS and letter != "F") or (
                 score10 not in (None, "") and round1(score10) >= Decimal("5")
             )
-            if ok:
+            if ok and not _is_condition(last["course"].get("ten_mon")):
                 pass_only += last["credits"]
         if not graded:
             continue

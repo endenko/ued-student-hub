@@ -75,7 +75,7 @@ export async function renderGrades(root, navigate, params = {}) {
         const issues = checkGrades(courses, options, current);
         const { list: improve } = improveOptions(courses, options, 'A');
         const history = warningHistory(courses, options);
-        const lastMain = [...history.semesters].reverse().find((s) => s.isMain && s.gpa !== null);
+        const lastMain = [...history.semesters].reverse().find((s) => s.isMain && !s.pending && s.gpa !== null);
         const money = scholarship(all);
         const mains = all.semesters.filter((s) => s.gpa !== null);
         const [prev, last] = [mains[mains.length - 2], mains[mains.length - 1]];
@@ -117,7 +117,7 @@ export async function renderGrades(root, navigate, params = {}) {
             </div>
             <aside class="stack">
                 ${last ? `<section class="card gr-facts">
-                    <div><span>Kỳ gần nhất có điểm</span><b class="tabular">${formatVnNumber(last.gpa)}</b><small>${esc(semesterShortLabel(last))}</small></div>
+                    <div><span>Kỳ gần nhất có điểm</span><b class="tabular">${formatVnNumber(last.gpa)}</b><small>${esc(semesterShortLabel(last))}${last.pendingCredits ? `, còn ${vn(last.pendingCredits, 0)} tín chỉ chưa có điểm` : ''}</small></div>
                     <div><span>So với kỳ trước</span><b class="tabular" style="color:${delta === null ? 'inherit' : delta < 0 ? 'var(--red)' : 'var(--green)'};">${delta === null ? 'Chưa có' : `${delta >= 0 ? '+' : ''}${formatVnNumber(delta)}`}</b><small>${prev ? esc(semesterShortLabel(prev)) : 'cần hai học kỳ'}</small></div>
                     <div><span>Tín chỉ học lại</span><b class="tabular" style="color:${all.retakeCreditsSecond > all.programCredits * 0.05 ? 'var(--red)' : 'inherit'};">${all.retakeCreditsSecond}</b><small>quá ${vn(all.fivePercentLimit)} là bị hạ bằng Giỏi, Xuất sắc</small></div></section>` : ''}
                 ${improve.length ? `<section class="card"><div class="card-title"><span>Học lại môn nào thì lợi nhất</span></div>
