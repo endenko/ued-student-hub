@@ -1,4 +1,4 @@
-/** Phiên đăng nhập. Sinh viên nhớ lâu trên máy mình; giảng viên và cán bộ chỉ nhớ tới khi đóng tab vì hay dùng máy chung. */
+/** Phiên đăng nhập. Sinh viên nhớ lâu trên máy mình; giảng viên nhớ lâu trong app điện thoại; còn lại chỉ nhớ tới khi đóng tab vì hay dùng máy chung. */
 const KEY = 'hub_session';
 
 export const ROLE_NAMES = { student: 'Sinh viên', lecturer: 'Giảng viên', staff: 'Chuyên viên', admin: 'Quản trị Nhà trường' };
@@ -10,7 +10,7 @@ export function getSession() {
 export function saveSession(session) {
     sessionStorage.removeItem(KEY);
     localStorage.removeItem(KEY);
-    if (session) (session.account.role === 'student' ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(session));
+    if (session) (session.account.role === 'student' || (session.account.role === 'lecturer' && window.UED_ORIGIN) ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(session));
     applyRole();
     window.dispatchEvent(new CustomEvent('hub:session'));
 }

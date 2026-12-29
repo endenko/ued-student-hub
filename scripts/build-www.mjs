@@ -2,7 +2,7 @@
  *  phần cần máy chủ (OCR, xác nhận hồ sơ, gửi câu hỏi) gọi tới UED_ORIGIN. */
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
-const origin = (process.env.UED_ORIGIN || 'https://uedcalculate.vercel.app').replace(/\/+$/, '');
+const origin = (process.env.UED_ORIGIN || 'https://d31hwn3ijas21t.cloudfront.net').replace(/\/+$/, '');
 if (!/^https:\/\/[\w.-]+(:\d+)?$/.test(origin)) throw Error('UED_ORIGIN phải là địa chỉ https, ví dụ https://hub.example.edu.vn');
 
 await rm('www', { recursive: true, force: true });

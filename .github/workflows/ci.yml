@@ -76,3 +76,52 @@ jobs:
           name: ued-student-hub-apk
           path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 30
+  # Cài đúng tệp APK đó lên máy Android ảo rồi bấm thử. Máy chủ là bản chạy tạm với dữ liệu mẫu.
+  android:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v7
+        with: { name: ued-student-hub-apk, path: apk }
+      - run: pip install -r requirements.txt && npm i --no-save --ignore-scripts playwright@1.63.0
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tests/android_app.sh
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: anh-kiem-thu-android, path: out, retention-days: 30 }
+  # Tệp cài cố định một địa chỉ để mở thẳng trên điện thoại. APK chỉ thay khi đã qua bài thử trên máy ảo.
+  phat-hanh:
+    needs: [apk, test, android]
+    if: always() && needs.apk.result == 'success' && github.event_name != 'push' && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: apk-thu-nghiem
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/download-artifact@v7
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --target "$SHA" --title "APK thử nghiệm" --notes "Bản thử, dùng dữ liệu mẫu."
+          (cd anh-kiem-thu-android && zip -qr ../anh-kiem-thu.zip .) && gh release upload "$TAG" anh-kiem-thu.zip --clobber
+      - if: needs.android.result == 'success' && needs.test.result == 'success'
+        run: |
+          cp ued-student-hub-apk/*.apk ued-student-hub.apk
+          gh release upload "$TAG" ued-student-hub.apk --clobber
+          gh release edit "$TAG" --notes "Bản thử số ${{ github.run_number }}, mã $SHA. Đã qua bài thử trên máy Android ảo. Dùng dữ liệu mẫu."

@@ -1,0 +1,168 @@
+/* Bấm thử tệp APK trên máy ảo hoặc điện thoại nối adb, chạy qua tests/android_app.sh.
+ * Lượt đầu gọi thẳng máy chủ đóng sẵn trong APK (chỉ đọc). Sau đó mọi lời gọi /api/ được chuyển về máy chủ tạm ở BASE để không ghi dữ liệu thử lên bản thật. */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const { _android } = require('playwright');
+const { api, signIn } = require('./browser_roles_lib');
+
+const { BASE, OUT, APK } = process.env;
+const PKG = 'vn.edu.ued.calculate.thu';
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 5e7 });
+const sh = (cmd) => adb('shell', cmd).toString();
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const shot = (name) => fs.writeFileSync(`${OUT}/${name}.png`, adb('exec-out', 'screencap', '-p'));
+const until = async (what, test, ms = 20000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(400)) if (await test()) return; throw Error(`Chờ mãi không thấy: ${what}`); };
+const bad = [];
+const step = async (name, run) => {
+    const t = Date.now();
+    try { await run(); console.log(`ĐẠT  ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)`); } catch (e) { bad.push(name); console.log(`HỎNG ${name}: ${e.stack}`); try { shot(`hong-${bad.length}`); } catch { /* máy ảo đã tắt */ } }
+};
+
+(async () => {
+    adb('install', '-r', '-t', APK);
+    sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+    const [device] = await _android.devices();
+    console.log(device.model(), 'Android', sh('getprop ro.build.version.release').trim(), 'WebView', (/versionName=(\S+)/.exec(sh('dumpsys package com.google.android.webview')) || [])[1]);
+    device.setDefaultTimeout(30000);
+    const errors = [];
+    let page;
+    let origin;
+    const start = async () => {
+        sh(`am start -W -n ${PKG}/vn.edu.ued.calculate.MainActivity`);
+        page = await (await device.webView({ pkg: PKG })).page();
+        page.setDefaultTimeout(20000);
+        page.on('pageerror', (e) => errors.push(e.message));
+        await page.waitForSelector('main .card, main .hero-blue, .login-wrap');
+        origin = await page.evaluate(() => window.UED_ORIGIN);
+    };
+    const useLocal = () => page.route((u) => u.href.startsWith(`${origin}/api/`), async (r) => {
+        const q = r.request();
+        const headers = { 'access-control-allow-origin': 'https://localhost', 'access-control-allow-headers': '*, content-type, x-hub-session, x-ued-device, x-hub-key', 'access-control-allow-methods': '*, GET, POST, DELETE' };
+        if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers });
+        const got = await fetch(BASE + q.url().slice(origin.length), { method: q.method(), headers: q.headers(), body: q.postDataBuffer() || undefined });
+        return r.fulfill({ status: got.status, headers: { ...headers, 'content-type': got.headers.get('content-type') }, body: Buffer.from(await got.arrayBuffer()) });
+    });
+    const go = async (hash) => {
+        await page.evaluate((h) => { location.hash = `#${h}`; }, hash);
+        await wait(700);
+        assert.doesNotMatch(await page.innerText('main'), /Lỗi hiển thị/, hash);
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        assert.ok(wide <= 1, `${hash} tràn ngang ${wide}px`);
+    };
+    const see = (text) => page.getByText(text, { exact: false }).first().waitFor();
+    const front = () => sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"');
+    const inApp = () => until('app ở phía trước', () => front().includes(PKG));
+    const login = async (role, who) => {
+        await page.evaluate(() => { location.hash = '#login'; });
+        await page.waitForSelector('.login-wrap');
+        await signIn(page, role, who.login, who.password);
+        await page.waitForFunction(() => !document.querySelector('.login-wrap'));
+        await wait(800);
+    };
+    const logout = () => page.evaluate(async () => { Object.keys(localStorage).filter((k) => /session/i.test(k)).forEach((k) => localStorage.removeItem(k)); Object.keys(sessionStorage).forEach((k) => sessionStorage.removeItem(k)); location.hash = '#login'; location.reload(); });
+
+    await step('mở app lần đầu', async () => { await start(); await wait(1500); shot('01-mo-app'); });
+    await step('gọi được máy chủ thật', async () => {
+        const got = await page.evaluate(async () => Promise.all(['/api/hub/notices', '/api/hub/procedures'].map(async (u) => (await fetch(u)).status)));
+        assert.deepEqual(got, [200, 200], origin);
+    });
+    await useLocal();
+    await step('mọi trang sinh viên', async () => {
+        await page.evaluate(async () => { const d = await import('/static/app/db.js'); await d.loadDemoData(); });
+        for (const r of await page.$$eval('.sidebar [data-for=student] [data-route], .sidebar [data-route]:not([data-tab])', (x) => [...new Set(x.map((e) => e.dataset.route))])) { await go(r); shot(`sv-${r}`); }
+    });
+    await step('nút quay lại đóng menu rồi về trang trước', async () => {
+        await go('grades'); await go('exams');
+        await page.click('#mobileMenu');
+        await page.waitForSelector('#activeModal');
+        await wait(400); shot('02-menu');
+        sh('input keyevent BACK');
+        await page.waitForFunction(() => !document.querySelector('#activeModal') && location.hash.startsWith('#exams'));
+        sh('input keyevent BACK');
+        await page.waitForFunction(() => location.hash.startsWith('#grades'));
+        await inApp();
+    });
+    await step('bàn phím không che ô nhập', async () => {
+        await go('assistant');
+        await page.tap('#msg'); await wait(1500); shot('03-ban-phim');
+        const r = await page.evaluate(() => { const b = document.activeElement.getBoundingClientRect(); return { bottom: b.bottom, height: visualViewport.height }; });
+        assert.ok(r.bottom <= r.height + 1, JSON.stringify(r));
+        if (/mInputShown=true/.test(sh('dumpsys input_method'))) sh('input keyevent BACK');
+        await wait(500);
+    });
+    await step('in phiếu', async () => {
+        await go('conduct');
+        await page.click('#printSheet');
+        await until('màn hình in', () => /printspooler/.test(front()));
+        await wait(2500); shot('04-in');
+        sh('input keyevent BACK'); await wait(800);
+        await until('về lại app', () => { if (!front().includes(PKG)) { sh('input keyevent BACK'); return false; } return true; });
+    });
+    await step('lưu tệp vào Tải về', async () => {
+        await go('staff');
+        await page.click('#sample');
+        await until('tệp trong Tải về', () => /mau-diem-qlht/.test(sh('ls /sdcard/Download || true')));
+    });
+    await step('quét ảnh thời khóa biểu trong máy', async () => {
+        await go('ocr');
+        await page.setInputFiles('#fileGallery', { name: 'tkb.jpg', mimeType: 'image/jpeg', buffer: fs.readFileSync('tests/fixtures/scan/timetable0-zalo.jpg') });
+        const t = Date.now();
+        await page.click('#btnStartOcr');
+        await page.waitForSelector('.review-table, .review-card, [data-f]', { timeout: 150000 });
+        console.log(`     đọc xong sau ${Math.round((Date.now() - t) / 1000)}s`);
+        await wait(500); shot('05-quet-anh');
+        const text = await page.evaluate(() => [...document.querySelectorAll('main input, main select')].map((e) => e.value).join(' ') + document.querySelector('main').innerText);
+        const want = JSON.parse(fs.readFileSync('tests/fixtures/scan/index.json')).find((x) => x.file === 'timetable0-zalo.jpg').rows;
+        const found = want.filter((r) => text.includes(r.ma_hp)).length;
+        assert.ok(found >= want.length - 1, `chỉ thấy ${found} trên ${want.length} môn`);
+    });
+    const admin = await api.admin(BASE);
+    const row = (id, name) => ({ studentId: id, name, className: '24SPT1', faculty: 'Khoa Toán – Tin', cohort: 'K2024', level: 'high', cpa: 1.8, credits: 48, debt: 6, reasons: ['Tích lũy dưới 2,00'] });
+    await api.call(BASE, 'admin/students', admin, { last: true, asOf: '2025-2026__hk2', students: [row('SV01', 'Lê Minh An'), row('SV02', 'Trần Thu Hà')] });
+    const gv = await api.account(BASE, admin, { role: 'lecturer', name: 'Nguyễn Thị Hoa', classes: ['24SPT1'] });
+    const sv = await api.account(BASE, admin, { role: 'student', login: 'sv01', studentId: 'SV01', name: 'Lê Minh An' });
+    const day = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+    await step('giảng viên: xem lớp, nhắn, mở giờ tiếp', async () => {
+        await login('lecturer', gv);
+        for (const t of ['home', 'class', 'cases', 'conduct', 'notices']) { await go(`advisor?tab=${t}`); shot(`gv-${t}`); }
+        await go('advisor?tab=slots');
+        await page.fill('#od', day); await page.fill('#op', 'A5-201');
+        await page.click('#open .btn-primary');
+        await see('Đã mở 6 giờ'); shot('gv-slots');
+        await logout();
+        await page.waitForSelector('.login-wrap'); await wait(800);
+    });
+    await step('sinh viên: đăng nhập, đặt giờ gặp, tắt mở app vẫn còn đăng nhập', async () => {
+        await login('student', sv);
+        await go('support');
+        await page.fill('#sx', 'Em muốn xếp lịch học lại.');
+        await page.click('#book .btn-primary');
+        await see('Đã đặt giờ gặp');
+        await wait(600); shot('sv-dat-gio');
+        sh(`am force-stop ${PKG}`);
+        await start(); await useLocal();
+        await go('support'); await see('Đã hẹn gặp');
+        await logout();
+        await page.waitForSelector('.login-wrap'); await wait(800);
+    });
+    await step('nhà trường: báo cáo, tra cứu, theo dõi giảng viên', async () => {
+        await login('school', api.adminLogin());
+        for (const t of ['home', 'data', 'students', 'advisors', 'tickets', 'accounts', 'audit']) { await go(`school?tab=${t}`); shot(`truong-${t}`); }
+        await logout();
+        await page.waitForSelector('.login-wrap');
+    });
+    await step('mất mạng vẫn mở được và còn dữ liệu', async () => {
+        sh('cmd connectivity airplane-mode enable');
+        sh(`am force-stop ${PKG}`);
+        await start();
+        await go('grades');
+        assert.ok(await page.evaluate(async () => { const d = await import('/static/app/db.js'); return (await d.getAll('student_courses')).length; }) > 0, 'mất dữ liệu đã lưu');
+        await wait(500); shot('06-mat-mang');
+        sh('cmd connectivity airplane-mode disable');
+    });
+    await step('không có lỗi mã trong app', async () => assert.deepEqual(errors, []));
+    await step('app không bị dừng đột ngột', async () => assert.doesNotMatch(adb('logcat', '-d', '-b', 'crash').toString(), new RegExp(PKG)));
+    console.log(bad.length ? `Hỏng ${bad.length} mục: ${bad.join('; ')}` : 'Đạt tất cả');
+    process.exit(bad.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -23,6 +23,13 @@
         navigator.share = async ({ title = '', text = '', url = '' }) => { native.share(title, [text, url].filter(Boolean).join('\n')); };
     }
 
+    // Nút quay lại của điện thoại hỏi ở đây trước: đang mở hộp thoại thì chỉ đóng hộp thoại.
+    window.UedBack = () => {
+        if (!document.querySelector('#activeModal')) return false;
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        return true;
+    };
+
     const plugin = window.capacitorLocalNotifications?.LocalNotifications;
     if (!plugin || !window.Capacitor?.isNativePlatform?.()) return;
     plugin.addListener('localNotificationActionPerformed', ({ notification }) => {
