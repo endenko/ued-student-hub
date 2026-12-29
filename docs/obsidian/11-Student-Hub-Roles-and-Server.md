@@ -109,3 +109,13 @@ Quyền "Chuông báo và lời nhắc" mặc định tắt. Plugin thông báo 
 - Bản PDF: `BASE=... OUT=thư-mục node scripts/make-guide-pdf.js`.
 - Đổi `VERSION` trong `static/app/version.js` mỗi lần phát hành. App Android so số này với `/api/hub/status` để báo có bản mới, nên phát hành APK trước, đưa máy chủ lên sau.
 - Ô "Lịch hôm nay": `static/app/hub/widget.js` ghi lịch 14 ngày, `TodayWidget.java` tự chọn ngày để vẽ.
+
+## Công cụ học tập thêm ngày 30/12/2026
+
+- Chỉ chạy trên máy sinh viên, không gửi gì lên máy chủ. IndexedDB bản 7 thêm `course_notes`, `practice_logs`, `expenses`.
+- `hub/free-slots.js` tính giờ rảnh (giờ học, giờ thi, giờ bận riêng, việc đã hẹn có `endTime`), dùng chung cho `review-plan.js` và `free-time.js`.
+- Buổi ôn là một `reminders` có `category: 'review'`, `examRefId`, `endTime`. Xếp lại chỉ thay các buổi chưa xong.
+- Liên kết giờ rảnh `#free?n=&s=&b=` chỉ chứa tên tự đặt và 28 ngày bận hay rảnh, mỗi ô 30 phút.
+- `hub/srs.js` hẹn ngày ôn thẻ: 1, 3, 8, 20, 50 ngày.
+- Sổ thực tập là bản tự ghi, chưa có mẫu của khoa. Có mẫu thì sửa `practicePaper`.
+- Thử bằng `tests/browser_tools.js`.

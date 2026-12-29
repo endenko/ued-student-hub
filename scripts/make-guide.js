@@ -110,7 +110,7 @@ async function save(page, file, wide) {
         }
     };
     const [st, le, sc] = roles.map((r) => r.topics);
-    await Promise.all([shoot(st.slice(0, 10)), shoot(st.slice(10)), shoot(le), shoot(sc)]);
+    await Promise.all([shoot(st.slice(0, 12)), shoot(st.slice(12)), shoot(le), shoot(sc)]);
     await browser.close();
     const topics = (list) => list.map(({ pics, ...t }) => ({ ...t, pics: pics.map((p) => ({ src: p.src, w: p.w, h: p.px, steps: p.steps.map(([text]) => text) })) }));
     fs.writeFileSync(jsonFile, `${JSON.stringify({ roles: roles.map((r) => ({ ...r, topics: topics(r.topics) })), log }, null, 1)}\n`);

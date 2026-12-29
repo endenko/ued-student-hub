@@ -4,7 +4,7 @@
  * Zero account required; migrates legacy localStorage keys safely without destroying them.
  */
 const DB_NAME = 'ued_calculate_db';
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 
 import { currentWeekNumber, vnDayFromDate } from './calc-engine.js';
 import { localIso } from './hub/agenda.js';
@@ -30,6 +30,9 @@ export const STORES = [
     'risk_alerts',
     'procedure_progress',
     'hub_requests',
+    'course_notes',
+    'practice_logs',
+    'expenses',
 ];
 
 const KEY_PATHS = {
@@ -53,6 +56,9 @@ const KEY_PATHS = {
     risk_alerts: 'alertId',
     procedure_progress: 'procedureId',
     hub_requests: 'requestId',
+    course_notes: 'noteId',
+    practice_logs: 'logId',
+    expenses: 'expenseId',
 };
 
 let dbPromise = null;
@@ -97,8 +103,15 @@ export function openDB() {
             mk('risk_alerts', 'alertId');
             mk('procedure_progress', 'procedureId');
             mk('hub_requests', 'requestId', [['kind', 'kind']]);
+            mk('course_notes', 'noteId', [['courseKey', 'courseKey']]);
+            mk('practice_logs', 'logId');
+            mk('expenses', 'expenseId', [['date', 'date']]);
         };
-        req.onsuccess = () => resolve(req.result);
+        req.onsuccess = () => {
+            // Thẻ trình duyệt khác mở bản mới hơn: nhường để bản đó nâng cấp được dữ liệu.
+            req.result.onversionchange = () => { req.result.close(); dbPromise = null; };
+            resolve(req.result);
+        };
         req.onerror = () => reject(req.error);
     });
     return dbPromise;
@@ -624,6 +637,26 @@ export async function loadDemoData() {
         { reminderId: 'demo_r3', title: 'Đóng học phí học kỳ này', description: 'Kiểm tra biên lai trên cổng sinh viên', subject: '', category: 'tuition', dueDate: `${addDays(10)}T17:00`, priority: 'high', isCompleted: false, notificationSettings: { leads: ['3d', '1d'] } },
     ], true);
 
+    const cs = { courseKey: '31241022', courseName: 'Cấu trúc dữ liệu và giải thuật' };
+    await bulkPut('course_notes', [
+        { noteId: 'demo_n1', ...cs, kind: 'note', date: addDays(-7), text: 'Cây nhị phân tìm kiếm: thêm, xóa, duyệt giữa.\nBài về nhà: cài đặt xóa nút có hai con.', photo: '' },
+        { noteId: 'demo_n2', ...cs, kind: 'note', date: addDays(-1), text: 'Hỏi lại thầy: khi nào cần cân bằng cây?', photo: '' },
+        { noteId: 'demo_n3', ...cs, kind: 'link', text: 'Đề cương môn học', url: 'https://ued.udn.vn/' },
+    ], true);
+    await bulkPut('flashcards', [
+        { cardId: 'demo_f1', ...cs, front: 'Độ phức tạp tìm kiếm nhị phân?', back: 'O(log n), mảng phải được sắp xếp', mastered: false, reviewCount: 0 },
+        { cardId: 'demo_f2', ...cs, front: 'Duyệt giữa cây tìm kiếm cho kết quả gì?', back: 'Dãy khóa tăng dần', mastered: false, reviewCount: 0 },
+        { cardId: 'demo_f3', ...cs, front: 'Ngăn xếp lấy phần tử theo thứ tự nào?', back: 'Vào sau ra trước', mastered: false, reviewCount: 0 },
+    ], true);
+    await bulkPut('practice_logs', [
+        { logId: 'demo_p1', kind: 'observe', date: addDays(-9), title: 'Tin học 10: Kiểu dữ liệu danh sách', cls: '10A3', periods: 2, teacher: 'Cô Hạnh', good: 'Cô vào bài bằng ví dụ điểm danh lớp, học sinh hiểu ngay vì sao cần danh sách.', fix: '' },
+        { logId: 'demo_p2', kind: 'rehearse', date: addDays(-4), title: 'Tập giảng câu lệnh rẽ nhánh', cls: '', periods: 1, teacher: '', good: 'Dùng sơ đồ khối giúp nói gọn hơn.', fix: 'Nói nhanh ở phần đầu, bảng viết còn nhỏ.' },
+        { logId: 'demo_p3', kind: 'teach', date: addDays(-1), title: 'Tin học 10: Câu lệnh rẽ nhánh', cls: '10A3', periods: 1, teacher: 'Cô Hạnh', good: 'Học sinh làm được bài tập cuối giờ.', fix: 'Chừa thêm 5 phút để củng cố.' },
+    ], true);
+    // Khoản chi mẫu chỉ rơi vào tháng này để số còn lại luôn hợp lý.
+    const spend = [['food', 35000, 'Cơm trưa'], ['move', 50000, 'Đổ xăng'], ['study', 42000, 'In tài liệu'], ['food', 28000, 'Bún bò'], ['fun', 75000, 'Xem phim'], ['rent', 1300000, 'Tiền trọ']];
+    await bulkPut('expenses', spend.map(([cat, amount, note], i) => ({ expenseId: `demo_m${i}`, date: addDays(-Math.min(i, now.getDate() - 1)), amount, kind: 'out', cat, note })), true);
+
     emitChange('*', 'loadDemo');
 }
 
@@ -631,7 +664,7 @@ export async function loadDemoData() {
 export async function clearDemoData() {
     const settings = await getSettings();
     const before = settings.demo;
-    for (const [store, key] of [['student_courses', 'recordId'], ['timetables', 'timetableId'], ['examinations', 'examId'], ['reminders', 'reminderId']]) {
+    for (const [store, key] of [['student_courses', 'recordId'], ['timetables', 'timetableId'], ['examinations', 'examId'], ['reminders', 'reminderId'], ['course_notes', 'noteId'], ['practice_logs', 'logId'], ['expenses', 'expenseId'], ['flashcards', 'cardId']]) {
         for (const row of await getAll(store)) if (/^demo_/.test(row[key])) await deleteItem(store, row[key], true);
     }
     if (before) {

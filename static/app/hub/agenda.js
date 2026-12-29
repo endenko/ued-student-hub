@@ -82,8 +82,8 @@ export function buildAgenda({ classes = [], exams = [], reminders = [], sem = nu
             place: e.classroom || '', note: [e.examType, e.examMethod, e.sbd && `SBD ${e.sbd}`].filter(Boolean).join(', '), raw: e,
         })),
         ...reminders.filter((r) => r.dueDate && !r.isCompleted).map((r) => ({
-            kind: 'task', id: r.reminderId, date: r.dueDate.slice(0, 10), time: r.dueDate.slice(11, 16), end: '', title: r.title,
-            place: '', note: r.subject || '', raw: r,
+            kind: 'task', id: r.reminderId, date: r.dueDate.slice(0, 10), time: r.dueDate.slice(11, 16), end: r.endTime || '', title: r.title,
+            place: '', note: r.subject && !r.title.includes(r.subject) ? r.subject : '', raw: r,
         })),
     ];
     const isPast = (x) => { const d = daysUntil(x.date, now); return d < 0 || (d === 0 && x.time !== '' && (toMinutes(x.end || x.time) ?? 1440) <= nowMin); };

@@ -1,6 +1,8 @@
 /**
  * UED Calculate Academic Reminder & Deadline Manager (Nhắc nhở học tập)
  */
+import { toMinutes } from '../calc-engine.js';
+import { clock } from '../hub/free-slots.js';
 import { deleteItem, getAll, putItem, uid } from '../db.js';
 import { addDays, localIso, vnDate } from '../hub/agenda.js';
 import { closeModal, confirmDialog, esc, formatCountdown, icon, openModal, renderIcons, toast } from '../ui.js';
@@ -13,6 +15,7 @@ const CATEGORIES = [
     ['final', 'Thi cuối kỳ'],
     ['registration', 'Đăng ký học phần'],
     ['tuition', 'Đóng học phí'],
+    ['review', 'Buổi ôn thi'],
     ['personal', 'Việc cá nhân'],
 ];
 
@@ -72,13 +75,17 @@ export async function renderReminders(container, navigate, params = {}) {
                 }
                 root.querySelector('#remForm').onsubmit = async (ev) => {
                     ev.preventDefault();
+                    // Việc có giờ kết thúc (buổi ôn, họp nhóm): đổi giờ bắt đầu thì giữ nguyên độ dài.
+                    const due = root.querySelector('#rfDue').value;
+                    const len = item.endTime ? toMinutes(item.endTime) - toMinutes(item.dueDate.slice(11, 16)) : 0;
                     await putItem('reminders', {
                         ...item,
+                        ...(len > 0 ? { endTime: clock(Math.min(1439, toMinutes(due.slice(11, 16)) + len)) } : {}),
                         reminderId: existing ? existing.reminderId : uid('rm'),
                         title: root.querySelector('#rfTitle').value.trim(),
                         category: root.querySelector('#rfCat').value,
                         priority: root.querySelector('#rfPrio').value,
-                        dueDate: root.querySelector('#rfDue').value,
+                        dueDate: due,
                         subject: root.querySelector('#rfSub').value.trim(),
                         description: root.querySelector('#rfDesc').value.trim(),
                     });

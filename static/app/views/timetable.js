@@ -3,6 +3,7 @@
  * Matches Screenshot 2: Dotted blue hero with interactive week-bar strip,
  * strict individual studyWeeks filtering, conflict detection, and ICS export.
  */
+import { courseKey } from '../hub/courses.js';
 import { deleteItem, getAll, getCurrentSemester, putItem, uid } from '../db.js';
 import { decodeUedRoom } from '../ued-campus.js';
 import {
@@ -358,6 +359,7 @@ export async function renderTimetable(container, navigate, params = {}) {
                         <button class="btn btn-danger btn-sm" id="btnQuickDel">${icon('trash-2')} Xóa</button>
                         <div class="row" style="gap:6px;">
                             ${cl.classroom ? `<button class="btn btn-soft btn-sm" id="btnQuickMap">${icon('map-pin')} Bản đồ UED</button>` : ''}
+                            <button class="btn btn-soft btn-sm" id="btnQuickBook">${icon('notebook')} Sổ môn học</button>
                             <button class="btn btn-soft btn-sm" id="btnQuickAtt">${icon('user-check')} Chuyên cần</button>
                             <button class="btn btn-primary btn-sm" id="btnQuickEdit">${icon('pencil')} Chỉnh sửa</button>
                         </div>
@@ -367,6 +369,7 @@ export async function renderTimetable(container, navigate, params = {}) {
             onMount: (root) => {
                 const mapBtn = root.querySelector('#btnQuickMap');
                 if (mapBtn) mapBtn.onclick = () => { closeModal(); navigate('campus', { room: cl.classroom }); };
+                root.querySelector('#btnQuickBook').onclick = () => { closeModal(); navigate('courses', { c: courseKey(cl) }); };
                 root.querySelector('#btnQuickAtt').onclick = () => {
                     closeModal();
                     navigate('study', { tab: 'attendance', courseCode: cl.courseCode || (cl.courseName || '').toLowerCase() });

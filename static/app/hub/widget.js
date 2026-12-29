@@ -10,6 +10,6 @@ export async function syncWidget() {
     const { days } = buildAgenda({ classes, exams, reminders, sem, span: 14 });
     window.UedNative.setWidget(JSON.stringify(days.map((d) => ({
         date: d.date,
-        items: d.items.map((x) => ({ time: x.time, end: x.end || x.time, title: x.kind === 'exam' ? `Thi: ${x.title}` : x.kind === 'task' ? `Hạn: ${x.title}` : x.title, place: [x.place && `Phòng ${x.place}`, x.end && `đến ${x.end}`].filter(Boolean).join(', ') || x.note })),
+        items: d.items.map((x) => ({ time: x.time, end: x.end || x.time, title: x.kind === 'exam' ? `Thi: ${x.title}` : x.kind === 'task' && !x.end ? `Hạn: ${x.title}` : x.title, place: [x.place && `Phòng ${x.place}`, x.end && `đến ${x.end}`].filter(Boolean).join(', ') || x.note })),
     }))));
 }

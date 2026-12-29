@@ -52,6 +52,13 @@ const student = [
             ['Bấm **Cần đạt** để biết phải thi mấy điểm.', '[data-need]'],
             ['Thi hoặc nộp xong thì chạm vào ô tròn để đánh dấu.', '[data-toggle-ex]'],
         ] }] },
+    { id: 'so-mon', title: 'Sổ môn học', route: 'courses', icon: 'notebook', why: 'Mỗi môn một trang: buổi tới, số tiết vắng, lịch thi, hạn nộp, ghi chú và tài liệu.', pics: [
+        { at: 'courses?c=31241022', h: 900, steps: [
+            ['Vào **Sổ môn học**, chọn một môn. Bốn ô đầu cho biết buổi tới, vắng, ngày thi và giờ đã tự học, chạm để mở.', 'main .kpi-pair'],
+            ['Tính điểm thi cần đạt, xếp lịch ôn hoặc ôn thẻ nhớ của môn.', 'main [data-go=targets]'],
+            ['Sau mỗi buổi, bấm **Ghi chú** để viết ý chính hoặc chụp bảng.', '#nNew'],
+            ['Ghi chú xếp theo ngày, bấm **Sửa** để thêm hoặc xóa.', '.cr-note'],
+        ] }], tips: ['Kéo xuống để thêm hạn nộp, lưu liên kết tài liệu và cách liên hệ giảng viên.', 'Trong Lịch học, chạm vào buổi học rồi bấm **Sổ môn học** cũng tới đây.'] },
     { id: 'bang-diem', title: 'Nhập và xem bảng điểm', route: 'grades', icon: 'graduation-cap', why: 'App tính điểm học kỳ và điểm tích lũy theo quy chế của Trường.', pics: [
         { at: 'grades?add=import', h: 700, act: fill({ '#impText': TABLE }), steps: [
             ['Vào **Bảng điểm**, bấm **Nhập điểm**, chọn **Dán bảng**. Chép bảng điểm trên QLHT rồi dán vào đây.', '#impText'],
@@ -143,11 +150,45 @@ const student = [
         'Máy không hỏi: giữ ngón tay trên chỗ trống của màn hình chính, chọn **Tiện ích**, tìm **Student Hub** rồi kéo ra.',
         'Chạm vào ô lịch để mở app.',
     ], tips: ['Ô này hiện ba việc sắp tới, hết việc hôm nay thì chuyển sang ngày kế tiếp. Máy làm mới khoảng nửa giờ một lần.', 'App ghi sẵn lịch cho 14 ngày. Lâu không mở app thì mở một lần để cập nhật.'] },
-    { id: 'tu-hoc', title: 'Tự học, chuyên cần, thẻ nhớ', route: 'study', icon: 'timer', why: 'Bấm giờ học, đếm số tiết đã vắng, ôn bằng thẻ nhớ, dự toán học phí.', pics: [
+    { id: 'tu-hoc', title: 'Tự học, chuyên cần, học phí', route: 'study', also: ['study/pomodoro', 'study/attendance', 'study/tuition'], icon: 'timer', why: 'Bấm giờ học, đếm số tiết đã vắng, dự toán học phí.', pics: [
         { at: 'study?tab=attendance', h: 700, steps: [
             ['Chọn công cụ ở hàng này. Vuốt ngang để thấy hết.', '[data-tab=attendance]'],
             ['Nghỉ buổi nào thì bấm **Vắng 1 buổi**. App báo khi gần chạm mức tối đa.', '[data-abs-quick]'],
         ] }] },
+    { id: 'on-thi', title: 'Kế hoạch ôn thi', route: 'study', tab: 'exam_prep', icon: 'sparkles', why: 'App chia buổi ôn vào giờ bạn rảnh, môn thi trước được ôn trước.', pics: [
+        { at: 'study?tab=exam_prep', h: 980, steps: [
+            ['Đặt số giờ muốn ôn cho từng môn. Môn nào không cần thì để 0.', '[data-hours]'],
+            ['Chọn buổi trong ngày bạn học được.', '.rv-set .row'],
+            ['Có giờ làm thêm hay câu lạc bộ thì khai ở **Giờ bận riêng** để app tránh ra.', '#rvBusy'],
+            ['Bấm **Xếp lịch ôn**.', '#rvPlan'],
+        ] }, { at: 'study?tab=exam_prep', h: 640, top: '#rvList', act: async (p) => { await p.click('#rvPlan'); await p.waitForSelector('#rvList [data-done]'); }, steps: [
+            ['Ôn xong buổi nào thì chạm ô vuông. Số giờ đã ôn được trừ vào lần xếp sau.', '#rvList [data-done]'],
+        ] }], tips: ['Lỡ vài buổi thì bấm **Xếp lại**, app chia phần còn thiếu vào những ngày còn lại.', 'Buổi ôn hiện trong Tổng quan và được nhắc trước 30 phút nếu đã bật nhắc.'] },
+    { id: 'the-nho', title: 'Thẻ nhớ tự nhắc ôn', route: 'study', tab: 'flashcards', icon: 'layers', why: 'Thẻ đã nhớ thì lâu mới hỏi lại, thẻ quên thì hỏi lại ngay.', pics: [
+        { at: 'study?tab=flashcards', h: 940, act: async (p) => { await p.click('#fcFlipBox'); await p.waitForSelector('#btnFcKnow'); }, steps: [
+            ['Đọc câu hỏi, tự trả lời rồi chạm vào thẻ để xem đáp án.', '#fcFlipBox'],
+            ['Chưa nhớ thì thẻ quay lại trong hôm nay.', '#btnFcAgain'],
+            ['Nhớ thì thẻ hẹn sau 1 ngày, rồi 3, 8, 20 ngày. Rất dễ thì hẹn xa hơn.', '#btnFcKnow'],
+        ] }], tips: ['Bấm **Nhập nhanh nhiều thẻ** để dán cả danh sách từ vựng, định nghĩa.'] },
+    { id: 'gio-ranh', title: 'Tìm giờ rảnh chung', route: 'free', icon: 'users-round', why: 'So lịch của cả nhóm để chọn giờ họp hoặc học chung.', pics: [
+        { at: 'free', h: 900, steps: [
+            ['Bấm **Gửi giờ rảnh của tôi**, gửi liên kết vào nhóm Zalo hoặc cho bạn quét mã.', '#frShare'],
+            ['Bạn bè gửi lại liên kết của họ. Chạm vào liên kết, hoặc dán vào đây.', '#frAdd'],
+            ['Phần xanh là lúc mọi người cùng rảnh. Chạm vào một khung giờ để đặt lịch họp.', '[data-pick]'],
+        ] }], tips: ['Liên kết chỉ có tên bạn đặt và giờ bận hay rảnh, không có tên môn, phòng hay điểm.', 'Lịch của bạn bè dùng được bốn tuần, sau đó nhờ họ gửi lại.'] },
+    { id: 'thuc-tap', title: 'Sổ thực tập sư phạm', route: 'practice', icon: 'presentation', why: 'Ghi từng buổi dự giờ, tập giảng, lên lớp, chủ nhiệm để cuối đợt viết báo cáo.', pics: [
+        { at: 'practice', h: 820, steps: [
+            ['Bấm **Ghi một buổi**, viết điều học được và điều cần sửa.', '#pNew'],
+            ['Nhập trường, giáo viên hướng dẫn và số tiết khoa yêu cầu.', '#pSet'],
+            ['Bốn ô này đếm số tiết đã làm.', 'main .kpi-pair'],
+            ['In hoặc lưu PDF cả sổ.', '#pPrint'],
+        ] }], tips: ['Đây là bản tự ghi, không thay mẫu báo cáo của khoa.', 'Đừng ghi họ tên học sinh.'] },
+    { id: 'chi-tieu', title: 'Sổ chi tiêu', route: 'money', icon: 'wallet', why: 'Biết tháng này còn bao nhiêu và mỗi ngày nên chi dưới mức nào.', pics: [
+        { at: 'money', h: 860, steps: [
+            ['Đặt mức chi cho mỗi tháng.', '#mBudget'],
+            ['Gõ số tiền. 25k là 25.000 đ, 1tr2 là 1.200.000 đ.', '#mForm [name=amount]'],
+            ['Chọn khoản rồi bấm **Ghi**. Tiền nhà gửi thì chọn **Tiền nhận được**.', '#mForm .btn'],
+        ] }], tips: ['Sổ này chỉ nằm trên máy bạn.'] },
     { id: 'phong-hoc', title: 'Tìm phòng học', route: 'campus', icon: 'map-pin', why: 'Gõ mã phòng để biết khu, tầng và lối đi.', pics: [
         { at: 'campus?room=A5-201', h: 820, steps: [
             ['Gõ mã phòng như trên lịch, ví dụ A5-201.', '#campusRoomInput'],
@@ -285,6 +326,7 @@ const school = [
 
 /** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
 const log = [
+    { date: '2026-12-30', title: 'Sáu công cụ mới cho sinh viên', items: ['Sổ môn học: mỗi môn một trang gom lịch, vắng, thi, hạn nộp, ghi chú, ảnh bảng và tài liệu.', 'Kế hoạch ôn thi tự chia buổi vào giờ rảnh, lỡ buổi thì xếp lại.', 'Thẻ nhớ tự hẹn ngày ôn lại.', 'Giờ rảnh chung: gửi liên kết cho bạn, app tìm giờ cả nhóm cùng rảnh.', 'Sổ thực tập sư phạm, in được thành nhật ký.', 'Sổ chi tiêu theo tháng.'] },
     { date: '2026-12-30', title: 'Hướng dẫn có hình', items: ['Thêm trang Hướng dẫn này cho cả ba vai trò và nút dấu hỏi mở đúng bài của trang đang xem.', 'App báo khi có bản cài mới.', 'Thêm ô Lịch hôm nay cho màn hình chính Android.', 'Sinh viên mẫu luôn có lịch đúng ngày hôm nay.', 'Tìm nhanh của giảng viên và Nhà trường chỉ hiện mục của mình.'] },
     { date: '2026-12-29', title: 'Bản cài Android đầu tiên và kiểm tra với QLHT', items: ['Có tệp APK, chạy được khi không có mạng.', 'Sửa cách tính cho khớp QLHT: tín chỉ điều kiện, học kỳ đang học dở, ngày bắt đầu tuần 1.', 'Đọc ảnh ngay trên điện thoại.', 'Bốn bước bắt đầu cho máy mới, xem thử bằng dữ liệu mẫu, nhắc sao lưu.', 'Sửa lỗi bật nhắc giờ làm điện thoại tự mở trang Cài đặt.', 'Giảng viên: nhắn nhiều sinh viên, giao việc có hạn, mở giờ tiếp, in biên bản.', 'Nhà trường: tra cứu toàn trường, theo dõi giảng viên, so sánh qua các học kỳ.'] },
     { date: '2026-12-28', title: 'Ba vai trò và trang sinh viên mới', items: ['Tài khoản riêng cho sinh viên, giảng viên, Nhà trường.', 'Làm lại Tổng quan, lịch học, lịch thi, bảng điểm, trợ lý hỏi đáp, xếp tín chỉ.', 'Chịu được khoảng 1000 người dùng cùng lúc trong bài thử tải.'] },

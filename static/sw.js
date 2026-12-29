@@ -1,11 +1,11 @@
 /* UED Calculate Service Worker v3 — offline-first app shell + deduplicated local reminders */
-const CACHE = 'ued-calculate-static-v31';
+const CACHE = 'ued-calculate-static-v32';
 const PRECACHE = [
     '/',
     '/offline.html',
     '/manifest.webmanifest',
-    '/static/css/ued-calculate.css?v=kt8',
-    '/static/css/portal.css?v=kt8',
+    '/static/css/ued-calculate.css?v=kt9',
+    '/static/css/portal.css?v=kt9',
     '/static/app/device.js',
     '/static/app/db.js',
     '/static/app/calc-engine.js',
@@ -30,7 +30,7 @@ const PRECACHE = [
     '/static/app/views/settings.js',
     '/static/campus.webp',
     '/static/app/views/student.js?v=hub1',
-    '/static/app/main.js?v=kt8',
+    '/static/app/main.js?v=kt9',
     '/static/app/hub/data.js',
     '/static/app/hub/agenda.js',
     '/static/app/hub/agenda-view.js',
@@ -71,6 +71,14 @@ const PRECACHE = [
     '/static/app/version.js',
     '/static/app/hub/update.js',
     '/static/app/hub/widget.js',
+    '/static/app/hub/srs.js',
+    '/static/app/hub/free-slots.js',
+    '/static/app/hub/review-plan.js',
+    '/static/app/hub/busy.js',
+    '/static/app/hub/free-time.js',
+    '/static/app/hub/courses.js',
+    '/static/app/hub/practice.js',
+    '/static/app/hub/money.js',
     '/static/app/views/guide.js',
     '/static/vendor/chart.umd.min.js',
     '/static/vendor/lucide.min.js',

@@ -13,13 +13,14 @@ import { assessRisk } from '../hub/risk-engine.js';
 import { initials, signedStudent } from '../hub/session.js';
 import { buildAgenda, classesOn, dayTitle, fromIso, lastClassWeek, localIso, nextClass, vnDate } from '../hub/agenda.js';
 import { agendaDay, agendaRow, markClashes } from '../hub/agenda-view.js';
+import { isDue } from '../hub/srs.js';
 import { latestNotice } from '../hub/support.js';
 import { backupStrip, bindStart, demoStrip, startCard, startSteps, wantsBackup } from '../hub/start.js';
 
 let miniChart = null;
 
 export async function renderDashboard(container, navigate) {
-    const [profile, sem, settings, courses, classesAll, examsAll, reminders, studySessions, attLogs] = await Promise.all([
+    const [profile, sem, settings, courses, classesAll, examsAll, reminders, studySessions, attLogs, cards] = await Promise.all([
         getProfile(),
         getCurrentSemester(),
         getSettings(),
@@ -29,9 +30,11 @@ export async function renderDashboard(container, navigate) {
         getAll('reminders'),
         getAll('study_sessions'),
         getAll('attendance_logs'),
+        getAll('flashcards'),
     ]);
 
     const todayIso = localIso();
+    const dueCards = cards.filter((c) => isDue(c, todayIso)).length;
     const todayStudyMins = (studySessions || [])
         .filter((s) => s.completedAt && localIso(new Date(s.completedAt)) === todayIso)
         .reduce((acc, s) => acc + (Number(s.durationMin) || 0), 0);
@@ -186,6 +189,8 @@ export async function renderDashboard(container, navigate) {
                 <button class="quick-btn" data-nav="warnings"><span class="quick-icon ${urgent.length ? 'red' : 'green'}">${icon('shield-alert')}</span>Cảnh báo học vụ${urgent.length ? ` (${urgent.length})` : ''}</button>
                 <button class="quick-btn" data-nav="planner"><span class="quick-icon yellow">${icon('sliders-horizontal')}</span>Xếp tín chỉ</button>
                 <button class="quick-btn" data-nav="assistant"><span class="quick-icon">${icon('message-circle')}</span>Hỏi trợ lý</button>
+                <button class="quick-btn" data-nav="courses"><span class="quick-icon">${icon('notebook')}</span>Sổ môn học</button>
+                ${dueCards ? `<button class="quick-btn" data-nav="study" data-study-tab="flashcards"><span class="quick-icon yellow">${icon('layers')}</span>Ôn ${dueCards} thẻ nhớ</button>` : `<button class="quick-btn" data-nav="free"><span class="quick-icon green">${icon('users-round')}</span>Giờ rảnh chung</button>`}
                 <button class="quick-btn" data-nav="study"><span class="quick-icon orange">${icon('timer')}</span>Tự học${todayStudyMins > 0 ? ` (${todayStudyMins} phút)` : ''}</button>
                 <button class="quick-btn" data-nav="procedures"><span class="quick-icon orange">${icon('file-text')}</span>Thủ tục, mẫu đơn</button>
             </div>
@@ -197,6 +202,9 @@ export async function renderDashboard(container, navigate) {
                     <button class="quick-btn" data-nav="ocr" data-ocr="transcript"><span class="quick-icon green">${icon('scan-line')}</span>Chụp bảng điểm</button>
                     <button class="quick-btn" data-nav="grades" data-add="course"><span class="quick-icon green">${icon('plus-circle')}</span>Thêm môn học</button>
                     <button class="quick-btn" data-nav="exams" data-add="exam"><span class="quick-icon red">${icon('calendar-check')}</span>Thêm lịch thi</button>
+                    ${dueCards ? `<button class="quick-btn" data-nav="free"><span class="quick-icon green">${icon('users-round')}</span>Giờ rảnh chung</button>` : ''}
+                    <button class="quick-btn" data-nav="practice"><span class="quick-icon">${icon('presentation')}</span>Sổ thực tập</button>
+                    <button class="quick-btn" data-nav="money"><span class="quick-icon yellow">${icon('wallet')}</span>Sổ chi tiêu</button>
                     <button class="quick-btn" data-nav="simulator"><span class="quick-icon">${icon('calculator')}</span>Tính điểm dự kiến</button>
                     <button class="quick-btn" data-nav="roadmap"><span class="quick-icon">${icon('map')}</span>Tiến độ học tập</button>
                     <button class="quick-btn" data-nav="conduct"><span class="quick-icon green">${icon('clipboard-check')}</span>Điểm rèn luyện</button>

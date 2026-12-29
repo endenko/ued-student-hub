@@ -150,6 +150,30 @@
      ]
     },
     {
+     "id": "so-mon",
+     "title": "Sổ môn học",
+     "route": "courses",
+     "icon": "notebook",
+     "why": "Mỗi môn một trang: buổi tới, số tiết vắng, lịch thi, hạn nộp, ghi chú và tài liệu.",
+     "tips": [
+      "Kéo xuống để thêm hạn nộp, lưu liên kết tài liệu và cách liên hệ giảng viên.",
+      "Trong Lịch học, chạm vào buổi học rồi bấm **Sổ môn học** cũng tới đây."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/so-mon-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Vào **Sổ môn học**, chọn một môn. Bốn ô đầu cho biết buổi tới, vắng, ngày thi và giờ đã tự học, chạm để mở.",
+        "Tính điểm thi cần đạt, xếp lịch ôn hoặc ôn thẻ nhớ của môn.",
+        "Sau mỗi buổi, bấm **Ghi chú** để viết ý chính hoặc chụp bảng.",
+        "Ghi chú xếp theo ngày, bấm **Sửa** để thêm hoặc xóa."
+       ]
+      }
+     ]
+    },
+    {
      "id": "bang-diem",
      "title": "Nhập và xem bảng điểm",
      "route": "grades",
@@ -459,10 +483,15 @@
     },
     {
      "id": "tu-hoc",
-     "title": "Tự học, chuyên cần, thẻ nhớ",
+     "title": "Tự học, chuyên cần, học phí",
      "route": "study",
+     "also": [
+      "study/pomodoro",
+      "study/attendance",
+      "study/tuition"
+     ],
      "icon": "timer",
-     "why": "Bấm giờ học, đếm số tiết đã vắng, ôn bằng thẻ nhớ, dự toán học phí.",
+     "why": "Bấm giờ học, đếm số tiết đã vắng, dự toán học phí.",
      "pics": [
       {
        "src": "/static/help/tu-hoc-1.webp",
@@ -471,6 +500,131 @@
        "steps": [
         "Chọn công cụ ở hàng này. Vuốt ngang để thấy hết.",
         "Nghỉ buổi nào thì bấm **Vắng 1 buổi**. App báo khi gần chạm mức tối đa."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "on-thi",
+     "title": "Kế hoạch ôn thi",
+     "route": "study",
+     "tab": "exam_prep",
+     "icon": "sparkles",
+     "why": "App chia buổi ôn vào giờ bạn rảnh, môn thi trước được ôn trước.",
+     "tips": [
+      "Lỡ vài buổi thì bấm **Xếp lại**, app chia phần còn thiếu vào những ngày còn lại.",
+      "Buổi ôn hiện trong Tổng quan và được nhắc trước 30 phút nếu đã bật nhắc."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/on-thi-1.webp",
+       "w": 600,
+       "h": 1508,
+       "steps": [
+        "Đặt số giờ muốn ôn cho từng môn. Môn nào không cần thì để 0.",
+        "Chọn buổi trong ngày bạn học được.",
+        "Có giờ làm thêm hay câu lạc bộ thì khai ở **Giờ bận riêng** để app tránh ra.",
+        "Bấm **Xếp lịch ôn**."
+       ]
+      },
+      {
+       "src": "/static/help/on-thi-2.webp",
+       "w": 600,
+       "h": 985,
+       "steps": [
+        "Ôn xong buổi nào thì chạm ô vuông. Số giờ đã ôn được trừ vào lần xếp sau."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "the-nho",
+     "title": "Thẻ nhớ tự nhắc ôn",
+     "route": "study",
+     "tab": "flashcards",
+     "icon": "layers",
+     "why": "Thẻ đã nhớ thì lâu mới hỏi lại, thẻ quên thì hỏi lại ngay.",
+     "tips": [
+      "Bấm **Nhập nhanh nhiều thẻ** để dán cả danh sách từ vựng, định nghĩa."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/the-nho-1.webp",
+       "w": 600,
+       "h": 1446,
+       "steps": [
+        "Đọc câu hỏi, tự trả lời rồi chạm vào thẻ để xem đáp án.",
+        "Chưa nhớ thì thẻ quay lại trong hôm nay.",
+        "Nhớ thì thẻ hẹn sau 1 ngày, rồi 3, 8, 20 ngày. Rất dễ thì hẹn xa hơn."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gio-ranh",
+     "title": "Tìm giờ rảnh chung",
+     "route": "free",
+     "icon": "users-round",
+     "why": "So lịch của cả nhóm để chọn giờ họp hoặc học chung.",
+     "tips": [
+      "Liên kết chỉ có tên bạn đặt và giờ bận hay rảnh, không có tên môn, phòng hay điểm.",
+      "Lịch của bạn bè dùng được bốn tuần, sau đó nhờ họ gửi lại."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gio-ranh-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Bấm **Gửi giờ rảnh của tôi**, gửi liên kết vào nhóm Zalo hoặc cho bạn quét mã.",
+        "Bạn bè gửi lại liên kết của họ. Chạm vào liên kết, hoặc dán vào đây.",
+        "Phần xanh là lúc mọi người cùng rảnh. Chạm vào một khung giờ để đặt lịch họp."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "thuc-tap",
+     "title": "Sổ thực tập sư phạm",
+     "route": "practice",
+     "icon": "presentation",
+     "why": "Ghi từng buổi dự giờ, tập giảng, lên lớp, chủ nhiệm để cuối đợt viết báo cáo.",
+     "tips": [
+      "Đây là bản tự ghi, không thay mẫu báo cáo của khoa.",
+      "Đừng ghi họ tên học sinh."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/thuc-tap-1.webp",
+       "w": 600,
+       "h": 1262,
+       "steps": [
+        "Bấm **Ghi một buổi**, viết điều học được và điều cần sửa.",
+        "Nhập trường, giáo viên hướng dẫn và số tiết khoa yêu cầu.",
+        "Bốn ô này đếm số tiết đã làm.",
+        "In hoặc lưu PDF cả sổ."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "chi-tieu",
+     "title": "Sổ chi tiêu",
+     "route": "money",
+     "icon": "wallet",
+     "why": "Biết tháng này còn bao nhiêu và mỗi ngày nên chi dưới mức nào.",
+     "tips": [
+      "Sổ này chỉ nằm trên máy bạn."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/chi-tieu-1.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Đặt mức chi cho mỗi tháng.",
+        "Gõ số tiền. 25k là 25.000 đ, 1tr2 là 1.200.000 đ.",
+        "Chọn khoản rồi bấm **Ghi**. Tiền nhà gửi thì chọn **Tiền nhận được**."
        ]
       }
      ]
@@ -923,6 +1077,18 @@
   }
  ],
  "log": [
+  {
+   "date": "2026-12-30",
+   "title": "Sáu công cụ mới cho sinh viên",
+   "items": [
+    "Sổ môn học: mỗi môn một trang gom lịch, vắng, thi, hạn nộp, ghi chú, ảnh bảng và tài liệu.",
+    "Kế hoạch ôn thi tự chia buổi vào giờ rảnh, lỡ buổi thì xếp lại.",
+    "Thẻ nhớ tự hẹn ngày ôn lại.",
+    "Giờ rảnh chung: gửi liên kết cho bạn, app tìm giờ cả nhóm cùng rảnh.",
+    "Sổ thực tập sư phạm, in được thành nhật ký.",
+    "Sổ chi tiêu theo tháng."
+   ]
+  },
   {
    "date": "2026-12-30",
    "title": "Hướng dẫn có hình",

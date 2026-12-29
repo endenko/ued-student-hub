@@ -1638,7 +1638,7 @@ button.plan-course:hover strong { color: var(--accent-text); }
 .ag-overdue h3 { color: var(--red-text); }
 .ag-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 8px; margin: 0 -8px; width: calc(100% + 16px); border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ag-row:hover { background: var(--muted); }
-.ag-row.past { opacity: .55; }
+.ag-row.past { opacity: .78; }
 .ag-time { width: 46px; flex-shrink: 0; font-weight: 700; font-size: 14px; }
 .ag-icon { width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center; border-radius: 11px; background: var(--blue-light); color: var(--accent-text); }
 .ag-icon svg { width: 17px; height: 17px; }

@@ -37,6 +37,10 @@ import { applyRole, getSession, homeOf, portalOf } from './hub/session.js';
 import { renderSupport } from './hub/support.js';
 import { refreshAlerts } from './hub/alerts.js';
 import { syncWidget } from './hub/widget.js';
+import { renderCourses } from './hub/courses.js';
+import { renderFree } from './hub/free-time.js';
+import { renderPractice } from './hub/practice.js';
+import { renderMoney } from './hub/money.js';
 import { checkUpdate } from './hub/update.js';
 
 const ROUTES = {
@@ -64,6 +68,10 @@ const ROUTES = {
     planner: { title: 'Sắp xếp tín chỉ & Gợi ý môn', render: renderCreditPlanner },
     catalog: { title: 'Danh mục học phần', render: renderCatalog },
     reminders: { title: 'Nhắc nhở học tập', render: renderReminders },
+    courses: { title: 'Sổ môn học', render: renderCourses },
+    free: { title: 'Giờ rảnh chung', render: renderFree },
+    practice: { title: 'Sổ thực tập sư phạm', render: renderPractice },
+    money: { title: 'Sổ chi tiêu', render: renderMoney },
     study: { title: 'Tự học & Tiện ích SV', render: renderStudyHub },
     campus: { title: 'Bản đồ & Phòng học UED', render: renderCampusMap },
     settings: { title: 'Cá nhân & Cài đặt', render: renderSettings },
@@ -161,6 +169,11 @@ async function openGlobalSearch() {
     const portal = portalOf();
     const shortcuts = portal !== 'student' ? [...document.querySelectorAll(`.sidebar [data-for="${portal}"] [data-route], .sidebar [data-route=guide]`)].map((b) => ({ label: b.textContent.trim(), sub: 'Mở trang', route: b.dataset.route, params: b.dataset.tab ? { tab: b.dataset.tab } : {}, ic: 'arrow-right' })) : [
         { label: 'Tổng quan hôm nay', sub: 'Lịch học, CPA & nhắc nhở', route: 'dashboard', ic: 'home' },
+        { label: 'Sổ môn học', sub: 'Ghi chú, ảnh bảng, tài liệu từng môn', route: 'courses', ic: 'notebook' },
+        { label: 'Kế hoạch ôn thi', sub: 'Tự chia buổi ôn vào giờ rảnh', route: 'study', params: { tab: 'exam_prep' }, ic: 'sparkles' },
+        { label: 'Giờ rảnh chung', sub: 'Tìm giờ họp nhóm', route: 'free', ic: 'users-round' },
+        { label: 'Sổ thực tập sư phạm', sub: 'Dự giờ, tập giảng, lên lớp', route: 'practice', ic: 'presentation' },
+        { label: 'Sổ chi tiêu', sub: 'Mức chi mỗi tháng', route: 'money', ic: 'wallet' },
         { label: 'Tự học 40-20 & Khóa thông báo', sub: 'Focus Lock, âm nền, toàn màn hình', route: 'study', params: { tab: 'pomodoro' }, ic: 'timer' },
         { label: 'Thẻ nhớ ôn thi (Flashcards)', sub: 'Lật thẻ, trộn thẻ & nhập nhanh', route: 'study', params: { tab: 'flashcards' }, ic: 'layers' },
         { label: 'Chuyên cần', sub: 'Theo dõi số tiết vắng', route: 'study', params: { tab: 'attendance' }, ic: 'user-check' },
