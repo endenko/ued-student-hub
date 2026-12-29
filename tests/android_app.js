@@ -22,14 +22,17 @@ const step = async (name, run) => {
 (async () => {
     adb('install', '-r', '-t', APK);
     sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
-    const [device] = await _android.devices();
+    let device = (await _android.devices())[0];
     console.log(device.model(), 'Android', sh('getprop ro.build.version.release').trim(), 'WebView', (/versionName=(\S+)/.exec(sh('dumpsys package com.google.android.webview')) || [])[1]);
-    device.setDefaultTimeout(30000);
     const errors = [];
     let page;
     let origin;
     const start = async () => {
         sh(`am start -W -n ${PKG}/vn.edu.ued.calculate.MainActivity`);
+        // Nối lại từ đầu, vì sau khi tắt app Playwright vẫn trả về màn hình cũ.
+        await device.close();
+        [device] = await _android.devices();
+        device.setDefaultTimeout(30000);
         page = await (await device.webView({ pkg: PKG })).page();
         page.setDefaultTimeout(20000);
         page.on('pageerror', (e) => errors.push(e.message));
@@ -85,7 +88,13 @@ const step = async (name, run) => {
     });
     await step('bàn phím không che ô nhập', async () => {
         await go('assistant');
-        await page.tap('#msg'); await wait(1500); shot('03-ban-phim');
+        // Chạm thật bằng adb để bàn phím bật lên; trang nằm dưới thanh trạng thái.
+        await page.locator('#msg').scrollIntoViewIfNeeded();
+        const at = await page.evaluate(() => { const b = document.querySelector('#msg').getBoundingClientRect(); return { x: (b.left + b.width / 2) * devicePixelRatio, y: (b.top + b.height / 2) * devicePixelRatio }; });
+        const top = Number((/statusBars[^\n]*?frame=\[0,0\]\[\d+,(\d+)\]/.exec(sh('dumpsys window')) || [0, 0])[1]);
+        sh(`input tap ${Math.round(at.x)} ${Math.round(at.y + top)}`);
+        await until('bàn phím', () => /mInputShown=true/.test(sh('dumpsys input_method')));
+        await wait(1500); shot('03-ban-phim');
         const r = await page.evaluate(() => { const b = document.activeElement.getBoundingClientRect(); return { bottom: b.bottom, height: visualViewport.height }; });
         assert.ok(r.bottom <= r.height + 1, JSON.stringify(r));
         if (/mInputShown=true/.test(sh('dumpsys input_method'))) sh('input keyevent BACK');
@@ -129,7 +138,7 @@ const step = async (name, run) => {
         await go('advisor?tab=slots');
         await page.fill('#od', day); await page.fill('#op', 'A5-201');
         await page.click('#open .btn-primary');
-        await see('Đã mở 6 giờ'); shot('gv-slots');
+        await see('Đã mở 6 giờ'); await see('Còn trống'); shot('gv-slots');
         await logout();
         await page.waitForSelector('.login-wrap'); await wait(800);
     });
