@@ -144,7 +144,7 @@ export async function renderPortfolio(root, navigate, params = {}) {
                 if (result && result.status !== 'pending') { toast('Cán bộ vừa duyệt xong yêu cầu này.', 'warning'); redraw(); return; }
                 if (result) await hubApi(`cv/${r.id}`, { method: 'DELETE', key: r.ownerKey });
                 if (!r.remoteOnly) await deleteItem('hub_requests', r.requestId);
-                toast('Đã rút lại.', 'success'); redraw();
+                await redraw(); toast('Đã rút lại.', 'success');
             } catch (e) { toast(e.message, 'error'); }
         };
     });

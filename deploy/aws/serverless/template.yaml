@@ -1,0 +1,167 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: UED Student Hub - CloudFront, S3, HTTP API and one Lambda. Separate from ued-grade-staging.
+Parameters:
+  CodeKey:
+    Type: String
+    Default: ''
+    Description: S3 key of hub.zip in the Site bucket. Empty on the first run, which only makes the bucket.
+  MongoUri: { Type: String, NoEcho: true, Default: '' }
+  MongoDatabase: { Type: String, Default: ued_student_hub }
+  AdminLogin: { Type: String, Default: quantri }
+  AdminPassword: { Type: String, NoEcho: true, Default: '' }
+  OriginSecret: { Type: String, NoEcho: true, Default: '' }
+  Domain:
+    Type: String
+    Default: ''
+    Description: Optional own domain. Empty means the cloudfront.net address.
+  CertificateArn: { Type: String, Default: '' }
+Conditions:
+  HasCode: !Not [!Equals [!Ref CodeKey, '']]
+  HasDomain: !Not [!Equals [!Ref Domain, '']]
+Resources:
+  Site:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, IgnorePublicAcls: true, BlockPublicPolicy: true, RestrictPublicBuckets: true }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: OldBuilds, Prefix: _deploy/, Status: Enabled, ExpirationInDays: 90 }
+  ReadSite:
+    Type: AWS::S3::BucketPolicy
+    Condition: HasCode
+    Properties:
+      Bucket: !Ref Site
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: [!Sub '${Site.Arn}/static/*', !Sub '${Site.Arn}/scan/*']
+            Condition:
+              StringEquals: { 'AWS:SourceArn': !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}' }
+  Role:
+    Type: AWS::IAM::Role
+    Condition: HasCode
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }]
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole']
+  Web:
+    Type: AWS::Lambda::Function
+    Condition: HasCode
+    Properties:
+      Runtime: python3.12
+      Architectures: [x86_64]
+      Handler: handler.handler
+      Role: !GetAtt Role.Arn
+      Code: { S3Bucket: !Ref Site, S3Key: !Ref CodeKey }
+      MemorySize: 1024
+      Timeout: 28
+      Environment:
+        Variables:
+          MONGODB_URI: !Ref MongoUri
+          MONGODB_DB_NAME: !Ref MongoDatabase
+          HUB_ADMIN_LOGIN: !Ref AdminLogin
+          HUB_ADMIN_PASSWORD: !Ref AdminPassword
+          ORIGIN_SECRET: !Ref OriginSecret
+          PUBLIC_BASE_URL: !If [HasDomain, !Sub 'https://${Domain}', !Sub 'https://${Distribution.DomainName}']
+          OCR_ENABLED: phone
+  WebLogs:
+    Type: AWS::Logs::LogGroup
+    Condition: HasCode
+    Properties: { LogGroupName: !Sub '/aws/lambda/${Web}', RetentionInDays: 7 }
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Condition: HasCode
+    Properties: { Name: !Ref AWS::StackName, ProtocolType: HTTP }
+  # Tài khoản AWS này chỉ chạy được 10 Lambda cùng lúc cho mọi trang, nên chặn bớt để không lấn trang khác.
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Condition: HasCode
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 20 }
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Condition: HasCode
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Web.Arn
+      PayloadFormatVersion: '2.0'
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: HasCode
+    Properties: { ApiId: !Ref Api, RouteKey: $default, Target: !Sub 'integrations/${Integration}' }
+  InvokeWeb:
+    Type: AWS::Lambda::Permission
+    Condition: HasCode
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Web
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*'
+  OAC:
+    Type: AWS::CloudFront::OriginAccessControl
+    Condition: HasCode
+    Properties:
+      OriginAccessControlConfig: { Name: !Sub '${AWS::StackName}-s3', OriginAccessControlOriginType: s3, SigningBehavior: always, SigningProtocol: sigv4 }
+  ScanHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Condition: HasCode
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${AWS::StackName}-scan'
+        CustomHeadersConfig:
+          Items: [{ Header: Document-Isolation-Policy, Value: isolate-and-credentialless, Override: true }]
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: HasCode
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Ref AWS::StackName
+        HttpVersion: http2and3
+        PriceClass: PriceClass_200
+        Aliases: !If [HasDomain, [!Ref Domain], !Ref AWS::NoValue]
+        ViewerCertificate: !If
+          - HasDomain
+          - { AcmCertificateArn: !Ref CertificateArn, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021 }
+          - !Ref AWS::NoValue
+        Origins:
+          - Id: site
+            DomainName: !GetAtt Site.RegionalDomainName
+            OriginAccessControlId: !Ref OAC
+            S3OriginConfig: { OriginAccessIdentity: '' }
+          - Id: api
+            DomainName: !Sub '${Api}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+            CustomOriginConfig: { OriginProtocolPolicy: https-only, OriginSSLProtocols: [TLSv1.2] }
+            OriginCustomHeaders: [{ HeaderName: x-origin-secret, HeaderValue: !Ref OriginSecret }]
+        # Mọi trang và API: không lưu đệm, gửi đủ tiêu đề trừ Host.
+        DefaultCacheBehavior:
+          TargetOriginId: api
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, POST, PUT, PATCH, DELETE]
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+        CacheBehaviors:
+          - PathPattern: /static/*
+            TargetOriginId: site
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          - PathPattern: /scan/*
+            TargetOriginId: site
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref ScanHeaders
+Outputs:
+  SiteBucket: { Value: !Ref Site }
+  Website: { Condition: HasCode, Value: !Sub 'https://${Distribution.DomainName}' }
+  DistributionId: { Condition: HasCode, Value: !Ref Distribution }
+  WebName: { Condition: HasCode, Value: !Ref Web }

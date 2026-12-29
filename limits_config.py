@@ -36,8 +36,8 @@ def _wide(rule: str) -> str:
 
 def make_limiter(app) -> Limiter:
     # Nhiều tiến trình phải đếm chung ở Redis. Redis hỏng thì mỗi tiến trình tự đếm, web vẫn chạy.
-    # Vercel mở nhiều bản chạy song song và không có Redis, nên đếm chung trong MongoDB đang dùng.
-    uri = os.environ.get("RATE_LIMIT_STORAGE") or (os.environ.get("VERCEL") and db.get_mongo_uri()) or "memory://"
+    # Vercel và Lambda mở nhiều bản chạy song song và không có Redis, nên đếm chung trong MongoDB đang dùng.
+    uri = os.environ.get("RATE_LIMIT_STORAGE") or (db.SERVERLESS and db.get_mongo_uri()) or "memory://"
     shared = uri != "memory://"
     options = {}
     if uri.startswith("mongodb"):

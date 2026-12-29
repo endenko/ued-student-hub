@@ -38,6 +38,9 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 SEED_CSV = os.path.join(BASE, 'data', 'danh_muc_mon.csv')
 UED_CSV = os.path.join(BASE, 'data', 'hoc_phan_ued.csv')
 
+# Vercel và AWS Lambda: nhiều bản chạy song song, không giữ trạng thái và ổ đĩa chỉ đọc.
+SERVERLESS = any(os.environ.get(k) for k in ('VERCEL', 'AWS_LAMBDA_FUNCTION_NAME'))
+
 _lock = threading.Lock()
 _client = None
 _mongo_db = None
@@ -347,7 +350,7 @@ def connect_mongo(uri: str | None = None, db_name: str | None = None, force_reco
                     serverSelectionTimeoutMS=5000,
                     connectTimeoutMS=5000,
                     # Mỗi tiến trình một nhóm kết nối; đủ cho số luồng của nó mà không vượt trần của Atlas.
-                    maxPoolSize=int(os.environ.get("MONGODB_POOL", "10" if os.environ.get("VERCEL") else "40")),
+                    maxPoolSize=int(os.environ.get("MONGODB_POOL", "10" if SERVERLESS else "40")),
                     minPoolSize=1,
                     maxIdleTimeMS=120000,
                     waitQueueTimeoutMS=5000,

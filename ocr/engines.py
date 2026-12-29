@@ -49,7 +49,7 @@ except ImportError:  # light deployments
     pytesseract = None
 
 # On serverless hosts (Vercel / Render free) default to the light ONNX engine
-_LIGHT_DEFAULT = 'rapid' if (os.environ.get('VERCEL') or os.environ.get('OCR_LIGHT') == '1') else 'vietocr'
+_LIGHT_DEFAULT = 'rapid' if (os.environ.get('VERCEL') or os.environ.get('AWS_LAMBDA_FUNCTION_NAME') or os.environ.get('OCR_LIGHT') == '1') else 'vietocr'
 OCR_HANDWRITING_ENGINE = os.environ.get("OCR_HANDWRITING_ENGINE", _LIGHT_DEFAULT).strip().lower()
 OCR_COMPUTER_ENGINE = os.environ.get("OCR_COMPUTER_ENGINE", "auto").strip().lower()
 

@@ -23,7 +23,7 @@ jobs:
         with: { python-version: "3.12", cache: pip }
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
-      - run: pip install -r requirements.txt pytest
+      - run: pip install -r requirements.txt pytest apig-wsgi
       # test_queue_gunicorn cần tải mô hình OCR và chạy lâu, giữ để chạy tay như trước.
       - run: python -m pytest -q --ignore=tests/test_queue_gunicorn.py -k "not test_consumer_survives_fork"
         env: { OCR_LIGHT: "1" }

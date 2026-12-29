@@ -78,6 +78,17 @@ const cells = (n, on) => Array.from({ length: n }, (_, i) => (on.includes(i + 1)
         await old.click('#btnStartOcr');
         await old.waitForSelector('[data-ok]');
     };
+    if ((await (await fetch(`${BASE}/api/ocr/options`)).json()).server === 'off') {
+        // Máy chủ không nhận ảnh (Lambda): báo rõ, ảnh không đi đâu cả
+        await open(old, 'exam');
+        await old.setInputFiles('#fileGallery', path.join(IMAGES, 'exam0-zalo.jpg'));
+        await old.click('#btnStartOcr');
+        await old.waitForFunction(() => /Máy này không tự đọc được ảnh/.test(document.querySelector('main')?.innerText || ''));
+        await old.screenshot({ path: `${OUT}/7-may-chu-khong-nhan-anh.png` });
+        assert.deepEqual([old.sent, old.errors], [[], []]);
+        await browser.close();
+        return console.log('Đạt (máy chủ không nhận ảnh)');
+    }
     await scan();
     await old.screenshot({ path: `${OUT}/7-hoi-gui-anh.png` });
     await old.click('[data-cancel]');

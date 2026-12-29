@@ -68,7 +68,7 @@ def _ocr_switch():
     return None
 
 # --- CẤU HÌNH (từ biến môi trường, không còn đường dẫn Windows cứng) ---
-UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER', '/tmp/uploads' if os.environ.get('VERCEL') else 'uploads')
+UPLOAD_FOLDER = os.environ.get('UPLOAD_FOLDER', '/tmp/uploads' if db.SERVERLESS else 'uploads')
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 32 * 1024 * 1024  # 32MB
@@ -644,10 +644,10 @@ def home():
 @app.route('/health')
 def health():
     try:
-        # Trên Vercel không có hàng đợi: ảnh đọc ở máy sinh viên hoặc đọc ngay trong yêu cầu.
-        if not os.environ.get("VERCEL"):
+        # Trên Vercel và Lambda không có hàng đợi: ảnh đọc ở máy sinh viên hoặc đọc ngay trong yêu cầu.
+        if not db.SERVERLESS:
             ocr_queue.queue.ensure()
-        worker_alive = None if os.environ.get("VERCEL") else ocr_queue.queue.worker_alive()
+        worker_alive = None if db.SERVERLESS else ocr_queue.queue.worker_alive()
     except Exception:
         app.logger.exception("OCR queue health check failed")
         worker_alive = False
@@ -1179,8 +1179,8 @@ def ocr_words():
         return jsonify(success=False, error=OCR_FAILED)
 
 
-# Vercel không giữ trạng thái giữa hai lần gọi nên không dùng được hàng chờ: đọc ngay trong lần gọi đó.
-NO_QUEUE = bool(os.environ.get("VERCEL"))
+# Vercel và Lambda không giữ trạng thái giữa hai lần gọi nên không dùng được hàng chờ: đọc ngay trong lần gọi đó.
+NO_QUEUE = db.SERVERLESS
 # Gói Vercel miễn phí có 4 giờ CPU một tháng, mỗi ảnh tốn chừng 8 giây: 30 ảnh một ngày dùng khoảng một nửa.
 SERVER_SCANS = int(os.environ.get("OCR_SERVER_DAILY", "30" if NO_QUEUE else "0"))
 
