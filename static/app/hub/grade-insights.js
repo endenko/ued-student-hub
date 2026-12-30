@@ -40,7 +40,7 @@ export function officialList(courses, options = {}) {
     groups(courses).forEach((list, key) => {
         const course = list.find((c) => official.has(c.recordId));
         if (!course) return;
-        out.push({ key, course, ...markOf(course, rule), attempts: list.length, studying: list.some((c) => !markOf(c, rule).letter) });
+        out.push({ key, course, ...markOf(course, rule), attempts: list.length, owed: markOf(course, rule).letter === 'F' && !list.some((c) => markOf(c, rule).letter === 'P'), studying: list.some((c) => !markOf(c, rule).letter) });
     });
     return out;
 }
@@ -65,7 +65,7 @@ export function improveOptions(courses, options = {}, target = 'A') {
         .filter((o) => rule !== 'qd1473' || ['F', 'D'].includes(o.letter))
         .map((o) => {
             const after = calculateAcademicStats(withRetakes(courses, [{ course: o.course, letter: target }]), options);
-            return { ...o, cpaAfter: after.cpa, gain: (after.cpaExact ?? 0) - (base.cpaExact ?? 0), retakeAfter: after.retakeCreditsSecond, debt: o.letter === 'F' };
+            return { ...o, cpaAfter: after.cpa, gain: (after.cpaExact ?? 0) - (base.cpaExact ?? 0), retakeAfter: after.retakeCreditsSecond, debt: o.owed };
         })
         .sort((a, b) => Number(b.debt) - Number(a.debt) || b.gain - a.gain || Number(a.course.credits) - Number(b.course.credits));
     return { base, list };

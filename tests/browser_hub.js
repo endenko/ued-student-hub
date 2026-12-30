@@ -96,6 +96,8 @@ const toast = (page, text) => page.getByText(text, { exact: false }).first().wai
         }
         const self = await sv.innerText('#score');
         assert.match(self, /\d+\/100/);
+        // Thông báo của mẫu phiếu trước không còn chặn bấm, nên chờ nó tắt để không đọc nhầm liên kết cũ.
+        await sv.waitForFunction(() => !document.querySelector('.toast'));
         await sv.click('[data-send]');
         await toast(sv, 'Đã chép liên kết');
         const link = await sv.evaluate(() => navigator.clipboard.readText());

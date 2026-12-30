@@ -5,6 +5,12 @@ import { deleteItem, ensureSemesterExists, getAll, putItem, setCurrentSemester }
 import { mondayOf, vnDate } from '../hub/agenda.js';
 import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
 
+/** Ngày bắt đầu tuần 1 phải nằm trong năm học, tránh gõ nhầm năm làm sai cả số tuần lẫn thời khóa biểu. */
+const outside = (iso, academicYear) => {
+    const [a, b] = String(academicYear).split('-');
+    return Boolean(a && b) && (iso < `${a}-07-01` || iso > `${b}-10-31`) ? `Ngày bắt đầu không thuộc năm học ${academicYear}. Kiểm tra lại năm.` : '';
+};
+
 export async function renderSemesters(container, navigate) {
     async function paint() {
         const [years, semesters, courses, classes, exams] = await Promise.all([
@@ -105,8 +111,10 @@ export async function renderSemesters(container, navigate) {
                         if (semesters.some(s => s.academicYear === year && String(s.semesterType) === type)) {
                             return toast('Học kỳ đã tồn tại. Chọn Sửa để cập nhật ngày và số tuần.', 'warning');
                         }
-                        const sem = await ensureSemesterExists(year, type);
                         const stDate = root.querySelector('#sfStart').value;
+                        const wrong = stDate && outside(stDate, year);
+                        if (wrong) return toast(wrong, 'warning');
+                        const sem = await ensureSemesterExists(year, type);
                         if (stDate) sem.weekStartDate = mondayOf(stDate);
                         sem.totalWeeks = Number(root.querySelector('#sfWeeks').value) || 16;
                         await putItem('semesters', sem);
@@ -146,6 +154,8 @@ export async function renderSemesters(container, navigate) {
                             ev.preventDefault();
                             const picked = root.querySelector('#seDate').value;
                             if (!picked) return toast('Chọn ngày bắt đầu tuần 1.', 'warning');
+                            const wrong = outside(picked, s.academicYear);
+                            if (wrong) return toast(wrong, 'warning');
                             s.weekStartDate = mondayOf(picked);
                             s.totalWeeks = Number(root.querySelector('#seWeeks').value) || 16;
                             await putItem('semesters', s);

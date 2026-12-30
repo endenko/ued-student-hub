@@ -209,9 +209,62 @@ async function stickyParts(browser) {
     await page.context().close();
 }
 
+/** Gõ nhầm: chỉ có dấu cách, năm 0026, ngày nghỉ ngoài học kỳ, tuần 1 sai năm. Không lần nào được lưu. */
+async function badInput(browser) {
+    const page = await open(browser, '2026-12-30T09:00:00');
+    await db(page, (d) => d.loadDemoData());
+    const count = (s) => db(page, async (d, name) => (await d.getAll(name)).length, s);
+    const before = await count('reminders');
+    await go(page, 'reminders');
+    await page.getByRole('button', { name: 'Thêm nhắc nhở' }).first().click();
+    const form = page.locator('#activeModal form');
+    const title = form.locator('input[required]').first();
+    await title.fill('   ');
+    await form.locator('button[type=submit]').click();
+    assert.equal(await count('reminders'), before);
+    assert.equal(await title.inputValue(), '');
+    await title.fill('Nộp bài');
+    const date = form.locator('input[type=datetime-local]').first();
+    await date.fill('0026-12-30T08:00');
+    await form.locator('button[type=submit]').click();
+    assert.equal(await count('reminders'), before);
+    await date.fill('2026-12-31T08:00');
+    await form.locator('button[type=submit]').click();
+    await page.waitForSelector('#activeModal', { state: 'detached' });
+    assert.equal(await count('reminders'), before + 1);
+
+    await go(page, 'timetable');
+    await page.getByRole('button', { name: 'Ngày nghỉ' }).first().click();
+    await page.fill('#offFrom', '2028-01-01');
+    await page.fill('#offTo', '2028-01-02');
+    await page.locator('#offForm button.btn-primary, #offForm button[type=submit]').first().click();
+    await toast(page, 'nằm ngoài học kỳ');
+    assert.equal(await db(page, async (d) => (await d.getCurrentSemester()).daysOff?.length || 0), 0);
+    await page.keyboard.press('Escape');
+
+    await go(page, 'semesters');
+    await page.locator('[data-edit]').first().click();
+    await page.fill('#seDate', '2036-12-28');
+    await page.locator('#semEdit button[type=submit]').click();
+    await toast(page, 'không thuộc năm học');
+    await page.keyboard.press('Escape');
+
+    // Trình duyệt chặn chép: phải hiện liên kết, không hiện lỗi tiếng Anh. Hai bạn trùng tên mặc định không đè nhau.
+    await page.evaluate(() => { Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }); navigator.clipboard.writeText = () => Promise.reject(new Error('denied')); });
+    await go(page, 'free');
+    await page.click('#frShare');
+    await page.click('#frSend');
+    assert.match(await page.locator('#activeModal textarea').inputValue(), /#free\?/);
+    await page.keyboard.press('Escape');
+    const links = await page.evaluate(async () => { const F = await import('/static/app/hub/free-slots.js'); const s = F.mondayIso(new Date()); return [0, 1].map((v) => `x/#free?${new URLSearchParams({ s, b: F.packBits(F.busyBits({ classes: [], sem: null, exams: [], busy: v ? [{ day: 3, from: '08:00', to: '10:00' }] : [] }, s)) })}`); });
+    for (const l of links) { await page.click('#frAdd'); await page.fill('#flForm textarea', l); await page.locator('#flForm button').last().click(); await page.waitForTimeout(200); }
+    assert.equal(await page.locator('[data-on]').count(), 2);
+    await page.context().close();
+}
+
 (async () => {
     const browser = await chromium.launch();
-    for (const [name, run] of Object.entries({ backup, calendarFile, typing, termEdges, demoToday, firstRun, stickyParts })) { await run(browser); console.log('ok', name); }
+    for (const [name, run] of Object.entries({ backup, calendarFile, typing, termEdges, demoToday, firstRun, stickyParts, badInput })) { await run(browser); console.log('ok', name); }
     assert.deepEqual(errors, []);
     console.log('Đạt');
     await browser.close();

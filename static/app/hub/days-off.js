@@ -89,6 +89,8 @@ export function openDaysOff(classes, sem, done, preset = null) {
                 if (!from) return toast('Chọn ngày bắt đầu nghỉ.', 'warning');
                 if (to < from) return toast('Ngày cuối phải sau ngày đầu.', 'warning');
                 if ((fromIso(to) - fromIso(from)) / 86400000 > 60) return toast('Kỳ nghỉ dài quá 60 ngày. Kiểm tra lại năm.', 'warning');
+                const lastDay = sem.weekStartDate && localIso(addDays(fromIso(sem.weekStartDate), (Number(sem.totalWeeks) || 16) * 7 - 1));
+                if (lastDay && (to < sem.weekStartDate || from > lastDay)) return toast(`Ngày này nằm ngoài học kỳ (${vnDate(sem.weekStartDate)} đến ${vnDate(lastDay)}). Kiểm tra lại ngày.`, 'warning', 6000);
                 const count = meetingsIn(from, to, classes, sem).length;
                 sem.daysOff = [...(sem.daysOff || []), { from, to, label: root.querySelector('#offLabel').value.trim() }];
                 if (preset) sem.holidaysAsked = [...new Set([...(sem.holidaysAsked || []), preset.from])];

@@ -2,7 +2,7 @@
 import { getProfile, putItem } from '../db.js';
 import { closeModal, esc, icon, openModal, renderIcons, toast } from '../ui.js';
 import { respond } from './assistant-brain.js';
-import { dateVn, hubApi, loadFaq, loadProcedures, loadRisk } from './data.js';
+import { dateVn, hubApi, loadFaq, loadAssistant, loadProcedures } from './data.js';
 import { keep, loadRequests, refresh } from './requests.js';
 import { getSession } from './session.js';
 import { CRISIS, buildIndex, fold, search } from './knowledge.js';
@@ -108,7 +108,7 @@ export async function renderAssistant(root, navigate, params = {}) {
             return;
         }
         say({ me: true, text: question });
-        const mine = respond(question, await loadRisk(), context);
+        const mine = respond(question, await loadAssistant(), context);
         if (mine) {
             context = mine.ctx || {};
             say({ text: mine.text, source: mine.source, actions: mine.actions });

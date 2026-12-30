@@ -24,7 +24,14 @@ export async function renderFree(root, navigate, params = {}) {
     const today = localIso(now);
     let friends = saved?.list || [];
     const save = async () => { await putItem('app_settings', { settingId: 'friends', list: friends }, true); };
-    const add = async (f) => { friends = [...friends.filter((x) => x.name !== f.name), { ...f, on: true }].slice(-12); await save(); toast(`Đã thêm giờ rảnh của ${f.name}.`, 'success'); };
+    const add = async (link) => {
+        // Hai bạn cùng để trống tên không được đè lên nhau.
+        const f = { ...link };
+        if (f.name === 'Bạn cùng lớp') for (let i = 2; friends.some((x) => x.name === f.name && x.bits !== f.bits); i++) f.name = `Bạn cùng lớp ${i}`;
+        friends = [...friends.filter((x) => x.name !== f.name), { ...f, on: true }].slice(-12);
+        await save();
+        toast(`Đã thêm giờ rảnh của ${f.name}.`, 'success');
+    };
     const fromLink = params.b && readFree(`#free?${new URLSearchParams(params)}`);
     if (fromLink) await add(fromLink);
     else if (params.b) toast('Liên kết giờ rảnh bị thiếu. Nhờ bạn gửi lại.', 'warning');

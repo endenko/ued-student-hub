@@ -2,6 +2,7 @@
 import { getAll, getProfile, putItem } from '../db.js';
 import { formatVnNumber } from '../calc-engine.js';
 import { esc, icon, renderIcons, toast } from '../ui.js';
+import { localIso } from './agenda.js';
 import { dateVn, loadRisk } from './data.js';
 import { graduationChecklist } from './risk-engine.js';
 
@@ -45,7 +46,7 @@ export async function renderWarnings(root, navigate) {
                     <p style="margin:0 0 10px;"><strong>Nên làm:</strong> ${esc(it.action)}</p>
                     <div class="row-between">
                         <button class="btn btn-soft btn-sm" data-item="${i}">${GO[it.route] || 'Mở'}</button>
-                        <span class="xs muted">${[it.cite && `Căn cứ: ${it.cite}`, a && `Đã nhắc ${a.stage} lần, lần đầu ${dateVn(new Date(a.firstAt).toISOString())}`].filter(Boolean).map(esc).join('. ')}</span>
+                        <span class="xs muted">${[it.cite && `Căn cứ: ${it.cite}`, a && `Đã nhắc ${a.stage} lần, lần đầu ${dateVn(localIso(new Date(a.firstAt)))}`].filter(Boolean).map(esc).join('. ')}</span>
                     </div>
                     ${a && !a.seen && a.stage < 2 ? `<label class="small row" style="margin-top:10px;gap:8px;"><input type="checkbox" data-seen="${esc(it.id)}"> Mình đã biết, không cần nhắc lại</label>` : ''}
                 </article>`;

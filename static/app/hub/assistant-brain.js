@@ -8,10 +8,13 @@ import {
 } from '../calc-engine.js';
 import { examTargets } from './exam-target.js';
 import { combineParts, improveOptions, markOf, officialList, optionsOf, planForTarget, scholarship, whatIf } from './grade-insights.js';
-import { classesOn as classesOfDay } from './agenda.js';
+import { buildAgenda, classesOn as classesOfDay } from './agenda.js';
 import { attendanceOf, currentLogs } from './attendance.js';
 import { fold } from './knowledge.js';
-import { CUM_WARN, yearStanding } from './risk-engine.js';
+import { monthSum, vnd } from './money.js';
+import { isDue } from './srs.js';
+import { decodeUedRoom } from '../ued-campus.js';
+import { CUM_WARN, owedCourses, yearStanding } from './risk-engine.js';
 
 const SLANG = [
     [/\b(ko|k|kh|hok|hong|hem|khum)\b/g, 'khong'], [/\b(dc|duoc k)\b/g, 'duoc'], [/\b(bn|bnhieu|bnh|baonhieu)\b/g, 'bao nhieu'], [/\bntn\b/g, 'nhu the nao'],
@@ -108,9 +111,18 @@ export function partsIn(q) {
 
 function dayIn(q, now) {
     const at = (n) => { const d = new Date(now); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d; };
+    if (/\bhom qua\b/.test(q.s)) return at(-1);
     if (/\b(hom nay|toi nay|sang nay|chieu nay|bua nay)\b/.test(q.s)) return at(0);
     if (/\b(ngay kia|ngay mot|mot)\b/.test(q.s) && says(q, /mốt/.test(q.raw.toLowerCase()) ? 'mốt' : 'kia')) return at(2);
     if (/\b(ngay mai|sang mai|chieu mai|toi mai|mai)\b/.test(q.s)) return at(1);
+    // "ngày 5/1", "ngày 5 tháng 1", "hôm 5-1-2027". Không ghi năm thì lấy ngày gần hôm nay nhất.
+    const dm = /\b(?:ngay|hom|mung|mong) (\d{1,2})(?: ?[/-] ?| thang )(\d{1,2})(?:(?: ?[/-] ?| nam )(20\d\d))?\b/.exec(q.s);
+    if (dm) {
+        const make = (y) => new Date(y, Number(dm[2]) - 1, Number(dm[1]), 12);
+        const y = now.getFullYear();
+        const best = dm[3] ? make(Number(dm[3])) : [y - 1, y, y + 1].map(make).sort((a, b) => Math.abs(a - now) - Math.abs(b - now))[0];
+        return best.getDate() === Number(dm[1]) && best.getMonth() === Number(dm[2]) - 1 ? best : null;
+    }
     const m = /\bthu (2|3|4|5|6|7|hai|ba|tu|nam|sau|bay)\b/.exec(q.s);
     const day = /\bchu nhat\b/.test(q.s) ? 8 : m ? ({ hai: 2, ba: 3, tu: 4, nam: 5, sau: 6, bay: 7 }[m[1]] || Number(m[1])) : null;
     if (!day) return null;
@@ -259,7 +271,7 @@ const HANDLERS = {
         if (p.reached) lines.push(`CPA của bạn đang là ${f(p.base.cpa)}, đã trên mức ${label}.${p.all && !p.all.alreadyReached ? ` Giữ trung bình từ ${f(p.all.required)} ở ${p.remaining} tín chỉ còn lại là không bị tụt.` : ''}`);
         else if (p.all?.feasible) lines.push(`Được. CPA đang là ${f(p.base.cpa)}. Để tới ${label}, bạn cần trung bình ${f(p.all.required)} ở ${p.remaining} tín chỉ còn lại, tức các môn khoảng ${p.all.equivalentLetter}.`);
         else lines.push(`Chỉ học các môn còn lại thì không tới được ${label}: dù ${p.remaining} tín chỉ đều 4,0 cũng chỉ lên ${f(p.best)}.`);
-        if (!p.reached && p.improve.picks.length) lines.push(`${p.improve.reached ? 'Đường ngắn hơn: học lại' : 'Học lại'} ${p.improve.picks.slice(0, 4).map((o) => nameOf(o.course)).join(', ')} và đạt A thì ${p.improve.reached ? 'đủ lên' : 'mới lên'} ${f(p.improve.cpa)}${p.improve.reached ? '' : ', nên cần làm cả hai'}.`);
+        if (!p.reached && p.improve.picks.length) lines.push(`${p.improve.reached ? 'Đường ngắn hơn: học lại' : 'Học lại'} ${p.improve.picks.slice(0, 4).map((o) => nameOf(o.course)).join(', ')} và đạt A thì ${p.improve.reached ? 'đủ lên' : 'mới lên'} ${f(p.improve.cpa)}${p.improve.reached ? '' : p.all?.feasible ? ', chưa đủ nhưng giúp các môn còn lại nhẹ hơn' : ', vẫn chưa tới, nên cần làm cả hai'}.`);
         if (target >= 3.2) lines.push(p.overLimit ? `Bạn đã học lại ${p.base.retakeCreditsSecond} tín chỉ, quá 5% chương trình, nên hạng này sẽ bị hạ một mức.` : `Chỉ nên học lại thêm tối đa ${p.retakeLeft} tín chỉ, quá 5% chương trình thì bị hạ một mức bằng.`);
         return { text: lines.join('\n'), actions: [go('Xem chi tiết và đổi mục tiêu', 'simulator', { target }), ask('Em nên học lại môn nào?')], ctx: { intent: 'goal' } };
     },
@@ -280,7 +292,8 @@ const HANDLERS = {
 
     debts(q, d) {
         if (!d.courses.length) return NO_GRADES;
-        const list = officialList(d.courses, d.options).filter((o) => o.letter === 'F');
+        // Cùng cách tính với trang Cảnh báo: gồm môn điều kiện chưa đạt, bỏ môn từng đạt rồi học cải thiện bị F.
+        const list = owedCourses(d.courses, d.rule).map((o) => ({ ...o, course: o.list[0] }));
         if (!list.length) return { text: 'Bạn không nợ môn nào trong bảng điểm trên máy.', actions: [go('Mở bảng điểm', 'grades')] };
         return { text: `Bạn còn ${list.length} môn chưa đạt, ${list.reduce((a, o) => a + Number(o.course.credits), 0)} tín chỉ:\n${list.map((o) => `- ${nameOf(o.course)} (${o.course.credits} tín chỉ)${o.studying ? ', đang học lại' : ''}`).join('\n')}`, actions: [go('Xếp môn học lại', 'planner'), ask('Học lại thì tính điểm nào?')] };
     },
@@ -365,7 +378,9 @@ const HANDLERS = {
         }
         const day = dayIn(q, d.now) || new Date(d.now);
         const list = classesOn(d, day);
-        const name = `${weekdayLabel(vnDayFromDate(day))} ${vn(iso(day))} (tuần ${currentWeekNumber(d.semester?.weekStartDate, day)})`;
+        const began = !d.semester?.weekStartDate || iso(day) >= d.semester.weekStartDate;
+        const week = currentWeekNumber(d.semester?.weekStartDate, day);
+        const name = `${weekdayLabel(vnDayFromDate(day))} ${vn(iso(day))}${began && week <= (Number(d.semester?.totalWeeks) || 52) ? ` (tuần ${week})` : ', ngoài học kỳ đang chọn,'}`;
         const exams = upcoming(d).filter((e) => e.examDate === iso(day));
         return { text: `${list.length ? `${name} bạn học:\n${list.map(classLine).join('\n')}` : `${name} bạn không có lịch học trên máy.`}${exams.length ? `\nHôm đó có thi:\n${exams.map((e) => examLine(d, e)).join('\n')}` : ''}`, actions, ctx };
     },
@@ -425,17 +440,59 @@ const HANDLERS = {
         return { text: `Bạn đã có ${stats.accumulatedCredits}/${stats.programCredits} tín chỉ, còn ${stats.remainingCredits}.${forecast.semestersLeft ? ` Theo tốc độ ${f(forecast.pace, 1)} tín chỉ mỗi kỳ thì xong vào ${forecast.label.toLowerCase()}.` : ''}`, actions: [go('Xem lộ trình tốt nghiệp', 'warnings'), ask('Điều kiện tốt nghiệp gồm những gì?')] };
     },
 
+    todo(q, d) {
+        const span = /\bhom nay\b/.test(q.s) ? 1 : /\bmai\b/.test(q.s) ? 2 : 7;
+        const a = buildAgenda({ exams: d.exams, reminders: d.reminders, sem: d.semester, now: d.now, span });
+        const items = a.days.flatMap((x) => x.items);
+        const line = (x) => `- ${x.kind === 'exam' ? 'Thi ' : ''}${x.title || 'Việc chưa có tên'}: ${vn(x.date)}${x.time ? ` lúc ${x.time}` : ''} (${daysTo(d, `${x.date}T12:00`) < 0 ? 'quá hạn' : inDays(daysTo(d, `${x.date}T12:00`))})`;
+        const lines = [];
+        if (a.overdue.length) lines.push(`Đã quá hạn:\n${a.overdue.slice(-4).map(line).join('\n')}`);
+        const when = span === 1 ? 'Hôm nay' : span === 2 ? 'Từ nay đến hết ngày mai' : '7 ngày tới';
+        lines.push(items.length ? `${when} bạn có:\n${items.slice(0, 8).map(line).join('\n')}` : `${when} bạn không có việc đến hạn hay lịch thi trên máy.`);
+        if (!items.length && a.later.length) lines.push(`Gần nhất là:\n${line(a.later[0])}`);
+        return { text: lines.join('\n'), actions: [go('Mở nhắc nhở', 'reminders'), go('Mở lịch thi', 'exams')] };
+    },
+
+    review(q, d) {
+        const today = iso(d.now);
+        const plan = d.reminders.filter((r) => !r.isCompleted && r.category === 'review' && String(r.dueDate || '').startsWith(today));
+        const cards = d.flashcards.filter((c) => isDue(c, today)).length;
+        const next = upcoming(d)[0];
+        const lines = [plan.length ? `Hôm nay bạn có ${plan.length} buổi ôn:\n${plan.map((r) => `- ${r.title}${r.dueDate.slice(11, 16) ? `, ${r.dueDate.slice(11, 16)}` : ''}${r.endTime ? ` đến ${r.endTime}` : ''}`).join('\n')}` : 'Hôm nay bạn chưa xếp buổi ôn nào.'];
+        if (cards) lines.push(`Có ${cards} thẻ nhớ đến hạn ôn.`);
+        if (next) lines.push(`Môn thi gần nhất:\n${examLine(d, next)}`);
+        return { text: lines.join('\n'), actions: [...(cards ? [go('Ôn thẻ nhớ', 'study', { tab: 'flashcards' })] : []), go('Xếp lịch ôn', 'study', { tab: 'exam_prep' })] };
+    },
+
+    money(q, d) {
+        const actions = [go('Mở sổ chi tiêu', 'money')];
+        if (!d.expenses.length) return { text: 'Bạn chưa ghi khoản chi nào trên máy.', actions };
+        const today = iso(d.now);
+        const m = monthSum(d.expenses, today.slice(0, 7), d.budget, today);
+        const left = !d.budget ? 'Đặt mức chi mỗi tháng thì mình tính được số còn lại.' : m.left < 0 ? `Bạn đã chi quá mức ${vnd(-m.left)}.` : `Còn lại ${vnd(m.left)}${m.perDay ? `, tức khoảng ${vnd(m.perDay)} mỗi ngày` : ''}.`;
+        return { text: `Tháng ${d.now.getMonth() + 1} bạn đã chi ${vnd(m.out)}, riêng hôm nay ${vnd(m.todayOut)}. ${left}`, actions };
+    },
+
+    room(q) {
+        const r = decodeUedRoom(roomIn(q));
+        return { text: `Phòng ${r.normalized || r.raw}: ${r.summary}.${r.hint ? `\n${r.hint}` : ''}`, actions: [go('Xem trên bản đồ', 'campus', { room: r.normalized || r.raw })] };
+    },
+
     hello: () => ({ text: 'Chào bạn. Mình xem được điểm, lịch học, lịch thi trên máy của bạn và trả lời theo quy định của Trường. Bạn cần gì?', actions: [ask('CPA của em bao nhiêu?'), ask('Hôm nay em học gì?'), ask('Em nên học lại môn nào?')] }),
     thanks: () => ({ text: 'Không có gì. Cần gì bạn cứ hỏi tiếp nhé.', actions: [] }),
-    help: () => ({ text: 'Mình giúp được những việc này:\n- Điểm: CPA, GPA từng kỳ, điểm một môn, thử điểm, môn nên học lại, đường lên loại giỏi.\n- Thi: điểm thi cần đạt, lịch thi, phòng thi.\n- Lịch học, số tiết còn được vắng.\n- Quy định và thủ tục của Trường, có dẫn nguồn.\nĐiểm và lịch được đọc ngay trên máy, không gửi đi.', actions: [ask('Quá trình 8, giữa kỳ 7 thì thi bao nhiêu để được B+?'), ask('Nếu kỳ này toàn A thì CPA bao nhiêu?'), ask('Em có bị cảnh báo không?')] }),
+    help: () => ({ text: 'Mình giúp được những việc này:\n- Điểm: CPA, GPA từng kỳ, điểm một môn, thử điểm, môn nên học lại, đường lên loại giỏi.\n- Thi: điểm thi cần đạt, lịch thi, phòng thi.\n- Lịch học, số tiết còn được vắng, đường tới phòng học.\n- Việc sắp đến hạn, buổi ôn hôm nay, tiền đã chi tháng này.\n- Quy định và thủ tục của Trường, có dẫn nguồn.\nĐiểm và lịch được đọc ngay trên máy, không gửi đi.', actions: [ask('Quá trình 8, giữa kỳ 7 thì thi bao nhiêu để được B+?'), ask('Nếu kỳ này toàn A thì CPA bao nhiêu?'), ask('Em có bị cảnh báo không?')] }),
 };
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const termName = (s) => `${String(s.semesterType) === 'he' ? 'học kỳ hè' : `học kỳ ${s.semesterType}`} năm ${s.academicYear}`;
 const GENERAL = /(la gi\b(?! )|tinh (nhu )?the nao|cach tinh|cong thuc|quy dinh|quy che|dieu kien|khac (nhau|gi)|tinh diem nao|lay diem nao|co bi ha|dang ky (nhu|o dau|the nao)|thu tuc|giay to|don xin|nop don)/;
 
+const roomIn = (q) => (/\b(?:tc|[a-d][1-9]?)[ .-]?\d{3}\b/i.exec(q.raw)?.[0] || '').replace(/^(tc|[a-d][1-9]?)[ .-]?(\d{3})$/i, '$1-$2').toUpperCase();
+
 function detect(q, d) {
-    const { s, parts } = q;
+    const { parts } = q;
+    // "thời tiết" không phải tiết học.
+    const s = q.s.replace(/\bthoi tiet\b/g, 'troi');
     const mine = isMine(q);
     const course = q.course || q.many.length > 0;
     const exam = saysExam(q);
@@ -445,12 +502,17 @@ function detect(q, d) {
     if ((/^(cam on|thank|thanks|ok|oke|tks)\b/.test(s) && s.length < 30 && !nums.length) || /^(da|vang|da vang|vang a)$/.test(s)) return 'thanks';
     if (/(ban|may|tro ly|bot) (la ai|lam duoc gi|biet gi|giup duoc gi)|hoi duoc gi/.test(s)) return 'help';
     if (parts.process !== null || parts.mid !== null) return 'parts';
+    if (roomIn(q) && /(o dau|cho nao|toa nao|nha nao|tang may|duong (toi|den)|di (toi|den)|di the nao)/.test(s)) return 'room';
+    if (/(deadline|den han|sap het han|han nop|nhac nho|viec (gi )?(can|phai)|viec (gi|nao)|can lam gi|phai lam gi|bai tap (nao|gi))/.test(s) && !/(hoc phi|hoc bong|don|ho so|thu tuc|canh bao|dang ky|bi |tot nghiep|rot|neu |khi |de |mat |hoc lai|thuc tap|nghi hoc)/.test(s)) return 'todo';
+    if (/\b(tieu|chi tieu|xai|da chi|chi (het|bao nhieu))\b/.test(s) && /(bao nhieu|may|het|thang nay|hom nay)/.test(s) && !/(chi tieu tuyen|muc tieu|tieu (chi|chuan|luan|hoc|de))/.test(s)) return 'money';
+    if (/\bcon\b.*\btien\b/.test(s) && mine && !/(ho tro|hoc phi|hoc bong|boi hoan)/.test(s)) return 'money';
+    if (/\b(hom nay|toi nay)\b/.test(s) && /\b(on|the nho|flashcard)\b/.test(s)) return 'review';
     if (/hoc bong/.test(s)) return (mine || /(ky nay|ky truoc|du khong|duoc khong|dat khong)/.test(s)) && !/(dieu kien|dang ky|thu tuc|nop)/.test(s) ? 'scholarship' : null;
     if ((/\b(neu|gia su|lo ma|nho ma)\b/.test(s) || (q.accented && says(q, 'thử'))) && (letter || nums.length || /\brot\b/.test(s)) && (course || /(ky nay|toan|deu|tat ca)/.test(s)) && !/cuoi ky/.test(s)) return 'whatif';
     if (/\brot\b/.test(s) && course && /(cpa|gpa|tich luy|con bao nhieu)/.test(s)) return 'whatif';
     if (exam && /\b(can|phai|bao nhieu|may)\b/.test(s) && /(diem|bao nhieu|may)/.test(s) && /\b(de|can|phai)\b/.test(s) && !/(may gio|bao gio|khi nao|ngay|phong|can gi|mang)/.test(s) && !(GENERAL.test(s) && !course)) return 'need';
     if (course && letter && /\b(de|muon|can)\b/.test(s) && /(bao nhieu|may|gi)/.test(s)) return 'need';
-    if (!course && (letter || nums.length === 1) && /(la (diem )?(gi|may|bao nhieu)|diem (gi|chu)|quy (doi|ra)|he 4|bang may|tu may|can may|tu bao nhieu|duoc (a|b|c|d|f)\b|loai gi|bang gi)/.test(s) && !/(tin chi|tiet|cpa em|ky nay|gio|ngay)/.test(s)) return 'convert';
+    if (!course && (letter || nums.length === 1) && /(la (diem |chu )?(gi|may|bao nhieu)|(diem|chu) (gi|chu|nao)|quy (doi|ra)|he 4|bang may|tu may|can may|tu bao nhieu|duoc (a|b|c|d|f)\b|loai gi|bang gi)/.test(s) && !/(tin chi|tiet|cpa em|ky nay|gio|ngay)/.test(s)) return 'convert';
     const rank = says(q, 'giỏi') || says(q, 'khá') || (says(q, 'xuất') && says(q, 'sắc'));
     const gradeNum = /\b[2-4][.,]\d{1,2}\b/.test(s) || /\b(cpa|gpa)\b.*\b[2-4]\b/.test(s);
     if ((rank || gradeNum) && !/ren luyen/.test(s) && !course && (/\b(muon|kip|len|len duoc|lam sao|kha nang|co the|co duoc|toi duoc)\b/.test(s) || (mine && /(can|phai|bang|ra truong|tot nghiep)/.test(s)))) return 'goal';
@@ -462,6 +524,7 @@ function detect(q, d) {
     if (exam && !/(hoan thi|thi ho|vang thi|bo thi|phuc khao|khong (di )?thi|quy che thi|xem lich thi o dau|di thi can|mang)/.test(s)
         && (/(lich thi|sap thi|thi (mon )?(gi|nao)|(khi nao|bao gio|ngay nao|hom nao|may gio).*thi|thi.*(khi nao|bao gio|ngay nao|hom nao|may gio|o dau|phong nao|ngay may|thu may)|phong thi|(tuan|ngay|hom) \w+.*\bthi\b|may ngay nua)/.test(s))) return 'exams';
     if (/(lich hoc|thoi khoa bieu|tiep theo|tiet toi|buoi toi|mon toi)/.test(s) && !/(dang ky|quoc gia|nghi)/.test(s)) return 'timetable';
+    if (/\btuan (nay|sau|toi)\b/.test(s) && /\b(hoc|mon|tiet|lop|lich|phong)\b/.test(s) && !exam && !/(nop|hoc phi|lam viec|mo cua|dang ky)/.test(s)) return 'timetable';
     if (dayIn(q, d.now) && /\b(hoc|mon|tiet|lop|lich|phong|nghi)\b/.test(s) && !/(nop|hoc phi|lam viec|mo cua)/.test(s)) return 'timetable';
     if (course && /(thu may|hoc (o dau|phong nao|may gio|ngay nao|hom nao|luc nao)|phong nao|o phong|may gio|ai day)/.test(s)) return 'timetable';
     if (/(cao|thap|te|tot|kem) nhat/.test(s) && /(mon|diem)/.test(s) && !/(lay diem|tinh|xep loai)/.test(s)) return 'extreme';
@@ -485,7 +548,7 @@ const PER_COURSE = ['need', 'parts', 'whatif', 'improve', 'attendance', 'exams',
  * @returns null hoặc { intent, text, source?, actions, ctx }
  */
 export function respond(text, data, last = {}) {
-    const d = { attendance: [], items: [], ...data, now: data.now || new Date() };
+    const d = { attendance: [], items: [], reminders: [], flashcards: [], expenses: [], budget: 0, ...data, now: data.now || new Date() };
     d.options = optionsOf(d.profile || {});
     d.rule = d.rule || calculateAcademicStats([], d.options).rule;
     const q = parse(text);

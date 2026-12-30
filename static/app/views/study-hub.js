@@ -1051,7 +1051,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
                     ${curCard ? `
                         <div class="flashcard-box ${state.fcFlipped ? 'flipped' : ''}" id="fcFlipBox" role="button" tabindex="0" aria-label="Nhấn để lật thẻ">
-                            <span class="badge ${state.fcFlipped ? 'badge-green' : 'badge-blue'}">${state.fcFlipped ? 'Đáp án / Giải thích' : 'Câu hỏi / Khái niệm'} · ${esc(curCard.courseName || 'Chung')}</span>
+                            <span class="badge ${state.fcFlipped ? 'badge-green' : 'badge-blue'}" style="white-space:normal;max-width:100%;text-align:center;">${state.fcFlipped ? 'Đáp án / Giải thích' : 'Câu hỏi / Khái niệm'} · ${esc(curCard.courseName || 'Chung')}</span>
                             <div class="fc-text">${esc(state.fcFlipped ? curCard.back : curCard.front)}</div>
                             <div class="xs muted">${(state.fcIndex % reviewPool.length) + 1} / ${reviewPool.length} · Chạm vào thẻ để lật</div>
                         </div>

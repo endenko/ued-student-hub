@@ -1136,6 +1136,17 @@
  "log": [
   {
    "date": "2026-12-31",
+   "title": "Tự kiểm thử, trợ lý hiểu nhiều câu hơn",
+   "items": [
+    "Trợ lý trả lời được việc sắp đến hạn, buổi ôn hôm nay, tiền đã chi, đường tới phòng học, lịch của một ngày bất kỳ và của cả tuần.",
+    "Câu hỏi nợ môn khớp với trang Cảnh báo: có cả thể chất, quốc phòng; môn đã đạt rồi học cải thiện bị F không tính là nợ.",
+    "Ô chỉ gõ dấu cách, năm gõ nhầm, ngày nghỉ ngoài học kỳ và ngày bắt đầu sai năm học đều bị chặn, không lưu nhầm.",
+    "Hai bạn cùng gửi giờ rảnh mà không ghi tên không còn đè lên nhau.",
+    "Máy không cho chép tự động thì app hiện liên kết để bạn tự chép."
+   ]
+  },
+  {
+   "date": "2026-12-31",
    "title": "Tính điểm và nhắc việc chính xác hơn",
    "items": [
     "Điểm thành phần hai chữ số (7,25) và trọng số lẻ (12,5%) được tính nguyên vẹn, chỉ làm tròn một lần ở điểm học phần.",

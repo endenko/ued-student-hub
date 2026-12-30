@@ -108,7 +108,7 @@ export function openCourseForm({ semesters, profile, semesterId, existing = null
                 const name = $('#gfName').value.trim();
                 const credits = dec($('#gfCr').value);
                 const s10 = dec($('#gfS10').value);
-                const wrong = !name ? 'Nhập tên học phần.' : !(credits > 0 && credits <= 15) ? 'Số tín chỉ phải từ 1 đến 15.' : !validScore(s10) ? 'Điểm hệ 10 phải từ 0 đến 10.' : '';
+                const wrong = !name ? 'Nhập tên học phần.' : !(credits > 0 && credits <= 15) ? 'Số tín chỉ phải từ 1 đến 15.' : credits * 2 % 1 ? 'Số tín chỉ chỉ nhận số nguyên hoặc thêm nửa, ví dụ 3 hoặc 2,5.' : !validScore(s10) ? 'Điểm hệ 10 phải từ 0 đến 10.' : '';
                 if (wrong) { $('#gfErr').innerHTML = `<div class="error-strip">${esc(wrong)}</div>`; return; }
                 const term = terms.find((s) => s.semesterId === $('#gfSem').value);
                 const sem = await ensureSemesterExists(term.academicYear, term.semesterType);

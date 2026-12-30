@@ -91,7 +91,9 @@ EXAMS = [{"examId": "e1", "courseName": "Xác suất thống kê", "examDate": "
 
 def chat(*questions, rows=ROWS):
     data = {"courses": rows, "profile": P, "semester": SEM, "timetables": TABLE, "exams": EXAMS,
-            "attendance": [{"courseName": "Tiếng Anh II", "credits": 4, "absences": [{"periods": 3}]}]}
+            "attendance": [{"courseName": "Tiếng Anh II", "credits": 4, "absences": [{"periods": 3}]}],
+            "reminders": [{"reminderId": "r1", "title": "Nộp Lab 4", "dueDate": "2026-12-30T20:00"}], "flashcards": [{"cardId": "f1"}],
+            "expenses": [{"kind": "out", "amount": 50000, "date": "2026-12-27"}], "budget": 1000000}
     return js(f"{BRAIN}const x={json.dumps(data, ensure_ascii=False)};x.now=new Date('2026-12-28T10:00:00');const d={{...assessRisk(x),...x}};let c={{}};"
               f"console.log(JSON.stringify({json.dumps(questions, ensure_ascii=False)}.map(q=>{{const r=respond(q,d,c);c=r?.ctx||{{}};return r?[r.intent,r.text,r.actions.map(a=>a.label)]:null}})))")
 
@@ -105,7 +107,10 @@ class AssistantBrainTests(unittest.TestCase):
             "điểm môn java bao nhiêu": ("grade", "Lập trình Java: B+"), "em nên học lại môn nào": ("improve", "Triết học"),
             "học lại môn giải tích thì tăng bao nhiêu": ("improve", "Giải tích 1 đang là C"), "nếu xác suất được A thì CPA bao nhiêu": ("whatif", "tăng"),
             "nếu kỳ này toàn A thì sao": ("whatif", "A thì CPA là"), "em muốn ra trường loại giỏi": ("goal", "3,2"), "em còn nợ môn nào không": ("debts", "không nợ"),
-            "em có được học bổng không": ("scholarship", "GPA học kỳ 2"), "em có bị cảnh báo không": ("risk", "chưa thuộc diện"), "gpa kỳ trước": ("semester", "3,50"),
+            "em có được học bổng không": ("scholarship", "GPA học kỳ 2"), "em có bị cảnh báo không": ("risk", "chưa thuộc diện"), "8,5 là chữ gì": ("convert", "8,5 là A"), "tuần này học gì": ("timetable", "Thứ Ba 29/12"),
+            "ngày 5/1 em học gì": ("timetable", "05/01/2027"), "ngày 5 tháng 1 em có lịch gì": ("timetable", "D3-101"), "hôm qua em học gì": ("timetable", "27/12/2026"),
+            "deadline sắp tới": ("todo", "Nộp Lab 4: 30/12/2026 lúc 20:00"), "hôm nay có việc gì cần làm": ("todo", "Gần nhất là"), "tháng này em tiêu bao nhiêu": ("money", "đã chi 50.000 đ"),
+            "em còn bao nhiêu tiền": ("money", "Còn lại 950.000 đ"), "hôm nay em cần ôn gì": ("review", "1 thẻ nhớ"), "phòng D5-104 ở đâu": ("room", "Tầng 1"), "gpa kỳ trước": ("semester", "3,50"),
             "em còn bao nhiêu tín chỉ": ("credits", "/130"), "ngày mai em học gì": ("timetable", "D3-101"), "khi nào thi xác suất": ("exams", "30/12/2026"),
             "thi xac suat khi nao": ("exams", "D5-104"), "em được nghỉ mấy buổi tiếng anh 2 nữa": ("attendance", "còn được vắng 9"),
         }
@@ -114,6 +119,13 @@ class AssistantBrainTests(unittest.TestCase):
                 self.assertIsNotNone(got)
                 self.assertEqual(got[0], intent)
                 self.assertIn(text, got[1])
+
+    def test_debts_follow_the_warning_page(self):
+        rows = [named(1, "Giải tích 1", "2025-2026", "1", 3.0, letter="F"), named(2, "Triết học", "2025-2026", "1", None, letter="P"), named(3, "Triết học", "2026-2027", "1", 2.0, letter="F"),
+                {**named(4, "Giáo dục thể chất 1", "2025-2026", "1", None, 1, letter="F"), "passOnly": True}]
+        text = chat("em nợ môn nào", rows=rows)[0][1]
+        self.assertIn("2 môn chưa đạt, 4 tín chỉ", text)
+        self.assertNotIn("Triết học", text)
 
     def test_general_questions_are_left_to_the_sourced_answers(self):
         for q, got in zip(GENERAL, chat(*GENERAL)):
@@ -138,7 +150,8 @@ class AssistantBrainTests(unittest.TestCase):
 
 GENERAL = ["Khi nào bị cảnh báo học tập?", "Học lại thì tính điểm nào?", "Điều kiện học bổng khuyến khích học tập?", "em bị ốm không đi thi được thì sao", "CPA là gì",
            "Mỗi học kỳ được đăng ký bao nhiêu tín chỉ?", "vắng bao nhiêu thì bị cấm thi", "đăng ký tối đa bao nhiêu tín chỉ", "dang ky toi da bao nhieu tin chi",
-           "điểm rèn luyện bao nhiêu là khá", "Bảo lưu cần giấy tờ gì?", "thi hộ bị phạt thế nào", "phúc khảo điểm thi như thế nào", "Điểm học phần tính theo tỉ lệ nào?"]
+           "điểm rèn luyện bao nhiêu là khá", "Bảo lưu cần giấy tờ gì?", "thi hộ bị phạt thế nào", "phúc khảo điểm thi như thế nào", "Điểm học phần tính theo tỉ lệ nào?",
+           "thời tiết hôm nay thế nào", "cần làm gì để tốt nghiệp", "em rớt môn thì phải làm gì", "tiêu chí rèn luyện bao nhiêu điểm", "sinh viên sư phạm được hỗ trợ bao nhiêu tiền", "ngày 31/2 em học gì"]
 
 
 class KnowledgeTests(unittest.TestCase):

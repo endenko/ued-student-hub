@@ -915,6 +915,7 @@ table.data-table tr.row-danger { background: var(--red-soft); }
   top: calc(16px + var(--safe-t));
   right: 16px;
   z-index: 150;
+  pointer-events: none; /* thông báo không che nút đang nằm dưới nó */
   display: flex;
   flex-direction: column;
   gap: 8px;

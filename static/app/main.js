@@ -485,6 +485,10 @@ async function boot() {
         if (ROUTES[route] && (route !== activeRoute || hasParams)) navigate(route, params, false);
     });
 
+    // Ô chỉ toàn dấu cách coi như trống. Năm gõ nhầm kiểu 0026 bị chặn ngay ở ô ngày.
+    document.addEventListener('change', (e) => { if (e.target.matches?.('input[type=text], input:not([type]), textarea') && e.target.value && !e.target.value.trim()) e.target.value = ''; }, true);
+    document.addEventListener('focusin', (e) => { if (e.target.matches?.('input[type=date]:not([min]), input[type=datetime-local]:not([min])')) { const t = e.target.type === 'date' ? '' : 'T00:00'; e.target.min = `2000-01-01${t}`; if (!e.target.max) e.target.max = `2100-12-31${t}`; } });
+
     applyRole();
     window.addEventListener('hub:session', () => { if (!getSession() && ['advisor', 'school'].includes(activeRoute)) navigate('login', { error: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.' }); });
     const initial = parseHash();
