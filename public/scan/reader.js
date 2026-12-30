@@ -3,6 +3,7 @@
 const Reader = (() => {
     const { step, size, warpQuad } = Prepare;
     const LIMIT = 2600;   // như RAPID_LIMIT_SIDE
+    const PIXELS = 1_750_000; // như RAPID_DET_PIXELS: dò chữ trên bản nhỏ hơn cho nhẹ máy, còn đọc chữ thì cắt từ bản lớn
     const BATCH = 6;
     const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     const round32 = (n) => Math.max(32, evenRound(Math.floor(n) / 32) * 32);
@@ -57,7 +58,7 @@ const Reader = (() => {
     }
 
     async function detect(session, bgr) {
-        const k = Math.min(1, LIMIT / Math.max(bgr.rows, bgr.cols));
+        const long = Math.max(bgr.rows, bgr.cols), k = Math.min(1, Math.floor(Math.min(LIMIT, long * Math.sqrt(PIXELS / (bgr.rows * bgr.cols)))) / long);
         const w = round32(bgr.cols * k), h = round32(bgr.rows * k), small = new cv.Mat();
         cv.resize(bgr, small, size(w, h), 0, 0, cv.INTER_LINEAR);
         const input = tensor([small], h, w);
@@ -91,25 +92,25 @@ const Reader = (() => {
         return boxes;
     }
 
-    function cutOut(bgr, box) {
+    function cutOut(bgr, box, flat) {
         const w = Math.floor(Math.max(dist(box[0], box[1]), dist(box[2], box[3])));
         const h = Math.floor(Math.max(dist(box[0], box[3]), dist(box[1], box[2])));
         const out = warpQuad(bgr, box, w, h, (n) => n);
-        return h / w >= 1.5 ? step(out, (a, o) => cv.rotate(a, o, cv.ROTATE_90_COUNTERCLOCKWISE)) : out;
+        return !flat && h / w >= 1.5 ? step(out, (a, o) => cv.rotate(a, o, cv.ROTATE_90_COUNTERCLOCKWISE)) : out;
     }
 
-    async function recognise(session, letters, bgr, boxes, tick) {
+    async function recognise(session, letters, bgr, boxes, tick, flat) {
         const lines = boxes.map((box) => ({ box, wide: dist(box[0], box[1]) / dist(box[0], box[3]) }));
         for (const line of lines) {
             const w = Math.floor(Math.max(dist(line.box[0], line.box[1]), dist(line.box[2], line.box[3])));
             const h = Math.floor(Math.max(dist(line.box[0], line.box[3]), dist(line.box[1], line.box[2])));
-            line.wide = h / w >= 1.5 ? h / w : w / h;
+            line.wide = !flat && h / w >= 1.5 ? h / w : w / h;
         }
         lines.sort((a, b) => a.wide - b.wide);
         for (let at = 0; at < lines.length; at += BATCH) {
             const part = lines.slice(at, at + BATCH);
             const width = Math.floor(48 * Math.max(320 / 48, ...part.map((l) => l.wide)));
-            const mats = part.map((line) => step(cutOut(bgr, line.box), (a, o) =>
+            const mats = part.map((line) => step(cutOut(bgr, line.box, flat), (a, o) =>
                 cv.resize(a, o, size(Math.min(width, Math.ceil(48 * a.cols / a.rows)), 48), 0, 0, cv.INTER_LINEAR)));
             const input = tensor(mats, 48, width);
             mats.forEach((m) => m.delete());
@@ -164,6 +165,13 @@ const Reader = (() => {
         return inReadingOrder(words);
     }
 
-    return { read };
+    /** Đọc các khung [x0, y0, x1, y1] đã biết chỗ, mỗi khung một dòng chữ. Trả về [{text, score}] theo đúng thứ tự. */
+    async function crops({ rec, letters }, bgr, rects) {
+        const boxes = rects.map(([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+        const lines = await recognise(rec, letters, bgr, boxes, () => {}, true), found = new Map(lines.map((l) => [l.box, l]));
+        return boxes.map((box) => found.get(box));
+    }
+
+    return { read, crops };
 })();
 self.Reader = Reader;

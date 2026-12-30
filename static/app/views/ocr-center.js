@@ -12,6 +12,7 @@ import { PERIODS, letterFromScore10, ruleForCohort } from '../calc-engine.js';
 import { pastedRows, readSchedule, semesterOfCodes, weekStartFits } from '../hub/schedule-paste.js';
 import { parseXlsx } from '../hub/table-file.js';
 import { mountImageEditor, shrinkForUpload } from '../image-editor.js';
+import { clashesInside, planMerge, updated } from '../scan-merge.js';
 import { CannotScanHere, canScanHere, readerSaved, scanHere } from '../scan.js';
 import { attachCourseAutocomplete, confirmDialog, esc, icon, renderIcons, semesterFullLabel, toast } from '../ui.js';
 
@@ -29,13 +30,6 @@ const SOURCE_MODES = [
     { id: 'phone', label: 'Chụp điện thoại' },
     { id: 'handwriting', label: 'Viết tay' },
 ];
-
-function lessonKey(r) {
-    return JSON.stringify([String(r.courseCode || r.ma_hp || r.courseName || r.ten_mon || '').trim().toLowerCase(),
-        Number(r.weekday || r.thu), r.startTime || r.start, r.endTime || r.end,
-        r.classroom || r.phong || '', r.courseGroup || r.group || r.nhom || '',
-        [...new Set(r.studyWeeks || r.tuan || [])].sort((a,b)=>a-b).join(',')]);
-}
 
 function modeMetaById(id) {
     return OCR_MODES.find((m) => m.id === id) || OCR_MODES[0];
@@ -140,36 +134,16 @@ export async function renderOcrCenter(container, navigate, params = {}) {
 
     async function markDuplicatesFor(modeKey, semId, rows) {
         if (!Array.isArray(rows)) return;
-        if (modeKey === 'timetable') {
-            const existing = (await getAll('timetables')).filter((t) => t.semesterId === semId);
-            const keys = new Set(existing.map(lessonKey));
-            rows.forEach((r) => {
-                const k = lessonKey(r);
-                r._duplicate = keys.has(k);
-                r._include = !r._duplicate;
-            });
-        } else if (modeKey === 'exam') {
-            const existing = (await getAll('examinations')).filter((e) => e.semesterId === semId);
-            const keys = new Set(existing.map((e) => `${(e.courseCode || e.courseName || '').toLowerCase()}|${e.examDate}|${e.startTime}`));
-            rows.forEach((r) => {
-                let iso = r.iso_date || '';
-                if (!iso && r.ngay && /^\d{2}-\d{2}-\d{4}$/.test(r.ngay)) {
-                    const [d, m, y] = r.ngay.split('-');
-                    iso = `${y}-${m}-${d}`;
-                }
-                const k = `${(r.ma_hp || r.ten_mon || '').toLowerCase()}|${iso}|${r.gio || ''}`;
-                r._duplicate = keys.has(k);
-                r._include = !r._duplicate;
-            });
-        } else if (modeKey === 'transcript') {
-            const existing = (await getAll('student_courses')).filter((c) => c.semesterId === semId);
-            const keys = new Set(existing.map((c) => `${(c.courseCode || c.courseName || '').toLowerCase()}|${c.attemptNumber || 1}`));
-            rows.forEach((r) => {
-                const k = `${(r.ma_hp || (r.ten_mon || '')).toLowerCase()}|${Number(r.lan) || 1}`;
-                r._duplicate = keys.has(k);
-                r._include = !r._duplicate;
-            });
-        }
+        const store = { timetable: 'timetables', exam: 'examinations', transcript: 'student_courses' }[modeKey];
+        if (!store) return;
+        const plan = planMerge(modeKey, (await getAll(store)).filter((x) => x.semesterId === semId), rows);
+        rows.forEach((r, i) => {
+            r._duplicate = plan.rows[i].state === 'same';
+            r._update = plan.rows[i].state === 'update';
+            r._include = !r._duplicate;
+        });
+        state.leftover = modeKey === 'timetable' ? plan.left.length : 0;
+        state.replaceAll = false;
     }
 
     let roster;
@@ -531,27 +505,24 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             return;
         }
         const origDataUrl = state.keepImage && state.rawFile ? await readAsDataUrl(state.rawFile) : null;
-        let savedCount = 0;
+        let savedCount = 0, changed = 0, removed = 0;
 
         if (effMode === 'timetable') {
             for (const r of activeRows) {
                 if (![2,3,4,5,6,7,8].includes(Number(r.thu)) || !r.tiet?.length || !r.tiet.every((n,i)=>PERIODS[n] && (!i || n===r.tiet[i-1]+1)) || r.tuan?.some(n=>!Number.isInteger(n)) || (r.provisional && !r.tuan?.length)) return toast('Kiểm tra thứ, tiết liên tiếp và tuần học từng dòng. Ví dụ 1-3,5 cho tuần học.', 'error');
 
             }
-            const existing = (await getAll('timetables')).filter((t) => t.semesterId === sem.semesterId);
-            const dupKeys = new Set(existing.map(lessonKey));
+            const plan = planMerge('timetable', (await getAll('timetables')).filter((t) => t.semesterId === sem.semesterId), state.editedRows);
             const palette = ['#E8F0FF', '#EEE8FF', '#FEF5DC', '#FDE8EA', '#DCF4EE', '#E6F4FE'];
             const toAdd = [];
             activeRows.forEach((r, idx) => {
-                const key = lessonKey(r);
-                if (!r.ten_mon && !r.ma_hp) return;
-                if (dupKeys.has(key)) return;
-                dupKeys.add(key);
+                const step = plan.rows[state.editedRows.indexOf(r)]; // tính cả dòng không chọn, để buổi đó không bị coi là ảnh không có
+                if ((!r.ten_mon && !r.ma_hp) || step.state === 'same') return;
                 const periods = Array.isArray(r.tiet) ? r.tiet : String(r.tiet || '').split(',').map(Number).filter(Boolean);
                 const weeks = Array.isArray(r.tuan) ? r.tuan : String(r.tuan || '').split(',').map(Number).filter(Boolean);
                 const startT = r.start || (periods.length && PERIODS[periods[0]] ? PERIODS[periods[0]][0] : '07:00');
                 const endT = r.end || (periods.length && PERIODS[periods[periods.length - 1]] ? PERIODS[periods[periods.length - 1]][1] : '08:45');
-                toAdd.push({
+                const fresh = {
                     timetableId: uid('tt'),
                     semesterId: sem.semesterId,
                     courseCode: r.ma_hp || '',
@@ -573,17 +544,23 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                     classType: r.loai_hp || 'Lý thuyết',
                     color: palette[idx % palette.length],
                     sourceImageId: state.keepImage ? 'ocr' : '',
-                });
+                };
+                const { old } = step;
+                toAdd.push(old ? updated('timetable', old, fresh, ['color', 'classType', 'sourceImageId']) : fresh);
+                changed += old ? 1 : 0;
             });
             if (weekOneFor(sem)) {
                 sem.weekStartDate = weekOneFor(sem);
                 await putItem('semesters', sem, true);
             }
+            if (state.replaceAll && state.batchQueue.length < 2) {
+                for (const t of plan.left) await deleteItem('timetables', t.timetableId, true);
+                removed = plan.left.length;
+            }
             await bulkPut('timetables', toAdd);
             savedCount = toAdd.length;
         } else if (effMode === 'exam') {
-            const existing = (await getAll('examinations')).filter((e) => e.semesterId === sem.semesterId);
-            const dupKeys = new Set(existing.map((e) => `${e.courseCode || e.courseName}|${e.examDate}|${e.startTime}`));
+            const plan = planMerge('exam', (await getAll('examinations')).filter((e) => e.semesterId === sem.semesterId), state.editedRows);
             const toAdd = [];
             activeRows.forEach((r) => {
                 let iso = r.iso_date || '';
@@ -591,11 +568,9 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                     const [d, m, y] = r.ngay.split('-');
                     iso = `${y}-${m}-${d}`;
                 }
-                const key = `${r.ma_hp || r.ten_mon}|${iso}|${r.gio || ''}`;
-                if (!r.ten_mon && !r.ma_hp) return;
-                if (dupKeys.has(key)) return;
-                dupKeys.add(key);
-                toAdd.push({
+                const step = plan.rows[state.editedRows.indexOf(r)]; // tính cả dòng không chọn, để buổi đó không bị coi là ảnh không có
+                if ((!r.ten_mon && !r.ma_hp) || step.state === 'same') return;
+                const fresh = {
                     examId: uid('ex'),
                     semesterId: sem.semesterId,
                     courseCode: r.ma_hp || '',
@@ -617,7 +592,10 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                     notes: '',
                     status: 'upcoming',
                     reminderLeads: ['7d', '3d', '1d', '3h', '30m'],
-                });
+                };
+                const { old } = step;
+                toAdd.push(old ? updated('exam', old, fresh, ['reminderLeads']) : fresh);
+                changed += old ? 1 : 0;
             });
             if (state.result?.meta?.faculty_courses?.length) {
                 sem.facultyCourses = state.result.meta.faculty_courses;
@@ -627,15 +605,13 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             savedCount = toAdd.length;
         } else if (effMode === 'transcript') {
             const rule = ruleForCohort(profile?.cohort);
-            const existing = (await getAll('student_courses')).filter((c) => c.semesterId === sem.semesterId);
-            const dupKeys = new Set(existing.map((c) => `${c.courseCode || c.courseName.toLowerCase()}|${c.attemptNumber || 1}`));
+            const plan = planMerge('transcript', (await getAll('student_courses')).filter((c) => c.semesterId === sem.semesterId), state.editedRows);
             const toAdd = [];
             activeRows.forEach((r) => {
                 if (!r.ten_mon) return;
                 const attempt = Number(r.lan) || 1;
-                const key = `${r.ma_hp || r.ten_mon.toLowerCase()}|${attempt}`;
-                if (dupKeys.has(key)) return;
-                dupKeys.add(key);
+                const step = plan.rows[state.editedRows.indexOf(r)]; // tính cả dòng không chọn, để buổi đó không bị coi là ảnh không có
+                if (step.state === 'same') return;
                 const s10 = r.diem_10 !== null && r.diem_10 !== undefined && r.diem_10 !== '' ? Number(r.diem_10) : null;
                 let letter = r.diem_he_4 || '';
                 let gp = null;
@@ -647,7 +623,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 const status = r.course_status === 'in_progress' || (!letter && s10 === null)
                     ? 'in_progress'
                     : (letter === 'F' ? 'failed' : (r.course_status === 'completed_suggested' ? 'completed' : (r.course_status || 'completed')));
-                toAdd.push({
+                const fresh = {
                     recordId: uid('sc'),
                     semesterId: sem.semesterId,
                     academicYear: sem.academicYear,
@@ -661,7 +637,10 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                     courseStatus: status,
                     attemptNumber: attempt,
                     source: 'ocr_transcript',
-                });
+                };
+                const { old } = step;
+                toAdd.push(old ? updated('transcript', old, fresh, r.tin_chi ? [] : ['credits']) : fresh);
+                changed += old ? 1 : 0;
             });
             await bulkPut('student_courses', toAdd);
             savedCount = toAdd.length;
@@ -711,7 +690,9 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             semesterId: sem.semesterId,
         });
 
-        toast(`Đã xác nhận và lưu ${savedCount} bản ghi vào ${semesterFullLabel(sem)}!`, 'success');
+        const added = savedCount - changed;
+        const done = [added && `thêm ${added}`, changed && `sửa ${changed}`, removed && `bỏ ${removed} buổi cũ`].filter(Boolean).join(', ');
+        toast(done ? `Đã lưu vào ${semesterFullLabel(sem)}: ${done}.` : 'Các dòng này đã có sẵn nên không lưu thêm.', 'success');
 
         // If working inside a batch queue, advance to the next unconfirmed item instead of leaving!
         if (state.activeQueueId && state.batchQueue.length > 1) {
@@ -1010,6 +991,10 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 ${effMode==='exam' && state.result?.meta?.faculty_courses?.length?`<details><summary>Học phần khoa bố trí · chưa có ngày thi</summary>
                     ${state.result.meta.faculty_courses.map((c,i)=>`<div class="form-grid">${Object.entries({ma_hp:'Mã HP',ten_mon:'Tên môn',nhom:'Nhóm',tin_chi:'TC',hinh_thuc:'Hình thức'}).map(([k,l])=>`<label>${l}<input class="input" data-faculty="${i}" data-prop="${k}" value="${esc(c[k]??'')}"></label>`).join('')}</div>`).join('')}</details>`:''}
                 <div id="ocrReviewBody"></div>
+                ${effMode === 'timetable' && state.leftover && state.batchQueue.length < 2 ? `<label class="row small" style="cursor:pointer;">
+                    <input type="checkbox" id="chkReplaceAll" ${state.replaceAll ? 'checked' : ''} />
+                    Bỏ ${state.leftover} buổi đã lưu trong học kỳ này mà ảnh không có. Chọn khi lần quét trước bị sai.
+                </label>` : ''}
 
                 <div class="row-between review-save">
                     <button class="btn btn-outline" id="btnCancelReview">Bỏ</button>
@@ -1045,6 +1030,8 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             syncBackToActiveQueue();
             paint();
         };
+        const replace = stage.querySelector('#chkReplaceAll');
+        if (replace) replace.onchange = () => { state.replaceAll = replace.checked; };
         stage.querySelector('#chkKeepImg').onchange = (e) => { state.keepImage = e.target.checked; };
         stage.querySelector('#btnReprocess').onclick = () => { state.step = 'edit'; paint(); };
         stage.querySelector('#btnNewScan').onclick = () => { state.step = 'pick'; paint(); };
@@ -1125,6 +1112,9 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         };
 
         const dupCount = state.editedRows.filter((r) => r._duplicate).length;
+        const clash = effMode === 'timetable' ? clashesInside(state.editedRows) : [];
+        const marks = (r, i) => [r._duplicate && 'Đã lưu', r._update && 'Sửa bản đã lưu', clash[i] && `Trùng giờ với ${esc(clash[i])}, xem lại`]
+            .filter(Boolean).map((t) => `<div class="xs"><span class="badge badge-orange">${t}</span></div>`).join('');
         const toolbarHtml = `
             <div class="row-between" style="margin-bottom:8px;">
                 <div class="row" style="gap:8px;">
@@ -1142,10 +1132,10 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                         <thead><tr><th>Lưu</th><th>Mã HP</th><th>Tên học phần</th><th>Thứ</th><th>Tiết</th><th>Tuần học</th><th>Phòng</th><th>Nhóm HP</th><th>TC</th><th>Sĩ số</th><th>Buổi</th><th>Giảng viên</th><th>Bắt đầu</th><th>Kết thúc</th><th>Độ tin cậy</th><th></th></tr></thead>
                         <tbody>
                             ${state.editedRows.map((r, i) => `
-                                <tr class="${r._duplicate ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
+                                <tr class="${r._duplicate || clash[i] ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
                                     <td><input type="checkbox" data-inc="${i}" ${r._include !== false ? 'checked' : ''} /></td>
                                     <td><input class="input tabular" style="min-width:92px;padding:6px;" data-i="${i}" data-f="ma_hp" value="${esc(r.ma_hp || '')}" /></td>
-                                    <td><input class="input" style="min-width:170px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${r._duplicate ? '<div class="xs"><span class="badge badge-orange">Trùng đã lưu</span></div>' : ''}</td>
+                                    <td><input class="input" style="min-width:170px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${marks(r, i)}</td>
                                     <td><select class="input" style="min-width:105px" data-i="${i}" data-f="thu"><option value="">Chọn thứ</option>${[2,3,4,5,6,7,8].map(d=>`<option value="${d}" ${Number(r.thu)===d?'selected':''}>${d===8?'Chủ nhật':'Thứ '+d}</option>`).join('')}</select></td>
                                     <td><input class="input tabular" style="width:86px;padding:6px;" data-i="${i}" data-f="tiet" value="${esc(Array.isArray(r.tiet) ? r.tiet.join(',') : (r.tiet || ''))}" /></td>
                                     <td><input class="input tabular" style="min-width:120px;padding:6px;" data-i="${i}" data-f="tuan" value="${esc(Array.isArray(r.tuan) ? weekRanges(r.tuan) : (r.tuan || ''))}" placeholder="1-8, 10-15" /></td>
@@ -1172,10 +1162,10 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                         <thead><tr><th>Lưu</th><th>Mã HP</th><th>Môn thi</th><th>Ngày thi</th><th>Giờ</th><th>Phòng</th><th>SBD</th><th>Hình thức</th><th>Nhóm HP</th><th>Nhóm thi</th><th>Buổi</th><th>Ngày đăng ký hoãn</th><th>Lý do</th><th>Trạng thái duyệt</th><th>Ngày duyệt</th><th>Độ tin cậy</th><th></th></tr></thead>
                         <tbody>
                             ${state.editedRows.map((r, i) => `
-                                <tr class="${r._duplicate ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
+                                <tr class="${r._duplicate || clash[i] ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
                                     <td><input type="checkbox" data-inc="${i}" ${r._include !== false ? 'checked' : ''} /></td>
                                     <td><input class="input tabular" style="min-width:88px;padding:6px;" data-i="${i}" data-f="ma_hp" value="${esc(r.ma_hp || '')}" /></td>
-                                    <td><input class="input" style="min-width:160px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${r._duplicate ? '<div class="xs"><span class="badge badge-orange">Trùng đã lưu</span></div>' : ''}</td>
+                                    <td><input class="input" style="min-width:160px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${marks(r, i)}</td>
                                     <td><input class="input tabular" style="width:130px;padding:6px;" type="date" data-i="${i}" data-f="iso_date" value="${esc(r.iso_date || (r.ngay && r.ngay.includes('-') && r.ngay.length === 10 ? r.ngay.split('-').reverse().join('-') : ''))}" /></td>
                                     <td><input class="input tabular" style="width:84px;padding:6px;" type="time" data-i="${i}" data-f="gio" value="${esc(r.gio || '')}" /></td>
                                     <td><input class="input" style="width:86px;padding:6px;" data-i="${i}" data-f="phong" value="${esc(r.phong || '')}" /></td>
@@ -1203,10 +1193,10 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                         <thead><tr><th>Lưu</th><th>Mã HP</th><th>Tên học phần</th><th>TC</th><th>Điểm 10</th><th>Chữ</th><th>Lần</th><th>Độ tin cậy</th><th></th></tr></thead>
                         <tbody>
                             ${state.editedRows.map((r, i) => `
-                                <tr class="${r._duplicate ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
+                                <tr class="${r._duplicate || clash[i] ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
                                     <td><input type="checkbox" data-inc="${i}" ${r._include !== false ? 'checked' : ''} /></td>
                                     <td><input class="input tabular" style="min-width:88px;padding:6px;" data-i="${i}" data-f="ma_hp" value="${esc(r.ma_hp || '')}" /></td>
-                                    <td><input class="input" style="min-width:170px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${r._duplicate ? '<div class="xs"><span class="badge badge-orange">Trùng đã lưu</span></div>' : ''}</td>
+                                    <td><input class="input" style="min-width:170px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${marks(r, i)}</td>
                                     <td><input class="input tabular" style="width:52px;padding:6px;" type="number" min="0" max="15" data-i="${i}" data-f="tin_chi" value="${esc(r.tin_chi ?? 3)}" /></td>
                                     <td><input class="input tabular" style="width:68px;padding:6px;" type="number" step="0.1" min="0" max="10" data-i="${i}" data-f="diem_10" value="${esc(r.diem_10 ?? '')}" /></td>
                                     <td><input class="input" style="width:58px;padding:6px;" data-i="${i}" data-f="diem_he_4" value="${esc(r.diem_he_4 || '')}" /></td>

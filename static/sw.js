@@ -61,6 +61,7 @@ const NEEDED = [
     '/static/app/hub/schedule-paste.js',
     '/static/app/hub/table-file.js',
     '/static/app/image-editor.js',
+    '/static/app/scan-merge.js',
     '/static/app/scan.js',
     '/static/app/backup.js',
     '/static/app/hub/grade-insights.js',

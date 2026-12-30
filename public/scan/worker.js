@@ -1,6 +1,6 @@
 /* Đọc ảnh bảng điểm, lịch học, lịch thi ngay trên máy sinh viên. Ảnh không rời khỏi máy.
  * Nhận {id, rgba, width, height, photo, plain}, trả {id, words, grid, width, height}. */
-/* global cv, ort, Prepare, Reader, Grid */
+/* global cv, ort, Prepare, Reader, Grid, Cells */
 const VERSION = new URL(self.location).searchParams.get('v') || '1';
 const BUNDLED = self.location.search.includes('bundled'); // nằm sẵn trong app thì không cần lưu thêm bản nữa
 const STORE = `ued-scan-${VERSION}`;
@@ -65,12 +65,18 @@ async function prepare(id) {
     ]);
     say(id, 'start', 0);
     await startOpenCv(cvWasm);
-    importScripts('ort.wasm.min.js', `prepare.js?v=${VERSION}`, `reader.js?v=${VERSION}`, `grid.js?v=${VERSION}`);
+    importScripts('ort.wasm.min.js', `prepare.js?v=${VERSION}`, `reader.js?v=${VERSION}`, `grid.js?v=${VERSION}`, `cells.js?v=${VERSION}`);
     ort.env.wasm.wasmBinary = ortWasm.buffer;
     ort.env.wasm.wasmPaths = new URL('.', self.location).href;
     ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)) : 1;
     const options = { executionProviders: ['wasm'], graphOptimizationLevel: 'all', enableCpuMemArena: false, enableMemPattern: false };
     return { det: await ort.InferenceSession.create(det, options), rec: await ort.InferenceSession.create(rec, options), letters };
+}
+
+/** Ảnh đúng chiều thì đọc ra được ít nhất hai mã môn hoặc vài từ của tiêu đề bảng. Như _upright trong app.py. */
+function upright(words) {
+    const text = words.map((w) => w.text).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+    return (text.match(/\b\d{8}\b/g) || []).length >= 2 || ['hoc phan', 'hoc ky', 'nam hoc', 'ma hp', 'diem', 'trang chu'].filter((k) => text.includes(k)).length >= 2;
 }
 
 let queue = Promise.resolve();
@@ -84,16 +90,26 @@ self.onmessage = ({ data }) => {
             clock('load', t);
             say(id, 'prepare', 0);
             t = performance.now();
-            const page = Prepare.run(new Uint8Array(rgba), width, height, photo, plain);
+            const pixels = new Uint8Array(rgba), camera = photo || (!plain && Prepare.fromCamera(pixels, width, height));
+            let page = Prepare.run(pixels, width, height, camera, plain), columns = null;
             clock('prepare', t);
             t = performance.now();
             say(id, 'read', 0);
-            const words = await Reader.read(models, page, (share) => say(id, 'read', share));
+            const tick = (share) => say(id, 'read', share);
+            let words = await Reader.read(models, page, tick);
+            if (camera && !plain && !upright(words)) { // ảnh có thể bị lộn ngược: đọc lại một lần
+                const other = Prepare.run(pixels, width, height, camera, plain, true), again = await Reader.read(models, other, tick), keep = upright(again);
+                (keep ? page : other).delete();
+                if (keep) [page, words] = [other, again];
+            }
             clock('read', t);
             t = performance.now();
-            const grid = Grid.measure(page, words);
+            if (!plain) ({ page, words, columns } = await Cells.complete(page, words, (on, boxes) => Reader.crops(models, on, boxes)));
+            clock('cells', t);
+            t = performance.now();
+            const grid = Grid.measure(page, words, columns);
             clock('grid', t);
-            self.postMessage({ id, words, grid, width: page.cols, height: page.rows, times });
+            self.postMessage({ id, words, grid, photo: camera, width: page.cols, height: page.rows, times });
             page.delete();
         } catch (error) {
             ready = null;

@@ -69,6 +69,37 @@ const file = (name) => path.join(IMAGES, name);
         assert.deepEqual([got.weekday, got.periods, got.studyWeeks, got.classroom], [w.thu, w.tiet, w.tuan, w.phong]);
     }
 
+    // Lần quét trước bị sai: quét lại thì sửa buổi cũ, bỏ được buổi không có thật, không còn buổi nào chồng giờ
+    const kept = lessons.find((l) => l.courseCode === want[0].ma_hp).timetableId;
+    await page.evaluate(async (id) => {
+        const db = await import('/static/app/db.js');
+        const old = await db.getById('timetables', id);
+        await db.putItem('timetables', { ...old, studyWeeks: old.studyWeeks.slice(0, 1), classroom: 'AS-3', notes: 'mang máy tính' });
+        await db.putItem('timetables', { ...old, timetableId: 'sai', courseCode: '39999999', courseName: 'Môn đọc sai' });
+    }, kept);
+    await open();
+    await page.setInputFiles('#fileCamera', file('timetable0-photo.jpg'));
+    await page.click('#btnStartOcr');
+    await page.waitForSelector('.review-table tbody tr');
+    assert.match(await page.innerText('.review-table tbody tr:first-child'), /Sửa bản đã lưu/);
+    assert.match(await page.innerText('.review-table tbody tr:nth-child(2)'), /Đã lưu/);
+    await page.check('#chkReplaceAll');
+    await shot('4b-quet-lai', true);
+    await page.click('#btnConfirmSave');
+    await page.waitForFunction(() => location.hash.startsWith('#timetable'));
+    const again = await rows('timetables');
+    assert.equal(again.length, want.length);
+    const mended = again.find((l) => l.timetableId === kept);
+    assert.deepEqual([mended.studyWeeks, mended.classroom, mended.notes], [want[0].tuan, want[0].phong, 'mang máy tính']);
+
+    // Ảnh rung tay: nói rõ cần chụp lại, không đưa ra bảng sai
+    await open();
+    await page.setInputFiles('#fileCamera', path.join(__dirname, 'fixtures/camera/timetable0-shaken.jpg'));
+    await page.click('#btnStartOcr');
+    await page.waitForFunction(() => /chụp lại/.test(document.querySelector('main').innerText));
+    assert.equal(await page.locator('.review-table').count(), 0);
+    await shot('4c-chup-lai');
+
     // Ba ảnh một lần, một ảnh hỏng: ảnh hỏng báo lỗi, hai ảnh kia vẫn lưu được
     await open();
     fs.writeFileSync(`${OUT}/hong.png`, 'không phải ảnh');

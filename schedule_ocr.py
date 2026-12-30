@@ -733,6 +733,11 @@ _GIVEN = ("Thị Văn Đình Quang Minh Thu Thanh Hồng Ngọc Xuân Hữu Đ�
           "Tùng Tuyết Tường Uyên Vân Việt Vinh Vũ Yến An Bích Bình Bảo Châu Chi Chính Chung Cường Diễm Diệu Dung Dũng Dương Đạt Đông Giang Hào Viết Thế Trần").split()
 
 
+def _room_only(text):
+    """Ô phòng mà không có chữ số thì là chữ của cột bên cạnh (Sáng, Chiều), trừ sân tập, hội trường, thi online."""
+    return text if re.search(r"\d", text or "") or re.search(r"\b(san|online|hoi truong|phong|nha|xuong)\b", normalize(text or "")) else ""
+
+
 def fix_teacher(text):
     """Tên giảng viên trong ảnh hay mất dấu hoặc sai một nét. So từng tiếng với họ và tên đệm thường gặp, chỉ sửa khi rất giống."""
     from difflib import SequenceMatcher
@@ -1005,7 +1010,7 @@ def parse_portal_grid(grid, words, mode):
             for start, end, span in period_span(periods) or [("", "", [])]:
                 rows.append(dict(ma_hp=_text(anchor), ten_mon=cell(*cols[4]), thu=day,
                                  nhom=cell(*cols[2]), si_so=cell(*cols[3]), tiet=span, tuan=weeks,
-                                 giang_vien="" if _marks_only(cell(*cols[21])) else fix_teacher(cell(*cols[21])), phong=fix_room(cell(*cols[22])),
+                                 giang_vien="" if _marks_only(cell(*cols[21])) else fix_teacher(cell(*cols[21])), phong=_room_only(fix_room(cell(*cols[22]))),
                                  buoi=("Sáng" if span[0] <= 6 else "Chiều" if span[0] <= 12 else "Tối") if span else cell(*cols[5]),
                                  start=start, end=end, confidence=75 if clear and not missing else 55,
                                  validation_status="needs_review", missing_fields=missing))
@@ -1054,7 +1059,7 @@ def parse_portal_grid(grid, words, mode):
             rows.append(dict(ma_hp=_text(anchor), ten_mon=field(.206,.40), hinh_thuc=method,
                              gio=clock, ngay=day, iso_date=_iso_date(day), ky_thi=_detect_exam_type(_blob(words)),
                              buoi=("Sáng" if clock < "12" else "Chiều") if clock else "",
-                             nhom="".join(map(_text, groups)), nhom_thi=field(.633,.69), phong=fix_room(field(.69,.757)) or _room(whole),
+                             nhom="".join(map(_text, groups)), nhom_thi=field(.633,.69), phong=_room_only(fix_room(field(.69,.757))) or _room(whole),
                              hoan=field(.757,.835), ly_do=field(.835,.861), duyet=field(.861,.919),
                              ngay_duyet=field(.919,1), confidence=50 if missing else 70,
                              validation_status="needs_review", missing_fields=missing))
