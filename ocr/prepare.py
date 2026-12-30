@@ -163,8 +163,7 @@ def _straighten(bgr: np.ndarray) -> tuple[np.ndarray, bool]:
     scale = min(focal, 4000 / float((high - low).max()))
     move = np.array([[scale, 0, -low[0] * scale], [0, scale, -low[1] * scale], [0, 0, 1]])
     size = tuple(int(v) for v in (high - low) * scale)
-    paper = tuple(float(v) for v in np.percentile(bgr[::16, ::16].reshape(-1, 3), 80, axis=0))  # phần ngoài ảnh tô như giấy để không bị coi là nét chữ
-    return cv2.warpPerspective(bgr, move @ back, size, flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=paper), True
+    return cv2.warpPerspective(bgr, move @ back, size, flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), True
 
 
 def blue_mask(bgr: np.ndarray) -> np.ndarray:

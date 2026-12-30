@@ -602,7 +602,7 @@ def parse_timetable(words) -> dict:
         if not period_marks and a.isdigit() and n.isdigit() and 1 <= int(a) <= 15 and 1 <= int(n) <= 16-int(a):
             period_marks = list(range(int(a),int(a)+int(n)))
         teacher = column(row,"giang vien","ten cb","gv","can bo")
-        lecturer = teacher if re.fullmatch(r"[^\W\d_][^\d]{3,70}",teacher) else ""
+        lecturer = teacher if re.fullmatch(r"[^\W\d_][^\d]{3,70}",teacher) and not _marks_only(teacher) else ""
         credits = column(row,"tc","tin chi","so tc")
         room = _room(column(row,"phong","phong hoc")) or room
         if not group:
@@ -611,6 +611,9 @@ def parse_timetable(words) -> dict:
         mask = re.search(r"(?<!\S)[0-9-]{10,25}(?!\S)",joined)
         if not week_marks and mask and all(c=="-" or c==str(i%10) for i,c in enumerate(mask[0],1)):
             week_marks = [i for i,c in enumerate(mask[0],1) if c!="-"]
+        # Một dòng của cổng chỉ có một khối tiết liền nhau. Ra nhiều khối là đã lẫn dấu x của tuần sang tiết: để trống cho người dùng điền, không đoán.
+        if len(period_span(period_marks)) > 1:
+            period_marks, week_marks = [], []
         row_conf = _row_conf(row)
         missing = []
         if not day:
@@ -885,17 +888,27 @@ def _marked_cells(gray, centres, columns, reach):
     import cv2
     import numpy as np
     depth = np.zeros((len(centres), len(columns)))
+    if columns:  # làm mịn theo cỡ ô: dấu x thành một chấm đậm, hạt nhiễu và sọc màn hình thì tan đi
+        gray = cv2.GaussianBlur(np.asarray(gray, np.float32), (0, 0), max(.6, .085 * float(np.median([b - a for a, b in columns]))))
     for i, cy in enumerate(centres):
         for j, (a, b) in enumerate(columns):
             inset = max(2, (b - a) * .2)
             box = gray[max(0, int(cy - reach)):int(cy + reach) + 1, int(a + inset):int(b - inset) + 1]
-            if box.size:
-                depth[i, j] = np.percentile(box, 80) - np.percentile(box, 6)
+            if not box.size:
+                continue
+            # Cột điểm ảnh tối suốt chiều cao là mép màn hình hoặc vạch kẻ, không phải dấu x.
+            tops = np.percentile(box, 80, axis=0)
+            box = box[:, tops > tops.max() - 25]
+            depth[i, j] = np.percentile(box, 80) - np.percentile(box, 6)
     cap = np.clip(depth, 0, 255).astype(np.uint8)
     cut, _ = cv2.threshold(cap.reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     on = cap > cut
-    clear = bool(on.any() and (~on).any() and np.percentile(cap[on], 10) - np.percentile(cap[~on], 90) > 12)
-    return on, clear
+    if not on.any() or on.all():
+        return on, False
+    # Rõ khi hai nhóm cách nhau hẳn và không ô nào lơ lửng ở giữa.
+    gap = float(np.median(cap[on])) - float(np.median(cap[~on]))
+    clear = np.percentile(cap[on], 10) - np.percentile(cap[~on], 90) > 10 and float(cap[on].min()) - float(cap[~on].max()) > .12 * gap
+    return on, bool(clear)
 
 
 def measure_portal_grid(image, words, mode="timetable", columns=None):

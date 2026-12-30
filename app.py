@@ -1083,7 +1083,25 @@ def _table_from_words(words, mode, measure, engine, photo=False):
     """
     if mode == "handwriting":
         return _build_handwriting_payload(words, engine)
-    words = tidy(words)
+    sure = sorted(w.get("conf", 1) for w in words if len(w["text"]) > 1)
+    sure = sure[len(sure) // 2] if sure else 0
+    if sure < (.8 if photo else .7):  # đo trên bộ ảnh thử: dưới mức này hầu như không ô nào đúng
+        return {"success": False, "error": UNREADABLE, "retake": True}
+    result = _build_table(tidy(words), mode, measure, engine, photo)
+    if photo and mode != "cpa" and "rows" in result and not result["rows"] and not result.get("fields") and not result.get("summary"):
+        return {"success": False, "error": UNREADABLE, "retake": True}
+    codes = [r["ma_hp"] for r in result.get("rows") or [] if r.get("ma_hp")]
+    if photo and sure < .9 and len(codes) >= 3 and sum(db.by_code(c) is None for c in codes) > .6 * len(codes):
+        return {"success": False, "error": UNREADABLE, "retake": True}  # phần lớn mã không có thật: đang đọc nhầm
+    if photo and sure < .88:
+        result.setdefault("warnings", []).insert(0, "Ảnh hơi mờ hoặc tối nên có thể sai vài chỗ. Chụp lại gần hơn, giữ chắc tay sẽ đúng hơn.")
+    return result
+
+
+UNREADABLE = "Ảnh quá mờ hoặc quá tối nên chưa đọc chắc được chữ nào. Hãy bật sáng màn hình, đứng gần cho bảng đầy khung hình, giữ chắc tay rồi chụp lại."
+
+
+def _build_table(words, mode, measure, engine, photo):
     lines = reconstruct_lines(words, 'phone' if photo else 'computer')
     detection = ocr_summary.detect_screenshot_type(words, lines)
     auto = mode == "auto"
