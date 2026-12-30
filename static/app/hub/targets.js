@@ -32,7 +32,7 @@ export async function renderTargets(root, navigate) {
         <section class="hero-blue"><div class="hero-meta">Điểm thi cần đạt, ${esc(semesterFullLabel(sem))}</div>
             <h1 class="hero-title" id="forecast"></h1><div class="small" id="forecastSub" style="margin-top:6px;"></div></section>
         <div class="stack">${list.map(({ c, exam, left, days }, i) => {
-            const cd = exam && formatCountdown(exam.examDate, exam.startTime);
+            const cd = exam && formatCountdown(exam.examDate, exam.startTime, exam.endTime);
             return `<section class="card target-card" data-i="${i}">
                 <div class="row-between" style="align-items:flex-start;"><div><strong style="font-size:17px;">${esc(c.courseName)}</strong>
                     <div class="small muted">${c.credits} tín chỉ${days.length ? `, học ${days.map((d) => `${shortDayLabel(d.weekday)} ${esc(d.startTime)}`).join(', ')}` : ''}${left ? `, còn ${left} buổi` : ''}</div></div>

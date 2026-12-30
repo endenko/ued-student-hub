@@ -10,15 +10,18 @@ export const PARTS = { morning: ['Sáng', 7 * 60, 11 * 60 + 30], afternoon: ['Ch
 const DEFAULTS = { parts: ['afternoon', 'evening'], length: 60, perDay: 2, hours: {} };
 const GAP = 15;
 
+const SPREAD = 21; // chỉ trải trong ba tuần cuối trước ngày thi, ôn sớm hơn dễ quên
+
 /**
- * needs: [{ exam, sessions }]. Mỗi ngày chọn môn gấp nhất (số buổi còn thiếu chia số ngày còn lại),
- * hai buổi liền nhau thì đổi môn nếu được. Không xếp vào chính ngày thi của môn đó.
+ * needs: [{ exam, sessions }]. Môn thi trước được chọn giờ trước, nên đủ giờ rảnh thì không môn nào thiếu buổi.
+ * Buổi ôn của mỗi môn trải đều tới sát ngày thi thay vì dồn vào mấy hôm đầu. Không xếp vào chính ngày thi của môn đó.
  */
 export function planReview({ needs, source, prefs = DEFAULTS, now = new Date() }) {
-    const left = needs.map((n) => ({ ...n, todo: n.sessions })).filter((n) => n.todo > 0);
+    const left = needs.map((n) => ({ ...n, todo: n.sessions, last: daysUntil(n.exam.examDate, now) })).filter((n) => n.todo > 0)
+        .sort((a, b) => a.last - b.last || String(a.exam.startTime || '').localeCompare(String(b.exam.startTime || '')));
     const windows = Object.keys(PARTS).filter((k) => prefs.parts.includes(k)).map((k) => PARTS[k].slice(1));
-    const out = [];
-    const end = Math.max(0, ...left.map((n) => daysUntil(n.exam.examDate, now)));
+    const slots = [];
+    const end = Math.max(0, ...left.map((n) => n.last));
     for (let d = 0; d < end; d++) {
         const date = addDays(now, d);
         const busy = busyOn(date, source);
@@ -29,18 +32,25 @@ export function planReview({ needs, source, prefs = DEFAULTS, now = new Date() }
             for (let at = Math.ceil(from / 5) * 5; at + prefs.length <= to; at += prefs.length + GAP) list.push(at);
             return list;
         });
-        let last = null;
-        for (const at of starts.slice(0, prefs.perDay)) {
-            const open = left.filter((n) => n.todo > 0 && daysUntil(n.exam.examDate, now) > d)
-                .sort((a, b) => b.todo / (daysUntil(b.exam.examDate, now) - d) - a.todo / (daysUntil(a.exam.examDate, now) - d) || a.exam.examDate.localeCompare(b.exam.examDate));
-            const pick = open.find((n) => n !== last) || open[0];
-            if (!pick) break;
-            pick.todo -= 1;
-            last = pick;
-            out.push({ exam: pick.exam, date: localIso(date), from: clock(at), to: clock(at + prefs.length) });
-        }
+        starts.slice(0, prefs.perDay).forEach((at) => slots.push({ d, at, date: localIso(date), exam: null }));
     }
-    return { sessions: out, short: left.filter((n) => n.todo > 0) };
+    for (const n of left) {
+        const free = slots.filter((s) => !s.exam && s.d < n.last);
+        const near = free.filter((s) => s.d >= n.last - SPREAD);
+        const pool = near.length >= n.todo ? near : free;
+        const take = Math.min(n.todo, pool.length);
+        for (let k = 1; k <= take; k++) pool[Math.ceil((k * pool.length) / take) - 1].exam = n.exam;
+        n.todo -= take;
+    }
+    const out = slots.filter((s) => s.exam);
+    // Cùng một ngày mà hai buổi liền là một môn thì đổi với buổi kế của môn khác, nếu buổi đó vẫn trước ngày thi.
+    out.forEach((s, i) => {
+        const before = out[i - 1];
+        if (!before || before.d !== s.d || before.exam !== s.exam) return;
+        const swap = out.find((x, j) => j > i && x.exam !== s.exam && x.d < daysUntil(s.exam.examDate, now) && out[j - 1].exam !== s.exam);
+        if (swap) [s.exam, swap.exam] = [swap.exam, s.exam];
+    });
+    return { sessions: out.map((s) => ({ exam: s.exam, date: s.date, from: clock(s.at), to: clock(s.at + prefs.length) })), short: left.filter((n) => n.todo > 0) };
 }
 
 export async function renderReview(root, navigate) {

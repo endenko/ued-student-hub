@@ -1135,6 +1135,18 @@
  ],
  "log": [
   {
+   "date": "2026-12-31",
+   "title": "Tính điểm và nhắc việc chính xác hơn",
+   "items": [
+    "Điểm thành phần hai chữ số (7,25) và trọng số lẻ (12,5%) được tính nguyên vẹn, chỉ làm tròn một lần ở điểm học phần.",
+    "Thêm môn từ danh mục, lộ trình, kế hoạch hay ảnh quét: app tự biết đó là lần học thứ mấy và không tạo dòng trùng.",
+    "Hạn nộp chỉ có ngày được nhắc tới hết ngày đó. Môn thi chưa có giờ không còn bị coi là đã qua, môn đang thi hiện chữ Đang thi.",
+    "Kế hoạch ôn trải đều tới sát ngày thi thay vì dồn vào mấy hôm đầu.",
+    "Sổ chi tiêu cho biết hôm nay còn được chi bao nhiêu, đọc được 1.500k và 50 ngàn đồng.",
+    "Học phí nhớ đơn giá bạn nhập, tự nhận ra môn học lại."
+   ]
+  },
+  {
    "date": "2026-12-30",
    "title": "Nghỉ lễ, học bù và tính điểm đúng hơn",
    "items": [

@@ -129,11 +129,12 @@ export function whatIf(courses, marks, options = {}) {
 
 /** Điểm học phần từ các điểm thành phần, làm tròn một chữ số (Điều 8 khoản 4). */
 export function combineParts(parts, rule = 'qd1586') {
-    const total = parts.reduce((a, p) => a + Math.round(Number(p.weight) || 0), 0);
-    if (total !== 100) return { error: `Tổng trọng số đang là ${total}%, cần đúng 100%.` };
+    const x100 = (v) => Math.round((Number(v) || 0) * 100);
+    const total = parts.reduce((a, p) => a + x100(p.weight), 0);
+    if (total !== 10000) return { error: `Tổng trọng số đang là ${String(total / 100).replace('.', ',')}%, cần đúng 100%.` };
     if (parts.some((p) => Number(p.weight) > 0 && (blank(p.score) || !(Number(p.score) >= 0 && Number(p.score) <= 10)))) return { error: '' };
-    const sum = parts.reduce((a, p) => a + Math.round(Number(p.score || 0) * 10) * Math.round(Number(p.weight) || 0), 0);
-    const score10 = Math.floor(sum / 100 + 0.5) / 10;
+    const sum = parts.reduce((a, p) => a + x100(p.score) * x100(p.weight), 0);
+    const score10 = Math.floor(sum / 100000 + 0.5) / 10;
     return { score10, ...letterFromScore10(score10, rule) };
 }
 

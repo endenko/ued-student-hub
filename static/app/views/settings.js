@@ -202,7 +202,7 @@ export async function renderSettings(container, navigate) {
                 return;
             } catch (_e) { /* fallback */ }
         }
-        toast('Thử thông báo trong app: Sắp vào lớp (15p) · Phòng A5-206 (Nhà Khuê Văn · Tầng 2).', 'info', 4500, { force: true });
+        toast('Thử thông báo trong app: Vào lớp sau 15 phút. Phòng A5-206 (Nhà Khuê Văn, tầng 2).', 'info', 4500, { force: true });
     };
 
     const themePanel = container.querySelector('#settingsThemePanel');

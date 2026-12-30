@@ -1,13 +1,16 @@
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_schedule_and_attendance_logic():
+@pytest.mark.parametrize("script", ["schedule_check.mjs", "student_check.mjs"])
+def test_student_logic(script):
     """Cùng một mã mà ứng dụng chạy, gọi bằng node với giờ Việt Nam."""
     import os
-    run = subprocess.run(["node", "tests/schedule_check.mjs"], cwd=ROOT, capture_output=True, text=True, env={**os.environ, "TZ": "Asia/Bangkok"})
+    run = subprocess.run(["node", f"tests/{script}"], cwd=ROOT, capture_output=True, text=True, env={**os.environ, "TZ": "Asia/Bangkok"})
     assert run.returncode == 0, run.stderr[-2000:]
 
 

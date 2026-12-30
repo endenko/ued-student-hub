@@ -123,9 +123,12 @@ export function buildIcsText({ classes = [], exams = [], reminders = [], weekSta
     }
     for (const rm of reminders) {
         if (!rm.dueDate || rm.isCompleted) continue;
-        const d = new Date(rm.dueDate);
+        const day = rm.dueDate.slice(0, 10);
+        const d = new Date(`${day}T${rm.dueDate.slice(11, 16) || '23:30'}:00`);
         if (Number.isNaN(d.getTime())) continue;
-        const end = new Date(d.getTime() + 30 * 60000);
+        // Buổi ôn, họp nhóm có giờ kết thúc thật; hạn nộp thì chiếm 30 phút trên lịch.
+        const until = rm.endTime ? new Date(`${day}T${rm.endTime}:00`) : null;
+        const end = until > d ? until : new Date(d.getTime() + 30 * 60000);
         lines.push(
             'BEGIN:VEVENT',
             `UID:${icsEscape(rm.reminderId)}@uedcalculate`,

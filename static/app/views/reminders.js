@@ -143,7 +143,7 @@ export async function renderReminders(container, navigate, params = {}) {
                                         <span class="badge ${r.priority === 'high' ? 'badge-red' : (r.priority === 'low' ? 'badge-muted' : 'badge-orange')}">${r.priority === 'high' ? 'Ưu tiên cao' : (r.priority === 'low' ? 'Thấp' : 'Trung bình')}</span>
                                     </div>
                                     <div class="fw-800" style="text-decoration:${r.isCompleted ? 'line-through' : 'none'};">${esc(r.title)}</div>
-                                    <div class="xs muted tabular">${[r.dueDate && `Hạn ${vnDate(r.dueDate)} lúc ${r.dueDate.slice(11, 16)}`, r.subject, r.description].filter(Boolean).map(esc).join('. ')}</div>
+                                    <div class="xs muted tabular">${[r.dueDate && `Hạn ${vnDate(r.dueDate)}${r.dueDate.slice(11, 16) ? ` lúc ${r.dueDate.slice(11, 16)}` : ''}`, r.subject, r.description].filter(Boolean).map(esc).join('. ')}</div>
                                 </div>
                                 ${!r.isCompleted && r.dueDate ? `<div class="exam-badge-box ${cd.urgency}" style="min-width:52px;padding:6px;"><strong style="font-size:15px;">${esc(cd.label)}</strong><span>${esc(cd.unit || '')}</span></div>` : ''}
                             </div>

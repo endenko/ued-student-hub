@@ -6,13 +6,13 @@
  *   3. Dự toán học phí tín chỉ UED (Sư phạm NĐ116 vs Cử nhân ngoài SP)
  *   4. Kế hoạch ôn thi (hub/review-plan.js)
  */
-import { deleteItem, getAll, getCurrentSemester, putItem, uid } from '../db.js';
+import { deleteItem, getAll, getById, getCurrentSemester, putItem, uid } from '../db.js';
 import { renderReview } from '../hub/review-plan.js';
 import { dueOf, isDue, review } from '../hub/srs.js';
 import { localIso, vnDate } from '../hub/agenda.js';
 import { attendanceOf, lastMeeting, periodsOf } from '../hub/attendance.js';
 import { courseKey, semesterCourses } from '../hub/courses.js';
-import { formatVnNumber } from '../calc-engine.js';
+import { attemptOf, formatVnNumber } from '../calc-engine.js';
 import { confirmDialog, esc, icon, renderIcons, semesterShortLabel, setFocusLock, toast } from '../ui.js';
 
 const PRESETS = [
@@ -210,7 +210,7 @@ function computeStreak(sessions) {
 }
 
 export async function renderStudyHub(container, navigate, params = {}) {
-    const [semesters, curSem] = await Promise.all([getAll('semesters'), getCurrentSemester()]);
+    const [semesters, curSem, fee] = await Promise.all([getAll('semesters'), getCurrentSemester(), getById('app_settings', 'tuition')]);
     const state = {
         tab: ['pomodoro', 'attendance', 'tuition', 'exam_prep', 'flashcards'].includes(params.tab) ? params.tab : 'pomodoro',
         semesterId: curSem?.semesterId || semesters[0]?.semesterId || '',
@@ -220,9 +220,9 @@ export async function renderStudyHub(container, navigate, params = {}) {
         fcFlipped: false,
         fcShuffledIds: null,
         fcShowBatch: false,
-        tuitionType: 'su_pham', // su_pham | ngoai_sp
-        ratePerCredit: 480000,
-        retakeMultiplier: 1.0,
+        tuitionType: fee?.type || 'su_pham', // su_pham | ngoai_sp
+        ratePerCredit: fee?.rate || 0,
+        retakeMultiplier: fee?.multiplier || 1,
         overrideNewCredits: null,
         overrideRetakeCredits: null,
         tuitionDueDate: addDaysIso(todayIso(), 14),
@@ -908,8 +908,10 @@ export async function renderStudyHub(container, navigate, params = {}) {
         // ── TAB 3: TUITION ESTIMATOR ──────────────────────────────
         if (state.tab === 'tuition') {
             const semCourses = courses.filter((c) => !state.semesterId || c.semesterId === state.semesterId);
-            const autoNew = semCourses.filter((c) => (Number(c.attemptNumber) || 1) === 1).reduce((s, c) => s + (Number(c.credits) || 0), 0);
-            const autoRetake = semCourses.filter((c) => (Number(c.attemptNumber) || 1) >= 2).reduce((s, c) => s + (Number(c.credits) || 0), 0);
+            const again = (c) => Number(c.attemptNumber) > 1 || attemptOf(c, courses) > 1;
+            const autoNew = semCourses.filter((c) => !again(c)).reduce((s, c) => s + (Number(c.credits) || 0), 0);
+            const autoRetake = semCourses.filter(again).reduce((s, c) => s + (Number(c.credits) || 0), 0);
+            const keepFee = () => putItem('app_settings', { settingId: 'tuition', type: state.tuitionType, rate: state.ratePerCredit, multiplier: state.retakeMultiplier }, true);
             const newCr = state.overrideNewCredits !== null ? state.overrideNewCredits : autoNew;
             const retakeCr = state.overrideRetakeCredits !== null ? state.overrideRetakeCredits : autoRetake;
 
@@ -935,17 +937,17 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         <div class="form-grid">
                             <div class="field"><label>Số TC học lần đầu</label><input class="input tabular" type="number" min="0" id="tuiNewCr" value="${newCr}" /></div>
                             <div class="field"><label>Số TC học lại / cải thiện</label><input class="input tabular" type="number" min="0" id="tuiRetCr" value="${retakeCr}" /></div>
-                            <div class="field"><label>Đơn giá (đ/tín chỉ)</label><input class="input tabular" type="number" step="10000" min="0" id="tuiRate" value="${state.ratePerCredit}" /></div>
+                            <div class="field"><label>Đơn giá (đ/tín chỉ)</label><input class="input tabular" type="number" step="10000" min="0" id="tuiRate" placeholder="Xem thông báo thu" value="${state.ratePerCredit || ''}" /></div>
                             <div class="field"><label>Hệ số học lại</label><input class="input tabular" type="number" step="0.1" min="0.5" max="3" id="tuiMult" value="${state.retakeMultiplier}" /></div>
                         </div>
-                        <div class="warn-strip xs"><span>Đây là số <strong>ước tính</strong> theo đơn giá bạn nhập. Hãy đối chiếu với thông báo thu học phí của Trường.</span></div>
+                        <div class="warn-strip xs"><span>Trường công bố học phí theo năm học và theo ngành, đơn giá mỗi tín chỉ ghi trong thông báo thu của từng kỳ. Số dưới đây là <strong>ước tính</strong> theo đơn giá bạn nhập.</span></div>
                     </div>
 
                     <div class="stack">
                         <div class="card-yellow">
                             <div class="xs fw-800">TỔNG HỌC PHÍ DỰ KIẾN</div>
-                            <div class="tabular fw-800" style="font-size:32px;margin:4px 0;">${formatVnd(totalFee)}</div>
-                            <div class="small fw-600">${state.tuitionType === 'su_pham' ? 'Học phí lần đầu miễn theo Nghị định 116 (+ hỗ trợ 3,63 triệu/tháng).' : `Tương đương tiết kiệm khoảng ${formatVnd(monthlySave)}/tháng trong 4 tháng.`}</div>
+                            <div class="tabular fw-800" style="font-size:32px;margin:4px 0;" id="tuiTotal">${state.ratePerCredit || !(retakeCr || state.tuitionType !== 'su_pham') ? formatVnd(totalFee) : 'Nhập đơn giá'}</div>
+                            <div class="small fw-600">${state.tuitionType === 'su_pham' ? 'Nếu đã đăng ký hưởng Nghị định 116: học phí lần đầu được Nhà nước hỗ trợ, thêm 3,63 triệu đồng mỗi tháng tiền sinh hoạt, tối đa 10 tháng mỗi năm học. Chưa đăng ký thì chọn Ngoài Sư phạm.' : totalFee ? `Để dành khoảng ${formatVnd(monthlySave)} mỗi tháng trong 4 tháng là đủ.` : 'Đơn giá nằm trong thông báo thu học phí của Trường.'}</div>
                         </div>
                         <div class="card stack" style="gap:10px;">
                             <div class="row-between small"><span>Học phí chính quy (${newCr} TC)</span><strong class="tabular">${formatVnd(newFee)}</strong></div>
@@ -968,17 +970,17 @@ export async function renderStudyHub(container, navigate, params = {}) {
                 paint();
             };
             body.querySelectorAll('[data-tui-type]').forEach((b) => {
-                b.onclick = () => { state.tuitionType = b.dataset.tuiType; paint(); };
+                b.onclick = () => { state.tuitionType = b.dataset.tuiType; keepFee(); paint(); };
             });
             body.querySelector('#tuiNewCr').onchange = (e) => { state.overrideNewCredits = Math.max(0, Number(e.target.value) || 0); paint(); };
             body.querySelector('#tuiRetCr').onchange = (e) => { state.overrideRetakeCredits = Math.max(0, Number(e.target.value) || 0); paint(); };
-            body.querySelector('#tuiRate').onchange = (e) => { state.ratePerCredit = Math.max(0, Number(e.target.value) || 0); paint(); };
-            body.querySelector('#tuiMult').onchange = (e) => { state.retakeMultiplier = Math.max(0.5, Number(e.target.value) || 1); paint(); };
+            body.querySelector('#tuiRate').onchange = (e) => { state.ratePerCredit = Math.max(0, Number(e.target.value) || 0); keepFee(); paint(); };
+            body.querySelector('#tuiMult').onchange = (e) => { state.retakeMultiplier = Math.max(0.5, Number(e.target.value) || 1); keepFee(); paint(); };
             body.querySelector('#tuiDueDate').onchange = (e) => { state.tuitionDueDate = e.target.value; };
             body.querySelector('#btnAddTuitionRem').onclick = async () => {
                 await putItem('reminders', {
                     reminderId: uid('rm'),
-                    title: `Đóng học phí ${semesterShortLabel(sem)} (${formatVnd(totalFee)})`,
+                    title: `Đóng học phí ${semesterShortLabel(semesters.find((s) => s.semesterId === state.semesterId))}${totalFee ? ` (${formatVnd(totalFee)})` : ''}`,
                     description: `Dự toán từ UED Calculate: ${newCr} TC lần đầu, ${retakeCr} TC học lại.`,
                     subject: '',
                     category: 'tuition',

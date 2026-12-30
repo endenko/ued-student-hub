@@ -171,6 +171,14 @@ export function courseKeys(courses = []) {
     return (c) => root(code(c) || nameKey.get(name(c)) || name(c) || c.recordId);
 }
 
+/** Đây là lần học thứ mấy: đếm các lần có trong bảng điểm ở học kỳ trước đó, nhận ra cả khi thiếu mã hoặc đổi mã. */
+export function attemptOf(course, courses = []) {
+    const rows = [...courses.filter((c) => c.recordId !== course.recordId), course];
+    const key = courseKeys(rows);
+    const at = termOrder(course.semesterId, course);
+    return rows.filter((c) => c !== course && key(c) === key(course) && termOrder(c.semesterId, c) < at).length + 1;
+}
+
 /** Môn chỉ xét đạt hay không: P, hoặc từ 5,0 trên thang 10 (QĐ 1586 Điều 8 khoản 3b). */
 export function passOnlyPassed(c, letter) {
     if (letter === 'P') return true;
@@ -278,7 +286,8 @@ export function calculateAcademicStats(courses = [], options = {}) {
         if (pOnly.length) {
             // Đạt một lần là xong, lần sau không làm mất kết quả đã đạt.
             const done = pOnly.filter((a) => passOnlyPassed(a.course, a.res.letter)).pop();
-            if (done) {
+            // Vừa có lần chỉ xét đạt (được miễn, chuyển điểm) vừa có lần có điểm: tín chỉ chỉ tính một lần, ở lần có điểm.
+            if (done && graded.some((a) => a.res.letter !== 'F')) { /* tính ở dưới */ } else if (done) {
                 if (!isConditionCourse(done.course.courseName)) passOnlyCredits += done.credits;
                 completedCount += 1;
             } else if (!graded.length) {
@@ -307,8 +316,10 @@ export function calculateAcademicStats(courses = [], options = {}) {
         }
         officialByRecordId.set(chosen.course.recordId, true);
         if (chosen.res.letter === 'F') {
-            debtCredits += chosen.credits;
-            failedCount += 1;
+            if (!pOnly.some((a) => passOnlyPassed(a.course, a.res.letter))) {
+                debtCredits += chosen.credits;
+                failedCount += 1;
+            }
         } else {
             totalQuality += chosen.credits * chosen.res.pointsScaled;
             totalGpaCredits += chosen.credits;

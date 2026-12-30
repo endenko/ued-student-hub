@@ -8,7 +8,7 @@ import {
     bulkPut, deleteItem, ensureSemesterExists, getAll, getCurrentSemester,
     getProfile, putItem, uid,
 } from '../db.js';
-import { PERIODS, letterFromScore10, ruleForCohort } from '../calc-engine.js';
+import { PERIODS, attemptOf, courseKeys, isConditionCourse, letterFromScore10, ruleForCohort } from '../calc-engine.js';
 import { pastedRows, readSchedule, semesterOfCodes, weekStartFits } from '../hub/schedule-paste.js';
 import { parseXlsx } from '../hub/table-file.js';
 import { mountImageEditor, shrinkForUpload } from '../image-editor.js';
@@ -605,7 +605,8 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             savedCount = toAdd.length;
         } else if (effMode === 'transcript') {
             const rule = ruleForCohort(profile?.cohort);
-            const plan = planMerge('transcript', (await getAll('student_courses')).filter((c) => c.semesterId === sem.semesterId), state.editedRows);
+            const before = await getAll('student_courses');
+            const plan = planMerge('transcript', before.filter((c) => c.semesterId === sem.semesterId), state.editedRows);
             const toAdd = [];
             activeRows.forEach((r) => {
                 if (!r.ten_mon) return;
@@ -635,9 +636,10 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                     letterGrade: letter,
                     gradePoint: gp,
                     courseStatus: status,
-                    attemptNumber: attempt,
+                    passOnly: letter === 'P' || (!letter && isConditionCourse(r.ten_mon)) || undefined,
                     source: 'ocr_transcript',
                 };
+                fresh.attemptNumber = attempt > 1 ? attempt : attemptOf(fresh, before);
                 const { old } = step;
                 toAdd.push(old ? updated('transcript', old, fresh, r.tin_chi ? [] : ['credits']) : fresh);
                 changed += old ? 1 : 0;
@@ -658,7 +660,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             const sum = state.editedSummary || {};
             const s10 = sum.diem_10 !== null && sum.diem_10 !== undefined && sum.diem_10 !== '' ? Number(sum.diem_10) : null;
             const conv = s10 !== null ? letterFromScore10(s10, rule) : { letter: sum.diem_chu || '', points: null };
-            await putItem('student_courses', {
+            const fresh = {
                 recordId: uid('sc'),
                 semesterId: sem.semesterId,
                 academicYear: sem.academicYear,
@@ -673,9 +675,14 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 letterGrade: sum.diem_chu || conv.letter,
                 gradePoint: conv.points,
                 courseStatus: (s10 === null && !sum.diem_chu) ? 'in_progress' : ((sum.diem_chu || conv.letter) === 'F' ? 'failed' : 'completed'),
-                attemptNumber: 1,
                 source: 'ocr_grade_summary',
-            });
+            };
+            // Môn đang học đã có sẵn trong học kỳ này thì điền điểm vào đó, không tạo thêm một dòng trùng.
+            const all = await getAll('student_courses');
+            const key = courseKeys([...all, fresh]);
+            const old = all.find((c) => c.semesterId === sem.semesterId && key(c) === key(fresh));
+            await putItem('student_courses', old ? updated('transcript', old, fresh, ['source', !sum.ten_mon && 'courseName', !Number(sum.tin_chi) && 'credits', !fresh.letterGrade && 'courseStatus']) : { ...fresh, attemptNumber: attemptOf(fresh, all) });
+            changed += old ? 1 : 0;
             savedCount = 1;
         }
 

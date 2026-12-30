@@ -706,9 +706,11 @@ def _snapshot(seen: dict, rule: str) -> dict:
     for attempts in seen.values():
         graded = [a for a in attempts if not a["pass_only"] and a["parsed"][0] in LETTER_POINTS]
         p_only = [a for a in attempts if a["pass_only"]]
+        done = [a for a in p_only if _pass_only_ok(a)]
         if p_only:
-            done = [a for a in p_only if _pass_only_ok(a)]
-            if done:
+            if done and any(a["parsed"][0] != "F" for a in graded):
+                pass  # đã có lần có điểm đạt: tín chỉ tính một lần, ở lần đó
+            elif done:
                 if not is_condition(done[-1]["course"].get("ten_mon")):
                     pass_only += done[-1]["credits"]
             elif not graded and any(a["parsed"][0] not in ("I", "X", "R") for a in p_only):
@@ -727,7 +729,8 @@ def _snapshot(seen: dict, rule: str) -> dict:
                 elif attempt["parsed"][1] >= chosen["parsed"][1]:
                     chosen = attempt
         if chosen["parsed"][0] == "F":
-            debt += chosen["credits"]
+            if not done:
+                debt += chosen["credits"]
             continue
         rows.append((chosen["credits"], chosen["parsed"][1]))
         passed_credits += chosen["credits"]

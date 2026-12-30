@@ -8,9 +8,12 @@ export const vnd = (n) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
 
 /** "25k", "25.000", "1tr2", "1,5 triệu" thành số đồng. Không đọc được thì trả 0. */
 export function parseMoney(text) {
-    const s = String(text).toLowerCase().replace(/\s|đ|vnd|ồng/g, '');
+    const s = String(text).toLowerCase().replace(/\s|vnd|đồng|dong|đ/g, '').replace(/(\d)d$/, '$1').replace('trieu', 'tr').replace(/nghin|ngan/, 'k');
     let m = s.match(/^(\d+(?:[.,]\d+)?)(?:tr|triệu|m)(\d{0,3})$/);
     if (m) return Math.round((Number(m[1].replace(',', '.')) + (m[2] ? Number(`0.${m[2]}`) : 0)) * 1e6);
+    // "1.500k" là một nghìn rưỡi nghìn đồng, dấu chấm ở đây ngăn hàng nghìn.
+    m = s.match(/^(\d{1,3}(?:[.,]\d{3})+)(?:k|nghìn|ngàn)$/);
+    if (m) return Number(m[1].replace(/[.,]/g, '')) * 1000;
     m = s.match(/^(\d+(?:[.,]\d+)?)(?:k|nghìn|ngàn)$/);
     if (m) return Math.round(Number(m[1].replace(',', '.')) * 1000);
     return /^\d{1,3}([.,]\d{3})+$|^\d+$/.test(s) ? Number(s.replace(/[.,]/g, '')) : 0;
@@ -26,7 +29,11 @@ export function monthSum(rows, month, budget, today = localIso()) {
     const last = new Date(y, m, 0).getDate();
     const daysLeft = today.startsWith(month) ? last - Number(today.slice(8)) + 1 : 0;
     const left = budget + income - out;
-    return { mine, out, income, left, daysLeft, perDay: daysLeft && left > 0 ? Math.floor(left / daysLeft / 1000) * 1000 : 0 };
+    // Khoản đã chi hôm nay thuộc phần của hôm nay, nên chia trước khi trừ nó ra.
+    const todayOut = mine.filter((r) => r.kind === 'out' && r.date === today).reduce((n, r) => n + r.amount, 0);
+    const pool = left + todayOut;
+    const perDay = daysLeft && pool > 0 ? Math.floor(pool / daysLeft / 1000) * 1000 : 0;
+    return { mine, out, income, left, daysLeft, perDay, todayOut, todayLeft: Math.min(left, perDay - todayOut) };
 }
 
 export async function renderMoney(root, _navigate, params = {}) {
@@ -43,7 +50,7 @@ export async function renderMoney(root, _navigate, params = {}) {
 
     root.innerHTML = `<section class="hero-blue"><div class="hero-top-row"><div><div class="hero-meta">Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}</div><h1 class="hero-title">${budget ? (s.left >= 0 ? `Còn ${vnd(s.left)}` : `Vượt ${vnd(-s.left)}`) : `Đã chi ${vnd(s.out)}`}</h1></div>
             <div class="row"><button class="hero-pill-btn" id="mPrev" aria-label="Tháng trước">${icon('chevron-left')}</button><button class="hero-pill-btn" id="mNext" aria-label="Tháng sau" ${month >= today.slice(0, 7) ? 'disabled' : ''}>${icon('chevron-right')}</button></div></div>
-            ${budget ? `<div class="mn-bar"><i style="width:${used}%"></i></div><p class="small" style="margin:8px 0 0;opacity:.95;">Đã chi ${vnd(s.out)} trong ${vnd(budget + s.income)}.${s.perDay ? ` Mỗi ngày còn lại nên chi dưới ${vnd(s.perDay)}.` : ''}</p>` : '<p class="small" style="margin:6px 0 0;opacity:.92;">Đặt mức chi mỗi tháng để biết mỗi ngày còn được tiêu bao nhiêu.</p>'}
+            ${budget ? `<div class="mn-bar"><i style="width:${used}%"></i></div><p class="small" style="margin:8px 0 0;opacity:.95;">Đã chi ${vnd(s.out)} trong ${vnd(budget + s.income)}.${s.perDay && s.left > 0 ? ` Mỗi ngày còn lại nên chi dưới ${vnd(s.perDay)}.${!s.todayOut ? '' : s.todayLeft > 0 ? ` Hôm nay còn ${vnd(s.todayLeft)}.` : ' Hôm nay đã chi hết phần của ngày.'}` : ''}</p>` : '<p class="small" style="margin:6px 0 0;opacity:.92;">Đặt mức chi mỗi tháng để biết mỗi ngày còn được tiêu bao nhiêu.</p>'}
             <button class="hero-pill-btn" id="mBudget" style="margin-top:12px;">${icon('wallet')} ${budget ? 'Đổi mức chi' : 'Đặt mức chi'}</button></section>
         <form class="card mn-form" id="mForm"><div class="field"><label>Số tiền</label><input class="input tabular" name="amount" required autocomplete="off" placeholder="25k"></div>
             <div class="field"><label>Khoản</label><select class="select" name="cat">${Object.entries(CATS).map(([k, [n]]) => `<option value="${k}">${n}</option>`).join('')}<option value="in">Tiền nhận được</option></select></div>
@@ -58,6 +65,7 @@ export async function renderMoney(root, _navigate, params = {}) {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(e.target));
         const amount = parseMoney(v.amount);
+        if (amount && amount < 500) return toast(`${vnd(amount)} quá nhỏ. Nếu là ${vnd(amount * 1000)} thì gõ ${amount}k.`, 'warning');
         if (!amount || amount > 1e9) return toast('Số tiền chưa đúng. Gõ như 25k, 25.000 hoặc 1tr2.', 'warning');
         await putItem('expenses', { expenseId: uid('mn'), date: v.date, amount, kind: v.cat === 'in' ? 'in' : 'out', cat: v.cat === 'in' ? '' : v.cat, note: v.note.trim() });
         toast(`Đã ghi ${vnd(amount)}.`, 'success');
@@ -71,7 +79,7 @@ export async function renderMoney(root, _navigate, params = {}) {
             m.querySelector('#bForm').onsubmit = async (e) => {
                 e.preventDefault();
                 const n = parseMoney(e.target.budget.value);
-                if (!n) return toast('Số tiền chưa đúng. Gõ như 3tr hoặc 3.000.000.', 'warning');
+                if (n < 1000) return toast('Số tiền chưa đúng. Gõ như 3tr hoặc 3.000.000.', 'warning');
                 await putItem('app_settings', { settingId: 'money', budget: n }, true);
                 closeModal();
                 again();

@@ -137,6 +137,15 @@ class CalcParityTests(unittest.TestCase):
         self._assert_parity(two, "qd1586")
         self.assertEqual(_run_js_calc(two, {"rule": "qd1586"})["creditsInGpa"], 6)
 
+    def test_exempted_then_graded_course_counts_once(self):
+        """Được miễn (P) rồi vẫn học lấy điểm: tín chỉ tính một lần; lần học thêm bị F thì không thành nợ."""
+        row = lambda i, year, letter: {"recordId": i, "semesterId": f"{year}__hk1", "academicYear": year, "semesterType": "1", "courseCode": "T1", "courseName": "Tin học", "credits": 3, "score10": None, "letterGrade": letter, "attemptNumber": 1}
+        for letter, want in (("B", (3, 0, 0)), ("F", (0, 3, 0))):
+            rows = [row("1", "2023-2024", "P"), row("2", "2024-2025", letter)]
+            self._assert_parity(rows, "qd1586")
+            js = _run_js_calc(rows, {"rule": "qd1586"})
+            self.assertEqual((js["creditsInGpa"], js["passOnlyCredits"], js["debtCredits"]), want)
+
     def test_pass_only_needs_five_and_failing_it_is_a_debt(self):
         row = lambda i, term, score, letter: {"recordId": i, "semesterId": f"2023-2024__hk{term}", "academicYear": "2023-2024", "semesterType": term,
                                              "courseName": "Kỹ năng mềm", "credits": 2, "score10": score, "letterGrade": letter, "attemptNumber": 1, "passOnly": True}

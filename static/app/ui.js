@@ -3,7 +3,7 @@
  */
 import { ICONS } from './icons.js';
 import { decodeUedRoom } from './ued-campus.js';
-import { classesOn } from './hub/agenda.js';
+import { addDays, classesOn, localIso, vnDate } from './hub/agenda.js';
 
 export function setFocusLock(active, untilMs = 0, allowUrgent = true) {
     window.__uedFocusLock = {
@@ -179,11 +179,14 @@ export function attachCourseAutocomplete(inputEl, onPick) {
     inputEl.addEventListener('blur', () => setTimeout(removeList, 160));
 }
 
-export function formatCountdown(targetDateStr, targetTimeStr = '00:00') {
+/** Không có giờ thì cả ngày đó vẫn là chưa qua. Có giờ kết thúc thì đang diễn ra vẫn chưa qua. */
+export function formatCountdown(targetDateStr, targetTimeStr = '', endTimeStr = '') {
     if (!targetDateStr) return { label: '—', days: null, hours: null, urgency: 'muted', past: false, sub: '' };
-    const dt = new Date(`${targetDateStr}T${targetTimeStr || '00:00'}:00`);
+    const dt = new Date(`${targetDateStr}T${targetTimeStr || '23:59'}:00`);
     if (Number.isNaN(dt.getTime())) return { label: '—', days: null, hours: null, urgency: 'muted', past: false, sub: '' };
     const diffMs = dt.getTime() - Date.now();
+    if (!targetTimeStr && diffMs > 0 && dt.toDateString() === new Date().toDateString()) return { label: 'HÔM', unit: 'NAY', days: 0, hours: 0, urgency: 'red', past: false, sub: 'Hôm nay' };
+    if (diffMs <= 0 && endTimeStr > targetTimeStr && new Date(`${targetDateStr}T${endTimeStr}:00`).getTime() > Date.now()) return { label: 'ĐANG', unit: 'THI', days: 0, hours: 0, urgency: 'red', past: false, sub: 'Đang diễn ra' };
     if (diffMs <= 0) return { label: 'ĐÃ QUA', days: 0, hours: 0, urgency: 'green', past: true, sub: 'Đã diễn ra' };
     const totalHours = Math.floor(diffMs / 3600000);
     if (totalHours < 1) {
@@ -213,97 +216,60 @@ export function semesterFullLabel(sem) {
     return `${typeLabel} · ${sem.academicYear || ''}`;
 }
 
-export function syncServiceWorkerReminders(exams = [], reminders = [], settings = null, classes = [], currentSem = null) {
-    // App điện thoại đặt lịch vào hệ thống nên nhắc được cả khi đã đóng app; web nhờ service worker.
-    const phone = window.UedNotify;
-    if (!phone && !navigator.serviceWorker?.controller) return;
-    if (settings && settings.notificationPreferences && !settings.notificationPreferences.enabled) {
-        phone?.replace([]).catch(() => {});
-        return;
-    }
-    const leadMsMap = {
-        '7d': 7 * 86400000,
-        '3d': 3 * 86400000,
-        '1d': 86400000,
-        '3h': 3 * 3600000,
-        '1h': 3600000,
-        '30m': 30 * 60000,
-        '15m': 15 * 60000,
-    };
+const LEADS = { '7d': 7 * 86400000, '3d': 3 * 86400000, '1d': 86400000, '3h': 3 * 3600000, '1h': 3600000, '30m': 30 * 60000, '15m': 15 * 60000 };
+const localTime = (iso, hhmm) => new Date(`${iso}T${hhmm}:00`).getTime();
+
+/** Danh sách việc cần nhắc, mỗi mốc nhắc một dòng: `at` là giờ của việc, `lead` là nhắc trước bao lâu. */
+export function reminderItems({ exams = [], reminders = [], classes = [], sem = null, classLeads = ['15m'], days = 2, now = Date.now() }) {
     const items = [];
+    const add = (leads, item) => leads.forEach((l) => { if (LEADS[l]) items.push({ ...item, title: item.title.replace('%', l.replace(/[mhd]$/, (u) => ({ m: ' phút', h: ' giờ', d: ' ngày' })[u])), lead: LEADS[l] }); });
     for (const ex of exams) {
         if (ex.status === 'completed' || ex.status === 'absent' || !ex.examDate) continue;
-        const at = new Date(`${ex.examDate}T${ex.startTime || '07:30'}:00`).getTime();
-        if (Number.isNaN(at) || at < Date.now()) continue;
-        const roomDec = decodeUedRoom(ex.classroom);
-        const roomText = ex.classroom ? `Phòng ${ex.classroom}${roomDec.matched && !roomDec.isOnline ? ` (${roomDec.summary})` : ''}` : 'Chưa rõ phòng';
+        const at = localTime(ex.examDate, ex.startTime || '07:00');
+        if (Number.isNaN(at) || at < now) continue;
+        const room = decodeUedRoom(ex.classroom);
+        const roomText = ex.classroom ? `Phòng ${ex.classroom}${room.matched && !room.isOnline ? ` (${room.summary})` : ''}` : 'Chưa rõ phòng';
         const leads = Array.isArray(ex.reminderLeads) ? ex.reminderLeads : ['1d', '3h'];
-        leads.forEach((l) => {
-            if (leadMsMap[l]) {
-                items.push({
-                    id: ex.examId,
-                    title: `Sắp thi: ${ex.courseName}`,
-                    body: `${ex.examDate} ${ex.startTime || ''} · ${roomText}`,
-                    at,
-                    lead: leadMsMap[l],
-                    url: '/#campus',
-                    urgent: true,
-                });
-            }
+        // Chưa biết giờ thi thì không nhắc theo giờ, chỉ nhắc trước theo ngày.
+        add(ex.startTime ? leads : leads.filter((l) => l.endsWith('d')), {
+            id: ex.examId, title: `Sắp thi: ${ex.courseName}`, body: `${vnDate(ex.examDate)}${ex.startTime ? ` lúc ${ex.startTime}` : ', chưa rõ giờ'}. ${roomText}`, at, url: '/#campus', urgent: true,
         });
     }
-    // Pre-class room reminders for today and tomorrow (strictly honoring active studyWeeks)
-    if (Array.isArray(classes) && classes.length) {
-        const classLeads = (settings?.notificationPreferences?.classLeads) || ['15m'];
-        for (let dayOffset = 0; dayOffset <= (phone ? 13 : 1); dayOffset++) {
-            const targetDate = new Date();
-            targetDate.setDate(targetDate.getDate() + dayOffset);
-            const dateStr = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
-            for (const cl of classesOn(targetDate, classes, currentSem)) {
-                if (!cl.startTime) continue;
-                const [hh, mm] = String(cl.startTime).split(':').map(Number);
-                const at = new Date(`${dateStr}T${String(hh || 7).padStart(2, '0')}:${String(mm || 0).padStart(2, '0')}:00`).getTime();
-                if (Number.isNaN(at) || at < Date.now()) continue;
-                const dec = decodeUedRoom(cl.classroom);
-                const loc = cl.classroom ? `Phòng ${cl.classroom}${dec.matched ? ` · ${dec.summary}` : ''}` : 'Xem TKB';
-                classLeads.forEach((l) => {
-                    if (leadMsMap[l]) {
-                        const lbl = l === '15m' ? '15p' : (l === '30m' ? '30p' : l);
-                        items.push({
-                            id: `cl_${cl.timetableId}_${dateStr}`,
-                            title: `Sắp vào lớp (${lbl}): ${cl.courseName}`,
-                            body: `${loc} · ${cl.startTime}–${cl.endTime || ''}`,
-                            at,
-                            lead: leadMsMap[l],
-                            url: '/#campus',
-                            urgent: true,
-                        });
-                    }
-                });
-            }
+    // Buổi học thật của từng ngày: đã bỏ ngày nghỉ, đã theo giờ và phòng mới của buổi dời.
+    for (let n = 0; n < days; n++) {
+        const day = addDays(new Date(now), n);
+        const iso = localIso(day);
+        for (const cl of classesOn(day, classes, sem)) {
+            const at = cl.startTime ? localTime(iso, cl.startTime.padStart(5, '0')) : NaN;
+            if (Number.isNaN(at) || at < now) continue;
+            const room = decodeUedRoom(cl.classroom);
+            add(classLeads, {
+                id: `cl_${cl.timetableId}_${iso}`, title: `Vào lớp sau %: ${cl.courseName}`, body: `${cl.classroom ? `Phòng ${cl.classroom}${room.matched ? ` (${room.summary})` : ''}` : 'Chưa rõ phòng'}. ${cl.startTime}${cl.endTime ? ` đến ${cl.endTime}` : ''}`,
+                at, url: '/#campus', urgent: true,
+            });
         }
     }
     for (const rm of reminders) {
         if (rm.isCompleted || !rm.dueDate) continue;
-        const at = new Date(rm.dueDate).getTime();
-        if (Number.isNaN(at) || at < Date.now()) continue;
-        const leads = (rm.notificationSettings && rm.notificationSettings.leads) || ['1d', '3h'];
-        leads.forEach((l) => {
-            if (leadMsMap[l]) {
-                items.push({
-                    id: rm.reminderId,
-                    title: `Nhắc hạn: ${rm.title}`,
-                    body: rm.subject || rm.description || '',
-                    at,
-                    lead: leadMsMap[l],
-                    url: '/#reminders',
-                    urgent: rm.priority === 'high',
-                });
-            }
+        // Hạn chỉ có ngày thì tính đến hết ngày đó theo giờ máy.
+        const at = localTime(rm.dueDate.slice(0, 10), rm.dueDate.slice(11, 16) || '23:59');
+        if (Number.isNaN(at) || at < now) continue;
+        add(rm.notificationSettings?.leads || ['1d', '3h'], {
+            id: rm.reminderId, title: `${rm.endTime ? 'Sắp đến giờ' : 'Sắp đến hạn'}: ${rm.title}`, body: `${vnDate(rm.dueDate)}${rm.dueDate.slice(11, 16) ? ` lúc ${rm.dueDate.slice(11, 16)}` : ''}${rm.subject && !rm.title.includes(rm.subject) ? `. ${rm.subject}` : ''}`,
+            at, url: '/#reminders', urgent: rm.priority === 'high',
         });
     }
+    return items.filter((i) => i.at - i.lead > now - 180000).sort((a, b) => (a.at - a.lead) - (b.at - b.lead));
+}
+
+export function syncServiceWorkerReminders(exams = [], reminders = [], settings = null, classes = [], currentSem = null) {
+    // App điện thoại đặt lịch vào hệ thống nên nhắc được cả khi đã đóng app; web nhờ service worker.
+    const phone = window.UedNotify;
+    if (!phone && !navigator.serviceWorker?.controller) return;
+    const prefs = settings?.notificationPreferences;
+    const items = prefs && !prefs.enabled ? [] : reminderItems({ exams, reminders, classes, sem: currentSem, classLeads: prefs?.classLeads || ['15m'], days: phone ? 14 : 2 });
     if (phone) {
-        phone.replace(items.filter((i) => i.at - i.lead > Date.now()).sort((a, b) => (a.at - a.lead) - (b.at - b.lead))).catch((e) => console.warn('[notify]', e));
+        phone.replace(items.filter((i) => i.at - i.lead > Date.now())).catch((e) => console.warn('[notify]', e));
         return;
     }
     navigator.serviceWorker.controller.postMessage({ type: 'reminders', items });

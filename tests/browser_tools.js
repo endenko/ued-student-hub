@@ -210,7 +210,38 @@ const rules = () => (async () => {
         await page.click('#mForm .btn');
         await page.getByText('Cà phê').waitFor();
         assert.equal((await rows('expenses')).length, before + 1);
+        await page.getByText(/Hôm nay còn|Hôm nay đã chi hết/).first().waitFor();
+        await page.fill('#mForm [name=amount]', '25');
+        await page.click('#mForm .btn');
+        await page.getByText(/thì gõ 25k/).first().waitFor();
+        assert.equal((await rows('expenses')).length, before + 1, '25 đồng không được ghi');
         await fits('chi-tieu');
+
+        // Học phí: chưa có đơn giá thì không bịa số, nhập rồi thì nhớ
+        await go('study?tab=tuition', '#tuiRate');
+        await page.click('[data-tui-type=ngoai_sp]');
+        await page.getByText('Nhập đơn giá').waitFor();
+        await page.fill('#tuiNewCr', '10');
+        await page.locator('#tuiNewCr').blur();
+        await page.fill('#tuiRate', '500000');
+        await page.locator('#tuiRate').blur();
+        await page.getByText('5.000.000 đ').first().waitFor();
+        await fits('hoc-phi');
+        await go('dashboard', 'main .hero-blue');
+        await go('study?tab=tuition', '#tuiRate');
+        assert.equal(await page.inputValue('#tuiRate'), '500000');
+
+        // Danh mục: thêm hai lần cùng học kỳ thì không tạo dòng trùng
+        await go('catalog', '[data-add-cat]');
+        const courseCount = (await rows('student_courses')).length;
+        for (let i = 0; i < 2; i++) {
+            await page.locator('[data-add-cat]').first().click();
+            await page.click('#catAddForm [type=submit]');
+            await page.getByText(/Đã thêm|đã có trong/).first().waitFor();
+            await page.waitForTimeout(300);
+            await page.keyboard.press('Escape');
+        }
+        assert.equal((await rows('student_courses')).length, courseCount + 1);
 
         // Tổng quan có buổi ôn; sao lưu rồi khôi phục giữ đủ ba kho mới; xóa mẫu chỉ xóa mẫu
         await go('dashboard', '.quick-grid');

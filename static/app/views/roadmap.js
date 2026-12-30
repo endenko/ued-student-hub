@@ -3,7 +3,7 @@
  * Reuses /api/programs & /api/academic/roadmap backed by ke_hoach_dao_tao.json.
  */
 import { getAll, getCurrentSemester, getProfile, putItem, uid } from '../db.js';
-import { calculateAcademicStats } from '../calc-engine.js';
+import { attemptOf, calculateAcademicStats, isConditionCourse } from '../calc-engine.js';
 import { newCredits } from '../hub/risk-engine.js';
 import { matchProgram } from '../hub/study-path.js';
 import { esc, icon, renderIcons, semesterShortLabel, toast } from '../ui.js';
@@ -163,9 +163,10 @@ export async function renderRoadmap(container, navigate) {
                     letterGrade: '',
                     gradePoint: null,
                     courseStatus: 'in_progress',
-                    attemptNumber: courses.filter((c) => c.semesterId !== curSem.semesterId && ((row.ma_hp && c.courseCode === row.ma_hp) || (c.courseName || '').toLowerCase() === (row.ten_mon || '').toLowerCase())).length + 1,
+                    passOnly: isConditionCourse(row.ten_mon),
                     source: 'roadmap_plan',
                 };
+                rec.attemptNumber = attemptOf(rec, fresh);
                 await putItem('student_courses', rec);
                 courses.push(rec);
                 toast(`Đã thêm "${row.ten_mon}" vào ${semesterShortLabel(curSem)}!`, 'success');

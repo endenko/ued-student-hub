@@ -53,7 +53,7 @@ export async function renderExams(container, navigate, params = {}) {
             html: `
                 <form id="examForm" class="stack">
                     ${existing ? (() => {
-                        const cd = formatCountdown(item.examDate, item.startTime);
+                        const cd = formatCountdown(item.examDate, item.startTime, item.endTime);
                         return `<div class="card-yellow row-between" style="padding:12px 16px;"><div><div class="xs fw-800">ĐẾM NGƯỢC</div><div class="fw-800">${esc(cd.sub || '—')}</div></div><span class="badge badge-muted">${esc(item.status === 'completed' ? 'Đã hoàn thành' : item.examType)}</span></div>`;
                     })() : ''}
                     <div class="form-grid">
@@ -199,7 +199,7 @@ export async function renderExams(container, navigate, params = {}) {
         // Unified timeline for hero header
         const upcomingExams = exams.filter((e) => !examDone(e)).map((e) => ({
             kind: 'exam', id: e.examId, title: e.courseName, date: e.examDate, time: e.startTime,
-            room: e.classroom, cd: formatCountdown(e.examDate, e.startTime), raw: e,
+            room: e.classroom, cd: formatCountdown(e.examDate, e.startTime, e.endTime), raw: e,
         }));
         const upcomingTasks = tasks.filter((t) => t.dueDate).map((t) => {
             const [d, tm] = String(t.dueDate).split('T');
@@ -357,7 +357,7 @@ export async function renderExams(container, navigate, params = {}) {
 
         // Danh sách chung: lịch thi và hạn nộp xếp theo ngày gần nhất.
         const rows = [
-            ...(state.filter === 'task' ? [] : exams.map((e) => ({ kind: 'exam', e, date: e.examDate || '', time: e.startTime || '', cd: formatCountdown(e.examDate, e.startTime), done: examDone(e) }))),
+            ...(state.filter === 'task' ? [] : exams.map((e) => ({ kind: 'exam', e, date: e.examDate || '', time: e.startTime || '', cd: formatCountdown(e.examDate, e.startTime, e.endTime), done: examDone(e) }))),
             ...(state.filter === 'exam' ? [] : tasks.map((t) => {
                 const date = String(t.dueDate || '').slice(0, 10);
                 const time = String(t.dueDate || '').slice(11, 16);
@@ -392,7 +392,7 @@ export async function renderExams(container, navigate, params = {}) {
         const taskCard = ({ t, cd }) => `
             <article class="exam-card">
                 <div class="exam-badge-box ${cd.past ? 'red' : cd.urgency}"><strong>${cd.past ? '!' : esc(cd.label)}</strong><span>${cd.past ? 'TRỄ' : esc(cd.unit || '')}</span></div>
-                <div class="exam-main"><button class="exam-open" data-task="${esc(t.reminderId)}"><strong>${esc(t.title)}</strong><span class="small">${t.dueDate ? `Hạn ${esc(vnDate(t.dueDate))} lúc ${esc(t.dueDate.slice(11, 16))}` : 'Chưa đặt hạn'}</span>${t.subject ? `<span class="small muted">${esc(t.subject)}</span>` : ''}</button></div>
+                <div class="exam-main"><button class="exam-open" data-task="${esc(t.reminderId)}"><strong>${esc(t.title)}</strong><span class="small">${t.dueDate ? `Hạn ${esc(vnDate(t.dueDate))}${t.dueDate.slice(11, 16) ? ` lúc ${esc(t.dueDate.slice(11, 16))}` : ''}` : 'Chưa đặt hạn'}</span>${t.subject ? `<span class="small muted">${esc(t.subject)}</span>` : ''}</button></div>
                 <button class="btn btn-outline btn-icon btn-sm" data-done-rm="${esc(t.reminderId)}" aria-label="Đánh dấu đã xong">${icon('square')}</button>
             </article>`;
 

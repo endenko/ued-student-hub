@@ -3,7 +3,7 @@
  * Kế hoạch nằm trên máy (IndexedDB `credit_plans`) và tự lưu sau mỗi thay đổi.
  */
 import { ensureSemesterExists, getAll, getById, getCurrentSemester, getProfile, putItem, uid } from '../db.js';
-import { calculateAcademicStats, ruleForCohort } from '../calc-engine.js';
+import { attemptOf, calculateAcademicStats, isConditionCourse, ruleForCohort } from '../calc-engine.js';
 import { officialList } from '../hub/grade-insights.js';
 import { newCredits, owedCourses } from '../hub/risk-engine.js';
 import { creditLimits, loadLevel, matchProgram, nextTerm, termNumber } from '../hub/study-path.js';
@@ -318,15 +318,17 @@ export async function renderCreditPlanner(container, navigate) {
         const type = first.semester_type || term.type;
         if (!(await confirmDialog(`Đưa ${first.label} vào bảng điểm`, `${first.courses.length} môn sẽ được thêm vào bảng điểm học kỳ đó ở trạng thái đang học. Học kỳ hiện tại không đổi.`, 'Thêm vào bảng điểm'))) return;
         const sem = await ensureSemesterExists(year, type);
-        const had = (await getAll('student_courses')).filter((x) => x.semesterId === sem.semesterId);
+        const all = await getAll('student_courses');
+        const had = all.filter((x) => x.semesterId === sem.semesterId);
         let added = 0;
         for (const c of first.courses) {
             if (had.some((x) => (c.ma_hp && x.courseCode === c.ma_hp) || (x.courseName || '').toLowerCase() === c.ten_mon.toLowerCase())) continue;
-            await putItem('student_courses', {
+            const fresh = {
                 recordId: uid('sc'), semesterId: sem.semesterId, academicYear: sem.academicYear, semesterType: sem.semesterType,
                 courseCode: c.ma_hp || '', courseName: c.ten_mon, credits: Number(c.tin_chi) || 3, score10: null, letterGrade: '', gradePoint: null,
-                courseStatus: 'in_progress', attemptNumber: c.priority === 1 || c.priority === 4 ? 2 : 1, source: 'credit_planner',
-            });
+                courseStatus: 'in_progress', passOnly: isConditionCourse(c.ten_mon), source: 'credit_planner',
+            };
+            await putItem('student_courses', { ...fresh, attemptNumber: attemptOf(fresh, all) });
             added += 1;
         }
         toast(added ? `Đã thêm ${added} môn vào ${semesterShortLabel(sem)}.` : `Các môn này đã có trong ${semesterShortLabel(sem)}.`, 'success');
