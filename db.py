@@ -653,6 +653,11 @@ def match_course(code: str, name: str) -> tuple[str, dict | None, bool]:
             best = ((near, -off), other, hit)
     if best:
         return best[1], best[2], True
+    if own is None:  # mã không có trong danh mục thì chắc chắn đọc sai: nhận môn có mã gần giống nếu tên vượt hẳn các môn khác
+        near = sorted(((fuzz.ratio(q, norm), other, hit) for other, norm, hit in _codes()
+                       if len(other) == len(code) and sum(a != b for a, b in zip(code, other)) <= 2), key=lambda v: -v[0])
+        if near and near[0][0] >= 60 and (len(near) == 1 or near[0][0] - near[1][0] >= 12):
+            return near[0][1], near[0][2], False
     return code, own, bool(own) and alike >= 45
 _catalog_lock = threading.RLock()
 

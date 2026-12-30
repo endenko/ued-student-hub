@@ -12,8 +12,9 @@ from collections import defaultdict
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 os.environ.setdefault("OCR_LIGHT", "1")
 import app  # noqa: E402
+from utils import normalize  # noqa: E402
 
-FIELDS = {"transcript": ("tin_chi", "diem_10"), "timetable": ("thu", "tiet", "tuan", "phong"), "exam": ("gio", "iso_date", "phong")}
+FIELDS = {"transcript": ("tin_chi", "diem_10"), "timetable": ("thu", "tiet", "tuan", "phong", "giang_vien"), "exam": ("gio", "iso_date", "phong")}
 
 
 def scan(path, mode):
@@ -25,22 +26,31 @@ def scan(path, mode):
     return result, time.perf_counter() - start
 
 
+def plain(field, value):
+    """Tên người chỉ chấm phần chữ: dấu nhỏ quá, ảnh mờ thì mắt người cũng khó thấy."""
+    return normalize(value or "") if field == "giang_vien" else value
+
+
 def score(kind, truth, rows):
-    """Trả về (ô đúng, tổng ô, ô sai). Dòng thiếu tính là sai mọi ô."""
-    good, bad = 0, []
-    by_code = {str(r.get("ma_hp")): r for r in rows}
+    """Trả về (ô đúng, tổng ô, ô sai). Dòng thiếu tính là sai mọi ô, dòng thừa tính là một ô sai."""
+    good, bad, left = 0, [], list(rows)
+    fields = [f for f in FIELDS[kind] if f in truth[0]]
     for want in truth:
-        row = by_code.get(want["ma_hp"])
-        good += bool(row)
-        if not row:
+        # Một môn có thể có hai buổi: lấy dòng cùng mã giống nhất.
+        same = [r for r in left if str(r.get("ma_hp")) == want["ma_hp"]]
+        good += bool(same)
+        if not same:
             bad.append(f"thiếu {want['ma_hp']}")
             continue
-        for f in FIELDS[kind]:
-            if row.get(f) == want[f]:
+        row = max(same, key=lambda r: sum(plain(f, r.get(f)) == plain(f, want[f]) for f in fields))
+        left.remove(row)
+        for f in fields:
+            if plain(f, row.get(f)) == plain(f, want[f]):
                 good += 1
             else:
                 bad.append(f"{want['ma_hp']}.{f}: {row.get(f)} thay vì {want[f]}")
-    return good, len(truth) * (1 + len(FIELDS[kind])), bad
+    bad += [f"thừa {r.get('ma_hp')} thứ {r.get('thu')} tiết {r.get('tiet')} gv {r.get('giang_vien')}" for r in left]
+    return good, len(truth) * (1 + len(fields)) + len(left), bad
 
 
 def main():

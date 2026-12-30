@@ -709,13 +709,64 @@ def attach_catalog(rows):
 
 
 def fix_room(text):
-    """D5-404 hay bị đọc thành DS-404, B2-207 thành 82-207. Phòng UED: một chữ, một số, gạch, ba số."""
-    m = re.fullmatch(r"([A-Z0-9])\s*([0-9SOIBZ])\s*([-–.])\s*([0-9SOIBZ]{3})", str(text or "").strip().upper())
+    """D5-404 hay bị đọc thành DS-404, B2-207 thành 82-207, B1.102 thành B1 102. Phòng UED: một chữ, một số, dấu nối, ba số."""
+    m = re.search(r"(?<![A-Z0-9])([A-Z0-9])\s?([0-9SOIBZ])\s?([-–.,: ]?)\s?([0-9SOIBZ]{3})$", str(text or "").strip().upper())
     if not m:
         return text
     digit = str.maketrans("SOIBZ", "50182")
-    block = {"8": "B", "0": "D", "4": "A", "6": "C"}.get(m[1], m[1])
-    return f"{block}{m[2].translate(digit)}{'.' if m[3] == '.' else '-'}{m[4].translate(digit)}" if block.isalpha() else text
+    block = {"8": "B", "0": "D", "4": "A", "6": "C", "3": "B"}.get(m[1], m[1])
+    if not block.isalpha():
+        return text
+    floor = m[2].translate(digit)
+    dot = m[3] == "." or (m[3] not in "-–" or not m[3]) and block + floor == "B1"  # chỉ nhà B1 viết bằng dấu chấm
+    return f"{block}{floor}{'.' if dot else '-'}{m[4].translate(digit)}"
+
+
+_FAMILY = ("Nguyễn Trần Lê Phạm Hoàng Huỳnh Phan Vũ Võ Đặng Bùi Đỗ Hồ Ngô Dương Lý Đinh Đoàn Trương Mai Lâm Tôn Thái Châu Cao Hà Tạ Lương Lưu "
+           "Trịnh Đào Tô Kiều Nghiêm Quách Thân La Từ Hứa Chu Phùng Vương Triệu Tăng Bạch Đàm Khổng Doãn Mạc Nông Ông").split()
+_GIVEN = ("Thị Văn Đình Quang Minh Thu Thanh Hồng Ngọc Xuân Hữu Đức Công Quốc Bá Duy Anh Hải Hà Hương Hằng Hạnh Hiền Hiếu Hòa Hoa Hoàng Hùng Huy Huyền "
+          "Hưng Khải Khánh Khoa Kim Lan Lâm Lầu Liên Linh Loan Long Lộc Mai Mạnh Mỹ Nam Nga Nghĩa Nguyên Nhân Nhật Nhi Nhung Phong Phúc Phương Phượng Quân "
+          "Quý Quyên Quỳnh Sơn Tâm Tân Thái Thảo Thắng Thành Thạch Thịnh Thọ Thơm Thủy Thúy Thư Tiến Toàn Trà Trang Trí Trinh Trọng Trung Trúc Trường Tú Tuấn "
+          "Tùng Tuyết Tường Uyên Vân Việt Vinh Vũ Yến An Bích Bình Bảo Châu Chi Chính Chung Cường Diễm Diệu Dung Dũng Dương Đạt Đông Giang Hào Viết Thế Trần").split()
+
+
+def fix_teacher(text):
+    """Tên giảng viên trong ảnh hay mất dấu hoặc sai một nét. So từng tiếng với họ và tên đệm thường gặp, chỉ sửa khi rất giống."""
+    from difflib import SequenceMatcher
+    words = [re.sub(r"[^\w]", "", w) for w in str(text or "").replace(":", "i").split()]
+    words = [w for w in words if w]
+    if not 2 <= len(words) <= 6:
+        return str(text or "").strip()
+
+    def nearest(word, names, floor):
+        plain = normalize(word.translate(str.maketrans("0385δō", "oeasoo")))
+        same = [n for n in names if normalize(n) == plain]
+        if same:  # cùng chữ: giữ cách bỏ dấu giống ảnh nhất
+            return max(same, key=lambda n: SequenceMatcher(None, n, word).ratio())
+        best = max(names, key=lambda n: SequenceMatcher(None, normalize(n), plain).ratio())
+        near = SequenceMatcher(None, normalize(best), plain).ratio()
+        return best if near >= floor and normalize(best)[0] == plain[:1] else word
+
+    if len(words) >= 3 and re.fullmatch(r"t[hr]\w?", normalize(words[1])) and normalize(words[1]) != "thu":
+        words[1] = "Thị"
+    if len(words[0]) == 2 and words[0][0] in "VY":
+        words[0] = "Vũ" if words[0][1] in "ũuUÜü" else "Võ"
+    out = [nearest(words[0], _FAMILY, .6)] + [nearest(w, _GIVEN, .74) for w in words[1:]]
+    return " ".join(w[:1].upper() + w[1:] for w in out)
+
+
+def _marks_only(text):
+    """Chuỗi chỉ gồm dấu x của lưới tuần, không phải tên người."""
+    return bool(re.fullmatch(r"[\s.,:;|xX×*+-]*", str(text or "")))
+
+
+_DAY_LOOK = {"a": "4", "A": "4", "s": "5", "S": "5", "b": "6", "G": "6", "z": "2", "Z": "2", "?": "7", "T": "7"}
+
+
+def _read_day(text):
+    """Thứ trong ô: một chữ số, có khi bị đọc thành chữ giống nó."""
+    text = str(text or "").strip()
+    return _day(text) or _day(_DAY_LOOK.get(text, "")) or next((int(c) for c in reversed(text) if len(text) <= 3 and c in "234567"), None)
 
 
 def _separators(red, top, bottom):
@@ -847,7 +898,7 @@ def _marked_cells(gray, centres, columns, reach):
     return on, clear
 
 
-def measure_portal_grid(image, words, mode="timetable"):
+def measure_portal_grid(image, words, mode="timetable", columns=None):
     """Đo bảng QLHT trên ảnh: dòng tiêu đề, các cột và ô nào có dấu x. None nếu không phải bảng xanh của cổng.
 
     Bước này cần ảnh nên điện thoại tự làm được bằng public/scan/grid.js; sửa bên này thì sửa cả bên kia.
@@ -857,7 +908,8 @@ def measure_portal_grid(image, words, mode="timetable"):
 
     if image is None or image.shape[1] < 1200 or image.shape[1] < image.shape[0]:
         return None
-    blue = cv2.subtract(image[:, :, 0], image[:, :, 2]) > 55
+    from ocr.prepare import blue_mask
+    blue = blue_mask(image) > 0
     width = image.shape[1]
     anchors = _grid_anchors(words, width)
     if not anchors:
@@ -874,8 +926,8 @@ def measure_portal_grid(image, words, mode="timetable"):
 
     # Thời khóa biểu: dòng tiêu đề cuối có 6 cột mô tả, 15 tiết, giảng viên, phòng, rồi mỗi tuần một ô.
     scale = width / 1780
-    cols, sure = None, True
-    for y in reversed(bands[-6:]):
+    cols, sure = columns or (None, True)
+    for y in ([] if columns else reversed(bands[-6:])):
         edges = np.flatnonzero(np.diff(np.r_[False, blue[y], False])).reshape(-1, 2)
         runs = [(int(a), int(b)) for a, b in edges if b-a > 6*scale]
         if 30 <= len(runs) <= 53 and runs[4][1]-runs[4][0] > width*.15 and runs[21][1]-runs[21][0] > width*.04:
@@ -934,13 +986,13 @@ def parse_portal_grid(grid, words, mode):
             result["warnings"].append("Dấu x trong ảnh khá mờ. Hãy kiểm tra kỹ tiết và tuần của từng môn.")
         for anchor, on in zip(anchors, grid["marks"]):
             line = [w for w in words if abs(w["y"]-anchor["y"]) < pitch*.45]
-            day = _day(cell(*cols[0]))
+            day = _read_day(cell(*cols[0]))
             periods, weeks = [i for i in on if i <= 15], [i-15 for i in on if i > 15]
             missing = [name for name, ok in (("thứ", day), ("tiết học", periods), ("tuần học", weeks)) if not ok]
             for start, end, span in period_span(periods) or [("", "", [])]:
                 rows.append(dict(ma_hp=_text(anchor), ten_mon=cell(*cols[4]), thu=day,
                                  nhom=cell(*cols[2]), si_so=cell(*cols[3]), tiet=span, tuan=weeks,
-                                 giang_vien=cell(*cols[21]), phong=fix_room(cell(*cols[22])),
+                                 giang_vien="" if _marks_only(cell(*cols[21])) else fix_teacher(cell(*cols[21])), phong=fix_room(cell(*cols[22])),
                                  buoi=("Sáng" if span[0] <= 6 else "Chiều" if span[0] <= 12 else "Tối") if span else cell(*cols[5]),
                                  start=start, end=end, confidence=75 if clear and not missing else 55,
                                  validation_status="needs_review", missing_fields=missing))

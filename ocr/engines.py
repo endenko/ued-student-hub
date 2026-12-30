@@ -489,6 +489,17 @@ def rapid_words(image_path):
         _release_ocr_memory()
 
 
+def rapid_read(crops):
+    """Đọc các ảnh đã cắt sẵn, mỗi ảnh một dòng chữ. Trả về [(chữ, độ chắc)]."""
+    from rapidocr.ch_ppocr_rec.typings import TextRecInput
+    with _rapid_lock:
+        reader = _get_rapid()
+        if reader.text_rec is None:  # rapidocr chỉ dựng bộ đọc ở lần gọi đầu
+            reader(np.full((48, 96, 3), 255, np.uint8), use_det=False)
+        out = reader.text_rec(TextRecInput(img=crops, return_word_box=False))
+    return list(zip(out.txts, out.scores))
+
+
 def _release_ocr_memory():
     import gc
     gc.collect()

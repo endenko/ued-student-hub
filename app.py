@@ -35,6 +35,7 @@ import solver
 import advising
 import calendar_feed
 import schedule_ocr
+from ocr.tidy import tidy
 import ocr_summary
 from api_v2 import api_v2
 from ocr import engines
@@ -955,6 +956,12 @@ def _forget(*paths):
             pass
 
 
+def _upright(words):
+    """Ảnh đúng chiều thì đọc ra được ít nhất hai mã môn hoặc vài từ của tiêu đề bảng."""
+    text = normalize(" ".join(w["text"] for w in words))
+    return len(re.findall(r"\b\d{8}\b", text)) >= 2 or sum(k in text for k in ("hoc phan", "hoc ky", "nam hoc", "ma hp", "diem", "trang chu")) >= 2
+
+
 OCR_MODES = {"examination": "exam", "grade-summary": "grade_summary", "components": "grade_summary", "transcript": "computer"}
 
 
@@ -1076,6 +1083,7 @@ def _table_from_words(words, mode, measure, engine, photo=False):
     """
     if mode == "handwriting":
         return _build_handwriting_payload(words, engine)
+    words = tidy(words)
     lines = reconstruct_lines(words, 'phone' if photo else 'computer')
     detection = ocr_summary.detect_screenshot_type(words, lines)
     auto = mode == "auto"
@@ -1091,16 +1099,27 @@ def _run_ocr_file(path, mode):
     prepared = None
     try:
         import cv2
+        from ocr.cells import complete
         from ocr.prepare import PhotoPrepareError, looks_like_phone_capture, prepare_exif_image, prepare_phone_image
         mode = _ocr_mode(mode)
         engine = "rapidocr-onnx" if engines.OCR_HANDWRITING_ENGINE == "rapid" or not engines._tesseract_is_available() else "tesseract"
-        photo = mode == "phone" or (mode in ("auto", "computer", "cpa", "grade_summary") and looks_like_phone_capture(path))
+        columns = None
+        photo = mode == "phone" or (mode != "handwriting" and looks_like_phone_capture(path))
         if mode == "handwriting":
             words, engine = engines.handwriting_words(path)
         else:
             prepared = prepare_phone_image(path) if photo else prepare_exif_image(path)
             words = engines.computer_words(prepared)
-        return _table_from_words(words, mode, lambda kind: schedule_ocr.measure_portal_grid(cv2.imread(prepared), words, kind), engine, photo)
+            if photo and not _upright(words):  # ảnh có thể bị lộn ngược: đọc lại một lần
+                other = prepare_phone_image(path, flip=True)
+                again = engines.computer_words(other)
+                keep = _upright(again)
+                _forget(prepared if keep else other)
+                prepared, words = (other, again) if keep else (prepared, words)
+            if engine == "rapidocr-onnx":
+                page, words, columns = complete(cv2.imread(prepared), words, engines.rapid_read)
+                cv2.imwrite(prepared, page)
+        return _table_from_words(words, mode, lambda kind: schedule_ocr.measure_portal_grid(cv2.imread(prepared), words, kind, columns), engine, photo)
     except PhotoPrepareError as exc:
         return {"success": False, "error": str(exc)}
     except Exception:

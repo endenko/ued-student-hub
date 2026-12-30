@@ -12,9 +12,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
-PHOTO_SIDE = int(os.environ.get("OCR_PHOTO_SIDE", "3200"))
-SCAN_WIDTH = int(os.environ.get("OCR_SCAN_WIDTH", "1900"))
-SCAN_PIXELS = int(os.environ.get("OCR_SCAN_PIXELS", "1700000"))
+PHOTO_SIDE = int(os.environ.get("OCR_PHOTO_SIDE", "4000"))
+SCAN_WIDTH = int(os.environ.get("OCR_SCAN_WIDTH", "2600"))
+SCAN_PIXELS = int(os.environ.get("OCR_SCAN_PIXELS", "3200000"))
 MAX_PIXELS = 50_000_000  # JPEG được giải mã ở cỡ nhỏ sẵn, các loại khác phải mở hết ra RAM
 _HEIC_MESSAGE = (
     "Ảnh HEIC/HEIF chưa đọc được. Trên iPhone hãy gửi dạng JPEG: "
@@ -85,71 +85,122 @@ def _downscale(bgr: np.ndarray, max_side: int) -> np.ndarray:
     return cv2.resize(bgr, (max(1, int(width * scale)), max(1, int(height * scale))), interpolation=cv2.INTER_AREA)
 
 
-def _order_quad(pts: np.ndarray) -> np.ndarray:
-    pts = pts.reshape(4, 2).astype(np.float32)
-    s = pts.sum(axis=1)
-    d = np.diff(pts, axis=1).reshape(-1)
-    return np.array([pts[np.argmin(s)], pts[np.argmin(d)], pts[np.argmax(s)], pts[np.argmax(d)]], dtype=np.float32)
+def _segments(bgr: np.ndarray, shortest: int) -> np.ndarray:
+    """Các nét thẳng dài: mép màn hình, dải tiêu đề, vạch kẻ, chân chữ. Tìm trên bản thu nhỏ."""
+    scale = min(1.0, 1200 / max(bgr.shape[:2]))
+    gray = cv2.cvtColor(cv2.resize(bgr, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY)
+    gray = cv2.GaussianBlur(cv2.createCLAHE(2.0, (8, 8)).apply(gray), (0, 0), 1.4)
+    found = cv2.HoughLinesP(cv2.Canny(gray, 30, 90), 1, np.pi / 360, max(30, shortest - 10), minLineLength=shortest, maxLineGap=6)
+    return np.zeros((0, 4)) if found is None else found.reshape(-1, 4) / scale
 
 
-def _find_quad(bgr: np.ndarray):
-    """Tứ giác lớn nhất trong ảnh (màn hình hoặc tờ giấy), tìm trên bản thu nhỏ cho nhanh."""
-    height, width = bgr.shape[:2]
-    scale = min(1.0, 1000 / max(height, width))
-    small = cv2.resize(bgr, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-    gray = cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), (5, 5), 0)
-    edges = cv2.dilate(cv2.Canny(gray, 40, 140), np.ones((3, 3), np.uint8))
-    bright = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
-    bright = cv2.morphologyEx(bright, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
-    total = float(gray.size)
-    best, best_area = None, 0.0
-    for mask in (edges, bright):
-        for contour in cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)[0]:
-            area = cv2.contourArea(contour)
-            if not 0.18 * total <= area <= 0.92 * total or area <= best_area:
+def _vanish(lines: np.ndarray, upright: bool, centre, focal: float):
+    """Điểm tụ của các nét gần ngang (hoặc gần dọc), kèm phần nét đồng ý với nó. None nếu quá ít nét."""
+    ends = (lines.reshape(-1, 2, 2) - np.array(centre)) / focal
+    step = ends[:, 1] - ends[:, 0]
+    length = np.hypot(step[:, 0], step[:, 1])
+    angle = np.degrees(np.arctan2(np.abs(step[:, 1]), np.abs(step[:, 0])))
+    keep = angle > 62 if upright else angle < 28
+    ends, step, length = ends[keep], step[keep], length[keep]
+    if len(length) < 4:
+        return None, 0.0
+    step = step / length[:, None]
+    normal = np.column_stack([step[:, 1], -step[:, 0]])
+    rows = np.column_stack([normal, -(normal * ends[:, 0]).sum(axis=1)])
+    middle = ends.mean(axis=1)
+
+    def off(point):
+        to = point[:2] - point[2] * middle
+        return np.abs((to * normal).sum(axis=1)) / (np.hypot(to[:, 0], to[:, 1]) + 1e-9)
+
+    # Thử từng cặp nét dài nhất, giữ điểm tụ được nhiều nét đồng ý nhất.
+    long = np.argsort(-length)[:60]
+    best, vote = None, -1.0
+    for n, i in enumerate(long):
+        for j in long[:n]:
+            point = np.cross(rows[i], rows[j])
+            size = float(np.linalg.norm(point))
+            if size < 1e-9:
                 continue
-            quad = cv2.approxPolyDP(contour, 0.02 * cv2.arcLength(contour, True), True)
-            if len(quad) == 4 and cv2.isContourConvex(quad):
-                best, best_area = quad, area
-    return None if best is None else _order_quad(best) / scale
+            score = float((length * np.clip(1 - off(point / size) / .008, 0, 1)).sum())
+            if score > vote:
+                best, vote = point / size, score
+    if best is None:
+        return None, 0.0
+    for _ in range(4):
+        near = length * (off(best) < .008)
+        best = np.linalg.eigh((rows * near[:, None]).T @ rows)[1][:, 0]
+    return best, vote / float(length.sum())
 
 
-def _perspective(bgr: np.ndarray) -> tuple[np.ndarray, bool]:
-    """Gỡ phối cảnh. Khung vốn đã thẳng (ảnh chụp màn hình) thì để nguyên."""
-    quad = _find_quad(bgr)
-    if quad is None:
+def _straighten(bgr: np.ndarray) -> tuple[np.ndarray, bool]:
+    """Nắn ảnh chụp nghiêng về như nhìn thẳng, không cần thấy đủ bốn góc màn hình. Ảnh vốn đã thẳng thì để nguyên."""
+    height, width = bgr.shape[:2]
+    centre, focal = (width / 2, height / 2), .74 * max(height, width)  # máy ảnh chính của điện thoại
+    lines = _segments(bgr, 70)
+    across, _ = _vanish(lines, False, centre, focal)
+    if across is None:
         return bgr, False
-    tl, tr, br, bl = quad
-    tilt = max(abs(tr[1] - tl[1]), abs(br[1] - bl[1])) / max(1, tr[0] - tl[0])
-    lean = max(abs(bl[0] - tl[0]), abs(br[0] - tr[0])) / max(1, bl[1] - tl[1])
-    if max(tilt, lean) < 0.006:
+    down, trust = _vanish(lines, True, centre, focal)
+    if down is None or trust < .3:
+        down, trust = _vanish(_segments(bgr, 36), True, centre, focal)
+    across = across / np.linalg.norm(across) * (np.sign(across[0]) or 1)
+    # Trên trang thật, ngang và dọc vuông góc. Lệch nhiều là nét dọc bị nhận nhầm (chữ, vân màn hình).
+    if down is not None and abs(float(across @ down)) / float(np.linalg.norm(down)) > .1:
+        down = None
+    if down is None or trust < .3:  # không thấy nét dọc: lấy hướng vuông góc với chiều ngang
+        down = np.array([0, 1.0, 0]) - across * across[1]
+    down = down / np.linalg.norm(down) * (np.sign(down[1]) or 1)
+    if max(abs(across[1]), abs(across[2]), abs(down[0]), abs(down[2])) < .004:
         return bgr, False
-    out_w = int(max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl)))
-    out_h = int(max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl)))
-    if out_w < 200 or out_h < 80:
+    lens = np.array([[focal, 0, centre[0]], [0, focal, centre[1]], [0, 0, 1]])
+    back = np.linalg.inv(lens @ np.column_stack([across, down, [0, 0, 1]]))
+    corner = back @ np.array([[0, 0, 1], [width, 0, 1], [width, height, 1], [0, height, 1]]).T
+    if (corner[2] <= .3 * np.abs(corner[2]).max()).any():
         return bgr, False
-    dest = np.float32([[0, 0], [out_w - 1, 0], [out_w - 1, out_h - 1], [0, out_h - 1]])
-    matrix = cv2.getPerspectiveTransform(quad.astype(np.float32), dest)
-    return cv2.warpPerspective(bgr, matrix, (out_w, out_h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), True
+    flat = corner[:2] / corner[2]
+    low, high = flat.min(axis=1), flat.max(axis=1)
+    scale = min(focal, 4000 / float((high - low).max()))
+    move = np.array([[scale, 0, -low[0] * scale], [0, scale, -low[1] * scale], [0, 0, 1]])
+    size = tuple(int(v) for v in (high - low) * scale)
+    paper = tuple(float(v) for v in np.percentile(bgr[::16, ::16].reshape(-1, 3), 80, axis=0))  # phần ngoài ảnh tô như giấy để không bị coi là nét chữ
+    return cv2.warpPerspective(bgr, move @ back, size, flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=paper), True
 
 
-def _blue(bgr: np.ndarray) -> np.ndarray:
-    """Màu xanh của dòng tiêu đề QLHT, chịu được ảnh chụp thiếu sáng."""
+def blue_mask(bgr: np.ndarray) -> np.ndarray:
+    """Màu xanh của dòng tiêu đề QLHT, so với độ sáng chung nên chịu được ảnh chụp tối hoặc ám màu."""
     b, r = bgr[:, :, 0].astype(np.int16), bgr[:, :, 2].astype(np.int16)
-    return ((b - r > 38) & (b > r * 1.45)).astype(np.uint8)
+    white = float(np.percentile(bgr[::8, ::8, 1], 95))
+    return ((b - r > max(14, .16 * white)) & (b > r * 1.35)).astype(np.uint8)
 
 
 def _header_line(bgr: np.ndarray):
-    """Mép dưới của dòng tiêu đề xanh dài nhất: (x trái, x phải, y trên, y dưới, độ dốc). None nếu không có bảng xanh."""
+    """Dòng tiêu đề xanh của bảng: (x trái, x phải, y trên, y dưới, độ dốc). None nếu không có bảng xanh.
+
+    Trang QLHT còn có biểu ngữ và thanh menu cùng màu nằm trên: tiêu đề bảng là dải có chữ trải khắp bề ngang bên dưới.
+    """
     height, width = bgr.shape[:2]
     scale = min(1.0, 1400 / width)
-    mask = cv2.resize(_blue(bgr), None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((5, 25), np.uint8))
+    small = _even_light(cv2.medianBlur(cv2.resize(bgr, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA), 3))
+    # Bỏ viền màu mảnh quanh mép màn hình trước, không thì nó nối tiêu đề với mọi thứ khác.
+    mask = cv2.morphologyEx(blue_mask(small), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((9, 9), np.uint8))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 25), np.uint8))
     count, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
-    wide = [i for i in range(1, count) if stats[i, 2] > 0.35 * mask.shape[1] and stats[i, 3] < 0.45 * stats[i, 2]]
+    wide = sorted((i for i in range(1, count) if stats[i, 2] > 0.35 * mask.shape[1] and stats[i, 3] < 0.45 * stats[i, 2]), key=lambda i: stats[i, 1])
     if not wide:
         return None
-    pick = min(wide, key=lambda i: stats[i, 1])
+    gray = cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), (0, 0), 1.0)
+    stroke = np.abs(cv2.Sobel(gray, cv2.CV_16S, 1, 0)) > 45
+    pick, most = wide[0], -1
+    for i, after in zip(wide, wide[1:] + [None]):
+        x, y, w, h = stats[i, :4]
+        stop = stats[after, 1] if after else min(mask.shape[0], y + h + int(.3 * w))
+        part = stroke[y + h + 2:max(y + h + 2, stop), x:x + w] & (mask[y + h + 2:max(y + h + 2, stop), x:x + w] == 0)
+        # chia bề ngang thành 24 khoang, đếm khoang có chữ
+        filled = sum(1 for piece in np.array_split(part.any(axis=0), 24) if piece.mean() > .12) if part.size else 0
+        if filled > most + 4:
+            pick, most = i, filled
     x, y, w, h = stats[pick, :4]
     part = labels[y:y + h, x:x + w] == pick
     xs = np.flatnonzero(part.any(axis=0))
@@ -204,18 +255,24 @@ def _crop_content(bgr: np.ndarray) -> np.ndarray:
     if head is None:
         return bgr
     left, right, top, bottom, _ = head
-    pad = max(8, 0.012 * (right - left))
+    wide, band = right - left, bottom - top
+    pad = max(8, 0.012 * wide)
     x0, x1 = int(max(0, left - pad)), int(min(width, right + pad))
-    band = bottom - top
-    y0 = int(max(0, top - max(3.5 * band, 0.06 * (right - left))))
-    # Hàng cuối còn chữ: đếm nét dọc, vì vân màn hình và bóng đổ không tạo nét rõ như chữ.
-    gray = cv2.GaussianBlur(cv2.cvtColor(bgr[:, x0:x1], cv2.COLOR_BGR2GRAY), (0, 0), 1.6)
-    stroke = np.abs(cv2.Sobel(gray, cv2.CV_16S, 1, 0)) > 45
-    inked = np.flatnonzero(stroke.mean(axis=1) > 0.008)
-    inked = inked[inked > bottom]
+    y0 = int(max(0, top - max(3.5 * band, 0.06 * wide)))
+    # Hàng cuối còn chữ: đếm nét dọc trên bản thu nhỏ đã san sáng, so với nền nhiễu của chính ảnh.
+    scale = min(1.0, 1400 / wide)
+    below = cv2.resize(bgr[int(bottom):, int(left):int(right)], None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    if below.shape[0] < 12:
+        return bgr[y0:, x0:x1]
+    gray = cv2.GaussianBlur(cv2.cvtColor(_even_light(cv2.medianBlur(below, 3)), cv2.COLOR_BGR2GRAY), (0, 0), 1.2)
+    stroke = (np.abs(cv2.Sobel(gray, cv2.CV_16S, 1, 0)) > 45).mean(axis=1)
+    inked = np.flatnonzero(stroke > np.percentile(stroke, 10) + 0.01)
     if not len(inked):
-        return bgr
-    y1 = int(min(height, inked[-1] + max(12, band * 0.5)))
+        return bgr[y0:, x0:x1]
+    # Chữ của bảng nằm liền nhau: gặp khoảng trống lớn (mép màn hình, mặt bàn) thì dừng.
+    gaps = np.flatnonzero(np.diff(inked) > max(60, 3.5 * band * scale))
+    last = inked[gaps[0]] if len(gaps) else inked[-1]
+    y1 = int(min(height, bottom + last / scale + max(12, band * 0.5)))
     return bgr[y0:y1, x0:x1]
 
 
@@ -234,33 +291,90 @@ def _even_light(bgr: np.ndarray) -> np.ndarray:
     small = cv2.resize(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), (max(8, width // 8), max(8, height // 8)), interpolation=cv2.INTER_AREA)
     paper = cv2.GaussianBlur(cv2.dilate(small, np.ones((9, 9), np.uint8)), (0, 0), 9)
     paper = cv2.resize(paper, (width, height), interpolation=cv2.INTER_LINEAR).astype(np.float32)
-    gain = np.clip(235.0 / np.maximum(paper, 1), 0.8, 2.2)
+    gain = np.clip(235.0 / np.maximum(paper, 1), 0.8, 3.2)
     return np.clip(bgr * gain[..., None], 0, 255).astype(np.uint8)
 
 
+def _neutral(bgr: np.ndarray) -> np.ndarray:
+    """Bỏ ám vàng, ám xanh: nền trang là phần sáng nhất nên phải trắng."""
+    small = bgr[::8, ::8].reshape(-1, 3).astype(np.float32)
+    light = small.max(axis=1)
+    low, high = np.percentile(light, (72, 98))
+    paper = np.median(small[(light >= low) & (light <= high)], axis=0)
+    gain = np.clip(paper.max() / np.maximum(paper, 1), 1, 2.5)
+    return bgr if gain.max() < 1.05 else np.clip(bgr * gain.astype(np.float32), 0, 255).astype(np.uint8)
+
+
+def _turn(bgr: np.ndarray) -> np.ndarray:
+    """Ảnh nằm ngang mà máy không ghi hướng chụp (hay gặp khi gửi qua Zalo): thử xoay để dải tiêu đề xanh nằm ngang."""
+    small = _downscale(bgr, 1200)
+    if _header_line(small) is not None:
+        return bgr
+    for way in (cv2.ROTATE_90_COUNTERCLOCKWISE, cv2.ROTATE_90_CLOCKWISE):
+        head = _header_line(cv2.rotate(small, way))
+        if head is not None and head[2] < .55 * small.shape[1]:  # bảng nằm dưới tiêu đề nên tiêu đề ở nửa trên
+            return cv2.rotate(bgr, way)
+    return bgr
+
+
+def _unripple(light: np.ndarray, tile: int = 256) -> np.ndarray:
+    """Bớt sọc chéo do lưới điểm ảnh màn hình (moiré): trong từng ô, sọc là vài đỉnh nhọn lệch trục của phổ tần số."""
+    height, width = light.shape
+    half = tile // 2
+    ph, pw = (-height) % half + half, (-width) % half + half
+    page = cv2.copyMakeBorder(light, half, ph, half, pw, cv2.BORDER_REFLECT_101).astype(np.float32)
+    ramp = np.sin(np.pi * (np.arange(tile) + .5) / tile).astype(np.float32)
+    window = np.outer(ramp, ramp)
+    f = np.fft.fftfreq(tile)
+    fy, fx = np.abs(f)[:, None], np.abs(f)[None, : half + 1]
+    free = (np.hypot(fx, fy) > .055) & (fx > .02) & (fy > .02)  # chữ nằm quanh hai trục và ở tần số thấp
+    out = np.zeros_like(page)
+    for y in range(0, page.shape[0] - tile + 1, half):
+        for x in range(0, page.shape[1] - tile + 1, half):
+            spec = np.fft.rfft2(page[y:y + tile, x:x + tile] * window)
+            size = np.abs(spec).astype(np.float32)
+            around = cv2.blur(size, (17, 17), borderType=cv2.BORDER_REFLECT_101)
+            peak = ((size > 4.5 * around) & (size > 2500) & free).astype(np.uint8)
+            if peak.any():
+                near = cv2.GaussianBlur(cv2.dilate(peak, np.ones((5, 5), np.uint8)).astype(np.float32), (0, 0), 1)
+                spec *= 1 - np.minimum(near * 1.1, 1)
+            out[y:y + tile, x:x + tile] += np.fft.irfft2(spec, (tile, tile)).astype(np.float32) * window
+    return np.clip(out[half:half + height, half:half + width], 0, 255).astype(np.uint8)
+
+
 def _contrast(bgr: np.ndarray) -> np.ndarray:
-    """Khử nhiễu nhẹ rồi làm nét. Đo trên tests/ocr_bench: cách này đọc đủ mã môn ở ảnh mờ, lọc bilateral thì mất gần một phần năm."""
-    soft = cv2.GaussianBlur(bgr, (0, 0), 1.1)
-    return cv2.addWeighted(soft, 2.2, cv2.GaussianBlur(soft, (0, 0), 2.2), -1.2, 0)
+    """Khử nhiễu nhẹ rồi làm nét phần sáng tối. Màu thì làm mịn mạnh: vân màn hình và nhiễu ảnh tối chủ yếu nằm ở màu."""
+    light, cr, cb = cv2.split(cv2.cvtColor(bgr, cv2.COLOR_BGR2YCrCb))
+    light = _unripple(light)
+    soft = cv2.GaussianBlur(light, (0, 0), 1.4)
+    light = cv2.addWeighted(soft, 2.2, cv2.GaussianBlur(soft, (0, 0), 2.2), -1.2, 0)
+    return cv2.cvtColor(cv2.merge([light, cv2.GaussianBlur(cr, (0, 0), 5), cv2.GaussianBlur(cb, (0, 0), 5)]), cv2.COLOR_YCrCb2BGR)
 
 
 def looks_like_phone_capture(path: str) -> bool:
-    """Ảnh máy ảnh hoặc file rất lớn: dùng pipeline điện thoại kể cả khi người dùng chọn Portal."""
+    """Ảnh từ máy ảnh, kể cả đã gửi qua Zalo nên mất thông tin máy. Ảnh chụp màn hình có phần lớn điểm cạnh nhau giống hệt nhau, ảnh thật thì không."""
     try:
         with Image.open(path) as image:
             exif = image.getexif() or {}
             if exif.get(271) or exif.get(272):
                 return True
             width, height = image.size
+            if max(width, height) < 2200:
+                gray = np.asarray(image.convert("L"))[::7].astype(np.int16)
+                return width > 1 and float((np.diff(gray, axis=1) == 0).mean()) < .6
     except Exception:
         return _is_heic(path)
     return max(width, height) >= 2200 or _is_heic(path)
 
 
-def prepare_scan(path: str, photo: bool = False) -> str:
+def prepare_scan(path: str, photo: bool = False, flip: bool = False) -> str:
     """Ảnh tạm đã xoay, nắn thẳng, cắt sát bảng và đưa về cỡ dễ đọc. Người gọi xóa file này."""
     bgr = _to_bgr(_open_pil(path))
-    bgr, bent = _perspective(bgr)
+    if photo:
+        bgr = _turn(_neutral(bgr))
+        if flip:
+            bgr = cv2.rotate(bgr, cv2.ROTATE_180)
+    bgr, bent = _straighten(bgr)
     bgr, turned = _level(bgr)
     bgr = _fit_area(_crop_content(bgr))
     if photo or bent or turned:
@@ -271,8 +385,8 @@ def prepare_scan(path: str, photo: bool = False) -> str:
     return handle.name
 
 
-def prepare_phone_image(path: str) -> str:
-    return prepare_scan(path, photo=True)
+def prepare_phone_image(path: str, flip: bool = False) -> str:
+    return prepare_scan(path, photo=True, flip=flip)
 
 
 def prepare_exif_image(path: str) -> str:
