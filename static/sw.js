@@ -1,19 +1,19 @@
-/* UED Calculate Service Worker v3 — offline-first app shell + deduplicated local reminders */
-const CACHE = 'ued-calculate-static-v33';
-const PRECACHE = [
+/* UED Calculate Service Worker: mở app ngay từ bản lưu trên máy, tải bản mới ở nền, nhắc lịch.
+ * Mỗi bản phát hành là một bộ tệp trọn vẹn: tăng số ở static/app/version.js và CACHE rồi chạy scripts/build_shell.py. */
+const VERSION = 'kt11';
+const CACHE = 'ued-calculate-static-v34';
+// Thiếu một tệp ở đây thì không cài bản mới, máy giữ nguyên bản cũ đang chạy được.
+const NEEDED = [
     '/',
-    '/offline.html',
-    '/manifest.webmanifest',
-    '/static/css/ued-calculate.css?v=kt10',
-    '/static/css/portal.css?v=kt10',
+    '/static/css/ued-calculate.css?v=kt11',
+    '/static/css/portal.css?v=kt11',
     '/static/app/device.js',
+    '/static/vendor/qrcode.js',
+    '/static/app/main.js?v=kt11',
     '/static/app/db.js',
-    '/static/app/calc-engine.js',
+    '/static/app/ui.js',
     '/static/app/ued-campus.js',
     '/static/app/theme.js',
-    '/static/app/backup.js',
-    '/static/app/ui.js',
-    '/static/app/image-editor.js',
     '/static/app/views/dashboard.js',
     '/static/app/views/ocr-center.js',
     '/static/app/views/timetable.js',
@@ -24,87 +24,116 @@ const PRECACHE = [
     '/static/app/views/roadmap.js',
     '/static/app/views/catalog.js',
     '/static/app/views/reminders.js',
+    '/static/app/views/settings.js',
     '/static/app/views/study-hub.js',
     '/static/app/views/campus-map.js',
+    '/static/app/views/guide.js',
     '/static/app/views/credit-planner.js?v=plan2',
-    '/static/app/views/settings.js',
-    '/static/campus.webp',
     '/static/app/views/student.js?v=hub1',
-    '/static/app/main.js?v=kt10',
-    '/static/app/hub/data.js',
-    '/static/app/hub/agenda.js',
-    '/static/app/hub/agenda-view.js',
-    '/static/app/hub/study-path.js',
-    '/static/app/hub/alerts.js',
-    '/static/app/hub/risk-engine.js',
-    '/static/app/hub/exam-target.js',
-    '/static/app/hub/drl-rubric.js',
-    '/static/app/hub/drl-paper.js',
-    '/static/app/hub/knowledge.js',
-    '/static/app/hub/assistant-brain.js',
-    '/static/app/hub/grade-insights.js',
-    '/static/app/hub/transcript-import.js',
-    '/static/app/views/grade-forms.js',
-    '/static/app/hub/table-file.js',
-    '/static/app/hub/schedule-paste.js',
-    '/static/app/scan.js',
     '/static/app/hub/warnings.js',
     '/static/app/hub/procedures.js',
     '/static/app/hub/portfolio.js',
-    '/static/app/hub/requests.js',
     '/static/app/hub/conduct.js',
     '/static/app/hub/assistant.js',
     '/static/app/hub/targets.js',
     '/static/app/hub/staff.js',
+    '/static/app/hub/advisor.js',
+    '/static/app/hub/login.js',
+    '/static/app/hub/school.js',
     '/static/app/hub/session.js',
+    '/static/app/hub/support.js',
+    '/static/app/hub/alerts.js',
+    '/static/app/hub/widget.js',
+    '/static/app/hub/courses.js',
+    '/static/app/hub/free-time.js',
+    '/static/app/hub/practice.js',
+    '/static/app/hub/lesson.js',
+    '/static/app/hub/week.js',
+    '/static/app/hub/money.js',
+    '/static/app/hub/update.js',
+    '/static/app/calc-engine.js',
+    '/static/app/hub/agenda.js',
+    '/static/app/icons.js',
+    '/static/app/hub/risk-engine.js',
+    '/static/app/hub/agenda-view.js',
+    '/static/app/hub/srs.js',
+    '/static/app/hub/start.js',
+    '/static/app/hub/schedule-paste.js',
+    '/static/app/hub/table-file.js',
+    '/static/app/image-editor.js',
+    '/static/app/scan.js',
+    '/static/app/backup.js',
+    '/static/app/hub/grade-insights.js',
+    '/static/app/hub/knowledge.js',
+    '/static/app/views/grade-forms.js',
+    '/static/app/hub/exam-target.js',
+    '/static/app/hub/study-path.js',
+    '/static/app/hub/free-slots.js',
+    '/static/app/hub/review-plan.js',
+    '/static/app/hub/data.js',
+    '/static/app/version.js',
+    '/static/app/hub/drl-rubric.js',
+    '/static/app/hub/requests.js',
+    '/static/app/hub/drl-paper.js',
+    '/static/app/hub/assistant-brain.js',
     '/static/app/hub/portal-ui.js',
     '/static/app/hub/advising.js',
     '/static/app/hub/school-people.js',
-    '/static/app/hub/login.js',
-    '/static/app/hub/support.js',
-    '/static/app/hub/start.js',
-    '/static/app/hub/advisor.js',
-    '/static/app/hub/school.js',
+    '/static/app/hub/busy.js',
+    '/static/app/hub/transcript-import.js',
+];
+const EXTRA = [
+    // phông chữ
+    '/static/fonts/bvp-latin-400.woff2',
+    '/static/fonts/bvp-latin-500.woff2',
+    '/static/fonts/bvp-latin-600.woff2',
+    '/static/fonts/bvp-latin-700.woff2',
+    '/static/fonts/bvp-latin-800.woff2',
+    '/static/fonts/bvp-vietnamese-400.woff2',
+    '/static/fonts/bvp-vietnamese-500.woff2',
+    '/static/fonts/bvp-vietnamese-600.woff2',
+    '/static/fonts/bvp-vietnamese-700.woff2',
+    '/static/fonts/bvp-vietnamese-800.woff2',
+    // hết phông chữ
+    '/offline.html',
+    '/manifest.webmanifest',
+    '/static/vendor/chart.umd.min.js',
     '/static/data/procedures.json',
     '/static/data/faq.json',
     '/static/data/guide.json',
-    '/static/app/version.js',
-    '/static/app/hub/update.js',
-    '/static/app/hub/widget.js',
-    '/static/app/hub/srs.js',
-    '/static/app/hub/free-slots.js',
-    '/static/app/hub/review-plan.js',
-    '/static/app/hub/busy.js',
-    '/static/app/hub/free-time.js',
-    '/static/app/hub/courses.js',
-    '/static/app/hub/practice.js',
-    '/static/app/hub/money.js',
-    '/static/app/hub/lesson.js',
-    '/static/app/hub/week.js',
-    '/static/app/views/guide.js',
-    '/static/vendor/chart.umd.min.js',
-    '/static/vendor/lucide.min.js',
-    '/static/vendor/qrcode.js',
-        '/static/ued-logo.png',
+    '/static/campus.webp',
+    '/static/ued-logo.png',
     '/static/favicon.ico',
     '/static/favicon-32.png',
     '/static/apple-touch-icon.png',
 ];
 
+const load = (url) => new Request(url, { cache: 'reload' });
+
 self.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches.open(CACHE).then(async (cache) => {
-            await Promise.allSettled(PRECACHE.map((url) => cache.add(new Request(url, { cache: 'reload' }))));
-        }).then(() => self.skipWaiting())
-    );
+    event.waitUntil((async () => {
+        const cache = await caches.open(CACHE);
+        try {
+            await cache.addAll(NEEDED.map(load));
+            // Lúc máy chủ đang đổi bản, tệp mới và cũ có thể lẫn nhau. Lẫn thì bỏ, lần mở sau cài lại.
+            const texts = await Promise.all(['/', '/static/app/version.js'].map(async (url) => (await cache.match(url)).text()));
+            if (!texts[0].includes(`main.js?v=${VERSION}"`) || !texts[1].includes(`'${VERSION}'`)) throw Error('Tệp chưa cùng một bản.');
+        } catch (e) {
+            await caches.delete(CACHE);
+            throw e;
+        }
+        await Promise.allSettled(EXTRA.map((url) => cache.add(load(url))));
+        await self.skipWaiting();
+    })());
 });
 
 self.addEventListener('activate', (event) => {
-    event.waitUntil(
-        caches.keys()
-            .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ued-calculate-static-') && k !== CACHE).map((k) => caches.delete(k))))
-            .then(() => self.clients.claim())
-    );
+    event.waitUntil((async () => {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter((k) => k.startsWith('ued-calculate-static-') && k !== CACHE).map((k) => caches.delete(k)));
+        await self.clients.claim();
+        for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ type: 'version', version: VERSION });
+    })());
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -172,63 +201,50 @@ self.addEventListener('message', (event) => {
     }
 });
 
+const offlineJson = () => new Response(
+    JSON.stringify({ success: false, offline: true, error: 'Đang ngoại tuyến — ứng dụng vẫn hoạt động với dữ liệu trên máy.' }),
+    { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
+);
+
+async function savedFirst(request) {
+    const cache = await caches.open(CACHE);
+    const saved = await cache.match(request);
+    if (saved) return saved;
+    const fresh = await fetch(request);
+    if (fresh.status === 200) await cache.put(request, fresh.clone()).catch(() => {});
+    return fresh;
+}
+
 self.addEventListener('fetch', (event) => {
     const request = event.request;
     if (request.method !== 'GET') return;
     const url = new URL(request.url);
     if (url.origin !== self.location.origin) return;
 
+    // Danh sách ngành và danh mục học phần nằm trong mã nguồn, chỉ đổi khi phát hành bản mới.
+    if (url.pathname === '/api/programs' || (url.pathname === '/api/academic/courses' && !url.searchParams.has('q'))) {
+        event.respondWith(savedFirst(request).catch(() => offlineJson()));
+        return;
+    }
+
     if (url.pathname.startsWith('/api/')) {
         event.respondWith(
-            fetch(request).catch(() => new Response(
-                JSON.stringify({ success: false, offline: true, error: 'Đang ngoại tuyến — ứng dụng vẫn hoạt động với dữ liệu trên máy.' }),
-                { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
-            ))
+            fetch(request).catch(() => offlineJson())
         );
         return;
     }
 
+    // Trang chính mở ngay từ bản lưu. Các trang khác của máy chủ (xác nhận hồ sơ, in…) luôn hỏi máy chủ.
     if (request.mode === 'navigate') {
-        event.respondWith(
-            fetch(request, { cache: 'no-cache' })
-                .then((response) => {
-                    if (response && response.ok) {
-                        const copy = response.clone();
-                        caches.open(CACHE).then((cache) => cache.put('/', copy));
-                    }
-                    return response;
-                })
-                .catch(async () => (await caches.match('/')) || (await caches.match('/offline.html')))
-        );
-        return;
-    }
-
-    // Keep the router in sync with the HTML even after an offline session.
-    if (url.pathname.startsWith('/static/') && /\.(js|css)$/.test(url.pathname)) {
         event.respondWith((async () => {
             const cache = await caches.open(CACHE);
-            try {
-                const fresh = await fetch(request, { cache: 'no-cache' });
-                if (!fresh.ok) return (await cache.match(request)) || fresh;
-                await cache.put(request, fresh.clone()).catch(() => {});
-                return fresh;
-            } catch {
-                return (await cache.match(request)) || Response.error();
-            }
+            const saved = url.pathname === '/' && await cache.match('/');
+            if (saved) return saved;
+            return fetch(request).catch(async () => (await cache.match('/')) || (await cache.match('/offline.html')) || Response.error());
         })());
         return;
     }
 
-    event.respondWith(
-        caches.match(request).then((cached) => {
-            const network = fetch(request).then((response) => {
-                if (response && response.ok && (url.pathname.startsWith('/static/') || url.pathname === '/manifest.webmanifest')) {
-                    const copy = response.clone();
-                    caches.open(CACHE).then((cache) => cache.put(request, copy));
-                }
-                return response;
-            }).catch(() => cached || caches.match('/offline.html'));
-            return cached || network;
-        })
-    );
+    if (!url.pathname.startsWith('/static/') && url.pathname !== '/manifest.webmanifest') return;
+    event.respondWith(savedFirst(request));
 });

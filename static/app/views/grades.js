@@ -8,7 +8,7 @@ import { exportGradesExcel } from '../backup.js';
 import { checkGrades, improveOptions, markOf, optionsOf, scholarship } from '../hub/grade-insights.js';
 import { fold } from '../hub/knowledge.js';
 import { warningHistory } from '../hub/risk-engine.js';
-import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, semesterFullLabel, semesterShortLabel, toast } from '../ui.js';
+import { closeModal, confirmDialog, esc, icon, loadChart, openModal, renderIcons, semesterFullLabel, semesterShortLabel, toast } from '../ui.js';
 import { openCourseForm, openImport } from './grade-forms.js';
 
 let gpaTrendChart = null;
@@ -254,7 +254,8 @@ export async function renderGrades(root, navigate, params = {}) {
         drawList();
         renderIcons(root);
 
-        if (all.semesters.length && window.Chart) {
+        if (all.semesters.length) loadChart().then((Chart) => {
+            if (!root.querySelector('#gpaTrendCanvas')?.isConnected) return;
             const labels = all.semesters.map((s) => `HK${s.semesterType} ${String(s.academicYear).slice(2, 4)}-${String(s.academicYear).slice(7, 9)}`);
             const gpaData = all.semesters.map((s) => s.gpa);
             const cpaData = all.semesters.map((s) => s.cumulativeCpa);
@@ -270,7 +271,7 @@ export async function renderGrades(root, navigate, params = {}) {
                 borderDash.push([5, 4]);
             }
             if (gpaTrendChart) gpaTrendChart.destroy();
-            gpaTrendChart = new window.Chart(root.querySelector('#gpaTrendCanvas'), {
+            gpaTrendChart = new Chart(root.querySelector('#gpaTrendCanvas'), {
                 type: 'bar',
                 data: {
                     labels,
@@ -285,7 +286,7 @@ export async function renderGrades(root, navigate, params = {}) {
             const distOrder = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'F'];
             const distLabels = distOrder.filter((l) => all.letterDistribution[l]);
             if (letterDistChart) letterDistChart.destroy();
-            letterDistChart = new window.Chart(root.querySelector('#letterDistCanvas'), {
+            letterDistChart = new Chart(root.querySelector('#letterDistCanvas'), {
                 type: 'bar',
                 data: {
                     labels: distLabels.length ? distLabels : ['Chưa có'],
@@ -299,7 +300,7 @@ export async function renderGrades(root, navigate, params = {}) {
                 },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
             });
-        }
+        }).catch((e) => console.warn('[chart]', e));
         return { addOne, importMany };
     }
 

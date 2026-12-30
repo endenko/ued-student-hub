@@ -1,4 +1,5 @@
-/** App điện thoại mang giao diện trong máy nên phải tự hỏi máy chủ xem đã có bản mới chưa. Bản web luôn mới. */
+/** App điện thoại mang giao diện trong máy nên phải tự hỏi máy chủ xem đã có bản mới chưa.
+ *  Bản web mở ngay từ bản lưu trên máy, bản mới tải ở nền rồi báo qua watchWebUpdate. */
 import { icon, renderIcons } from '../ui.js';
 import { APK_URL, VERSION } from '../version.js';
 
@@ -16,4 +17,22 @@ export async function checkUpdate() {
     strip.querySelector('button').onclick = () => { localStorage.setItem(LATER, latest); strip.remove(); };
     document.querySelector('.topbar').after(strip);
     renderIcons(strip);
+}
+
+/** Bản mới đã nằm sẵn trên máy: vừa mở app và chưa chạm gì thì đổi luôn, đang dùng dở thì để người dùng tự bấm. */
+export function watchWebUpdate() {
+    let touched = false;
+    for (const type of ['pointerdown', 'keydown', 'input']) window.addEventListener(type, () => { touched = true; }, { once: true, capture: true });
+    navigator.serviceWorker.addEventListener('message', ({ data }) => {
+        if (data?.type !== 'version' || data.version === VERSION || document.querySelector('.update-strip')) return;
+        const tried = sessionStorage.getItem('web_update') === data.version;
+        sessionStorage.setItem('web_update', data.version);
+        if (!touched && !tried && performance.now() < 20000) { location.reload(); return; }
+        const strip = document.createElement('div');
+        strip.className = 'update-strip';
+        strip.setAttribute('role', 'status');
+        strip.innerHTML = `${icon('sparkles')}<span><strong>Đã có bản mới.</strong> Tải lại trang để dùng, dữ liệu vẫn còn.</span><span class="row"><button class="btn btn-sm btn-primary">Tải lại</button></span>`;
+        strip.querySelector('button').onclick = () => location.reload();
+        document.querySelector('.topbar').after(strip);
+    });
 }

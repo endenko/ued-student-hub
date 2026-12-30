@@ -108,6 +108,16 @@ Quyền "Chuông báo và lời nhắc" mặc định tắt. Plugin thông báo 
 - Đổi giao diện thì chụp lại, máy chủ phải có cơ sở dữ liệu trống: `BASE=http://localhost:5057 node scripts/make-guide.js [mã bài]`. Lệnh báo tên chỗ khoanh nào không còn trên trang.
 - Bản PDF: `BASE=... OUT=thư-mục node scripts/make-guide-pdf.js`.
 - Đổi `VERSION` trong `static/app/version.js` mỗi lần phát hành. App Android so số này với `/api/hub/status` để báo có bản mới, nên phát hành APK trước, đưa máy chủ lên sau.
+- Sau khi đổi `VERSION`, tăng số `CACHE` trong `static/sw.js` rồi chạy `python scripts/build_shell.py`. **Quên bước này thì máy đã mở app sẽ dùng mãi bản cũ**, vì service worker lấy giao diện từ bản lưu, không hỏi máy chủ từng tệp. `tests/test_app_shell.py` bắt lỗi danh sách tệp cũ, không bắt được lỗi quên tăng số.
+- Dùng biểu tượng Lucide mới thì chạy `node scripts/build-icons.mjs`; `static/app/icons.js` chỉ chứa các hình đang dùng.
+
+## Mở nhanh, chuyển trang êm
+
+- `static/sw.js`: mỗi bản phát hành là một bộ tệp trọn vẹn. Thiếu tệp hoặc lẫn bản thì bỏ, giữ bản cũ. Cài xong gửi `version` cho trang: chưa chạm gì thì tự tải lại, đang dùng thì hiện dải "Đã có bản mới".
+- `/static/` có `s-maxage` để CDN giữ gần người dùng. Trên AWS phải xóa đệm CloudFront sau mỗi lần đưa lên.
+- `main.js`: `swap()` giữ trang cũ tới khi trang mới vẽ xong (tối đa 250 ms) bằng View Transitions; chỗ cuộn nhớ theo `history.state.n`.
+- Thư viện biểu đồ chỉ tải khi trang có biểu đồ (`loadChart` trong `ui.js`). Phông Be Vietnam Pro ở `static/fonts`, không gọi Google.
+- Kiểm: `BASE=... node tests/browser_smooth.js`.
 - Ô "Lịch hôm nay": `static/app/hub/widget.js` ghi lịch 14 ngày, `TodayWidget.java` tự chọn ngày để vẽ.
 
 ## Công cụ học tập thêm ngày 30/12/2026

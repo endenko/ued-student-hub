@@ -7,7 +7,7 @@ import {
     calculateAcademicStats, currentWeekNumber, formatVnNumber,
     toMinutes, vnDayFromDate, weekdayLabel,
 } from '../calc-engine.js';
-import { esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
+import { esc, icon, loadChart, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
 import { decodeUedRoom } from '../ued-campus.js';
 import { assessRisk } from '../hub/risk-engine.js';
 import { initials, signedStudent } from '../hub/session.js';
@@ -295,10 +295,11 @@ export async function renderDashboard(container, navigate) {
 
     bindStart(container, navigate, () => renderDashboard(container, navigate));
 
-    if (stats.semesters.length && window.Chart) {
+    if (stats.semesters.length) loadChart().then((Chart) => {
         const ctx = container.querySelector('#dashGpaChart');
+        if (!ctx?.isConnected) return;
         if (miniChart) miniChart.destroy();
-        miniChart = new window.Chart(ctx, {
+        miniChart = new Chart(ctx, {
             type: 'bar',
             data: {
                 labels: stats.semesters.map((s) => `HK${s.semesterType} ${String(s.academicYear).slice(2, 4)}-${String(s.academicYear).slice(7, 9)}`),
@@ -328,7 +329,7 @@ export async function renderDashboard(container, navigate) {
                 plugins: { legend: { position: 'bottom' } },
             },
         });
-    }
+    }).catch((e) => console.warn('[chart]', e));
 }
 
 /** Mã QR chỉ chứa mã sinh viên, để điểm danh hoặc tra hồ sơ nhanh. */

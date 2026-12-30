@@ -43,7 +43,7 @@ import { renderPractice } from './hub/practice.js';
 import { renderLessons } from './hub/lesson.js';
 import { renderWeek } from './hub/week.js';
 import { renderMoney } from './hub/money.js';
-import { checkUpdate } from './hub/update.js';
+import { checkUpdate, watchWebUpdate } from './hub/update.js';
 
 const ROUTES = {
     conduct: { title: 'Điểm rèn luyện', render: renderConduct },
@@ -87,6 +87,13 @@ let activeTab = '';
 
 /** Nối chữ của ô nhập với ô đó, để chạm vào chữ cũng chọn được ô và trình đọc màn hình đọc đúng tên. */
 let fieldNo = 0;
+let labelsDue = false;
+/** Nhiều thay đổi liền nhau chỉ rà một lần, trước khi vẽ khung hình kế tiếp. */
+function labelSoon() {
+    if (labelsDue) return;
+    labelsDue = true;
+    requestAnimationFrame(() => { labelsDue = false; labelFields(); });
+}
 function labelFields() {
     document.querySelectorAll('.field > label:not([for])').forEach((label) => {
         const box = label.querySelector('input,select,textarea') || label.parentElement.querySelector('input:not([type=hidden]),select,textarea');
@@ -103,14 +110,51 @@ function parseHash() {
 }
 let deferredPrompt = null;
 
+// Bấm Quay lại thì về đúng chỗ đang đọc dở, mở trang mới thì ở đầu trang.
+let entry = 0;
+let entries = 0;
+let goingBack = false;
+let turn = 0; // lượt mở trang, 0 là chưa mở trang nào
+const scrolls = new Map();
+history.scrollRestoration = 'manual';
+history.replaceState({ n: 0 }, '');
+window.addEventListener('popstate', (e) => {
+    scrolls.set(entry, window.scrollY);
+    goingBack = Number.isInteger(e.state?.n);
+    entry = goingBack ? e.state.n : ++entries;
+    if (!goingBack) history.replaceState({ n: entry }, '');
+});
+
+/** Giữ trang cũ trên màn hình cho tới khi trang mới vẽ xong (chờ tối đa 250 ms), rồi chuyển êm. */
+function swap(paint) {
+    if (!turn || !document.startViewTransition || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return paint();
+    let done;
+    const move = document.startViewTransition(() => {
+        done = paint();
+        return Promise.race([done, new Promise((ok) => { setTimeout(ok, 250); })]);
+    });
+    move.ready.catch(() => {});
+    move.finished.catch(() => {});
+    return move.updateCallbackDone.then(() => done);
+}
+
 async function navigate(route, params = {}, pushHash = true) {
     const key = ROUTES[route] ? route : 'dashboard';
     if (key !== activeRoute) closeModal();
     activeRoute = key;
     activeTab = params.tab || '';
     if (pushHash && location.hash !== `#${key}`) {
-        history.pushState(null, '', `#${key}`); // nút Quay lại phải về trang trước, không thoát ứng dụng
+        scrolls.set(entry, window.scrollY);
+        entry = ++entries;
+        history.pushState({ n: entry }, '', `#${key}`); // nút Quay lại phải về trang trước, không thoát ứng dụng
     }
+    const top = !pushHash && goingBack ? scrolls.get(entry) || 0 : 0;
+    goingBack = false;
+    await swap(() => show(key, params, top));
+}
+
+async function show(key, params, top) {
+    const mine = ++turn;
     const meta = ROUTES[key];
     document.getElementById('topbarTitle').textContent = meta.title;
 
@@ -122,7 +166,7 @@ async function navigate(route, params = {}, pushHash = true) {
     // Isolate asynchronous renders so a slow previous view cannot replace the active one.
     const previous = document.getElementById('viewContainer');
     const container = previous.cloneNode(false);
-    container.innerHTML = '<div class="card" role="status">Đang mở ' + esc(meta.title) + '…</div>';
+    container.innerHTML = '<div class="card opening" role="status">Đang mở ' + esc(meta.title) + '…</div>';
     previous.replaceWith(container);
     window.scrollTo({ top: 0, behavior: 'instant' });
     try {
@@ -131,7 +175,9 @@ async function navigate(route, params = {}, pushHash = true) {
         console.error('[UED Calculate] Render error:', err);
         container.innerHTML = `<div class="card error-strip">Lỗi hiển thị trang: ${esc(String(err.message || err))}</div>`;
     }
-    if (container.isConnected) renderIcons(container);
+    if (!container.isConnected || mine !== turn) return;
+    renderIcons(container);
+    if (top) window.scrollTo({ top, behavior: 'instant' });
 }
 
 function updateNetworkStatus() {
@@ -417,6 +463,7 @@ async function boot() {
 
     // 6. Register Service Worker v3
     if (navigator.serviceWorker) {
+        watchWebUpdate();
         navigator.serviceWorker.register('/sw.js', { scope: '/' })
             .then(() => setTimeout(syncRemindersToSW, 1500))
             .catch((e) => console.warn('[SW] register failed:', e));
@@ -445,7 +492,7 @@ async function boot() {
     if (!location.hash && getSession()) initial.route = homeOf();
     renderIcons(document);
     labelFields();
-    new MutationObserver(labelFields).observe(document.body, { childList: true, subtree: true });
+    new MutationObserver(labelSoon).observe(document.body, { childList: true, subtree: true });
     await navigate(initial.route, initial.params, false);
 
     // 9. Rà soát rủi ro học vụ khi mở app và sau mỗi lần dữ liệu đổi

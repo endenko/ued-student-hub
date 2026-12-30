@@ -22,7 +22,7 @@ GZIPPED = "scan/ort-wasm-simd-threaded.wasm"
 
 TYPES = {".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".html": "text/html; charset=utf-8", ".json": "application/json", ".webmanifest": "application/manifest+json",
-         ".wasm": "application/wasm", ".onnx": "application/octet-stream", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon"}
+         ".wasm": "application/wasm", ".onnx": "application/octet-stream", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 LONG = "public, max-age=31536000, immutable"
 # Trình duyệt luôn hỏi lại, CloudFront giữ một ngày. Mỗi lần đưa bản mới phải xóa đệm CloudFront.
 FRESH = "public, max-age=0, s-maxage=86400, must-revalidate"
@@ -54,7 +54,7 @@ def main(out: pathlib.Path) -> None:
     for folder, prefix in ((ROOT / "static", "static/"), (ROOT / "public" / "scan", "scan/")):
         for p in files(folder):
             key, data = prefix + p.relative_to(folder).as_posix(), p.read_bytes()
-            item = {"ContentType": TYPES[p.suffix], "CacheControl": LONG if p.suffix in (".wasm", ".onnx") else FRESH}
+            item = {"ContentType": TYPES[p.suffix], "CacheControl": LONG if p.suffix in (".wasm", ".onnx", ".woff2") else FRESH}
             if key == GZIPPED:
                 data, item["ContentEncoding"] = gzip.compress(data, 9, mtime=0), "gzip"
             site[key] = {**item, "Body": base64.b64encode(data).decode()}

@@ -1,6 +1,7 @@
 /**
  * UED Calculate Shared UI Helpers: escaping, icons, toast, focus-lock, modal/bottom-sheet, autocomplete, notifications.
  */
+import { ICONS } from './icons.js';
 import { decodeUedRoom } from './ued-campus.js';
 import { classesOn } from './hub/agenda.js';
 
@@ -27,13 +28,31 @@ export function esc(val) {
 }
 
 export function icon(name, cls = '') {
-    return `<i data-lucide="${esc(name)}" class="${esc(cls)}"></i>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="lucide lucide-${esc(name)} ${esc(cls)}">${ICONS[name] || ''}</svg>`;
 }
 
+/** Biểu tượng viết sẵn trong HTML tĩnh dạng <i data-lucide>. Phần do icon() tạo ra đã là hình sẵn. */
 export function renderIcons(root = document) {
-    if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons({ nodes: root === document ? undefined : [root] });
-    }
+    root.querySelectorAll('i[data-lucide]').forEach((el) => {
+        const box = document.createElement('template');
+        box.innerHTML = icon(el.dataset.lucide, el.className);
+        const svg = box.content.firstChild;
+        for (const { name, value } of el.attributes) if (!['class', 'data-lucide'].includes(name)) svg.setAttribute(name, value);
+        el.replaceWith(svg);
+    });
+}
+
+/** Thư viện vẽ biểu đồ nặng 200 KB, chỉ tải khi có trang cần. */
+let chartLib;
+export function loadChart() {
+    chartLib ||= new Promise((ok, fail) => {
+        const s = document.createElement('script');
+        s.src = '/static/vendor/chart.umd.min.js';
+        s.onload = () => ok(window.Chart);
+        s.onerror = () => { chartLib = null; s.remove(); fail(Error('Chưa tải được biểu đồ.')); };
+        document.head.append(s);
+    });
+    return chartLib;
 }
 
 export function toast(message, type = 'info', duration = 3200, opts = {}) {

@@ -22,7 +22,7 @@ export const options = {
 };
 
 const FILES = ['css/ued-calculate.css', 'app/main.js', 'app/db.js', 'app/ui.js', 'app/calc-engine.js', 'app/theme.js', 'app/views/dashboard.js', 'app/views/grades.js',
-    'app/hub/data.js', 'app/hub/risk-engine.js', 'app/hub/targets.js', 'app/hub/conduct.js', 'data/procedures.json', 'data/faq.json', 'vendor/lucide.min.js', 'ued-logo.png'];
+    'app/hub/data.js', 'app/hub/risk-engine.js', 'app/hub/targets.js', 'app/hub/conduct.js', 'data/procedures.json', 'data/faq.json', 'app/icons.js', 'ued-logo.png'];
 const CAPS = [[4, 2, 2, 6, 2, 4], [6, 4, 10, 5], [10, 6, 2, 2], [4, 10, 5, 4, 2], [3, 2, 3, 2]];
 const scores = Object.fromEntries(CAPS.flatMap((g, i) => g.map((cap, j) => [`p${i}_${j}`, cap - 1])));
 const WORDS = ['giai tich', 'tam ly', 'tieng anh', 'lap trinh', 'triet hoc', 'giao duc', 'vat ly', 'hoa hoc', 'xac suat', 'co so du lieu'];

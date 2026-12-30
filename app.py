@@ -61,6 +61,10 @@ def _browser_guards(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.path.startswith("/static/") and response.status_code == 200:
+        # Trình duyệt hỏi lại mỗi lần; CDN giữ bản sao gần người dùng tới lần phát hành sau.
+        response.headers["Cache-Control"] = ("public, max-age=31536000, immutable" if request.path.endswith(".woff2")
+                                             else "public, max-age=0, s-maxage=86400, must-revalidate")
     return response
 
 

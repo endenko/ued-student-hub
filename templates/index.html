@@ -13,11 +13,86 @@
   <link rel="icon" type="image/png" href="/static/ued-logo.png" />
   <link rel="icon" href="/static/favicon.ico" />
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=kt10" />
-  <link rel="stylesheet" href="/static/css/portal.css?v=kt10" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-latin-400.woff2" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-vietnamese-400.woff2" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-latin-700.woff2" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-vietnamese-700.woff2" />
+  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=kt11" />
+  <link rel="stylesheet" href="/static/css/portal.css?v=kt11" />
+  <!-- modulepreload -->
+  <link rel="modulepreload" href="/static/app/main.js?v=kt11" />
+  <link rel="modulepreload" href="/static/app/db.js" />
+  <link rel="modulepreload" href="/static/app/ui.js" />
+  <link rel="modulepreload" href="/static/app/ued-campus.js" />
+  <link rel="modulepreload" href="/static/app/theme.js" />
+  <link rel="modulepreload" href="/static/app/views/dashboard.js" />
+  <link rel="modulepreload" href="/static/app/views/ocr-center.js" />
+  <link rel="modulepreload" href="/static/app/views/timetable.js" />
+  <link rel="modulepreload" href="/static/app/views/exams.js" />
+  <link rel="modulepreload" href="/static/app/views/semesters.js?v=nav14" />
+  <link rel="modulepreload" href="/static/app/views/grades.js" />
+  <link rel="modulepreload" href="/static/app/views/simulator.js" />
+  <link rel="modulepreload" href="/static/app/views/roadmap.js" />
+  <link rel="modulepreload" href="/static/app/views/catalog.js" />
+  <link rel="modulepreload" href="/static/app/views/reminders.js" />
+  <link rel="modulepreload" href="/static/app/views/settings.js" />
+  <link rel="modulepreload" href="/static/app/views/study-hub.js" />
+  <link rel="modulepreload" href="/static/app/views/campus-map.js" />
+  <link rel="modulepreload" href="/static/app/views/guide.js" />
+  <link rel="modulepreload" href="/static/app/views/credit-planner.js?v=plan2" />
+  <link rel="modulepreload" href="/static/app/views/student.js?v=hub1" />
+  <link rel="modulepreload" href="/static/app/hub/warnings.js" />
+  <link rel="modulepreload" href="/static/app/hub/procedures.js" />
+  <link rel="modulepreload" href="/static/app/hub/portfolio.js" />
+  <link rel="modulepreload" href="/static/app/hub/conduct.js" />
+  <link rel="modulepreload" href="/static/app/hub/assistant.js" />
+  <link rel="modulepreload" href="/static/app/hub/targets.js" />
+  <link rel="modulepreload" href="/static/app/hub/staff.js" />
+  <link rel="modulepreload" href="/static/app/hub/advisor.js" />
+  <link rel="modulepreload" href="/static/app/hub/login.js" />
+  <link rel="modulepreload" href="/static/app/hub/school.js" />
+  <link rel="modulepreload" href="/static/app/hub/session.js" />
+  <link rel="modulepreload" href="/static/app/hub/support.js" />
+  <link rel="modulepreload" href="/static/app/hub/alerts.js" />
+  <link rel="modulepreload" href="/static/app/hub/widget.js" />
+  <link rel="modulepreload" href="/static/app/hub/courses.js" />
+  <link rel="modulepreload" href="/static/app/hub/free-time.js" />
+  <link rel="modulepreload" href="/static/app/hub/practice.js" />
+  <link rel="modulepreload" href="/static/app/hub/lesson.js" />
+  <link rel="modulepreload" href="/static/app/hub/week.js" />
+  <link rel="modulepreload" href="/static/app/hub/money.js" />
+  <link rel="modulepreload" href="/static/app/hub/update.js" />
+  <link rel="modulepreload" href="/static/app/calc-engine.js" />
+  <link rel="modulepreload" href="/static/app/hub/agenda.js" />
+  <link rel="modulepreload" href="/static/app/icons.js" />
+  <link rel="modulepreload" href="/static/app/hub/risk-engine.js" />
+  <link rel="modulepreload" href="/static/app/hub/agenda-view.js" />
+  <link rel="modulepreload" href="/static/app/hub/srs.js" />
+  <link rel="modulepreload" href="/static/app/hub/start.js" />
+  <link rel="modulepreload" href="/static/app/hub/schedule-paste.js" />
+  <link rel="modulepreload" href="/static/app/hub/table-file.js" />
+  <link rel="modulepreload" href="/static/app/image-editor.js" />
+  <link rel="modulepreload" href="/static/app/scan.js" />
+  <link rel="modulepreload" href="/static/app/backup.js" />
+  <link rel="modulepreload" href="/static/app/hub/grade-insights.js" />
+  <link rel="modulepreload" href="/static/app/hub/knowledge.js" />
+  <link rel="modulepreload" href="/static/app/views/grade-forms.js" />
+  <link rel="modulepreload" href="/static/app/hub/exam-target.js" />
+  <link rel="modulepreload" href="/static/app/hub/study-path.js" />
+  <link rel="modulepreload" href="/static/app/hub/free-slots.js" />
+  <link rel="modulepreload" href="/static/app/hub/review-plan.js" />
+  <link rel="modulepreload" href="/static/app/hub/data.js" />
+  <link rel="modulepreload" href="/static/app/version.js" />
+  <link rel="modulepreload" href="/static/app/hub/drl-rubric.js" />
+  <link rel="modulepreload" href="/static/app/hub/requests.js" />
+  <link rel="modulepreload" href="/static/app/hub/drl-paper.js" />
+  <link rel="modulepreload" href="/static/app/hub/assistant-brain.js" />
+  <link rel="modulepreload" href="/static/app/hub/portal-ui.js" />
+  <link rel="modulepreload" href="/static/app/hub/advising.js" />
+  <link rel="modulepreload" href="/static/app/hub/school-people.js" />
+  <link rel="modulepreload" href="/static/app/hub/busy.js" />
+  <link rel="modulepreload" href="/static/app/hub/transcript-import.js" />
+  <!-- /modulepreload -->
   <script>
     (function () {
       try {
@@ -201,9 +276,7 @@
   </div>
 
   <script src="/static/app/device.js"></script>
-  <script src="/static/vendor/lucide.min.js"></script>
-  <script src="/static/vendor/chart.umd.min.js"></script>
-  <script src="/static/vendor/qrcode.js"></script>
-  <script type="module" src="/static/app/main.js?v=kt10"></script>
+  <script defer src="/static/vendor/qrcode.js"></script>
+  <script type="module" src="/static/app/main.js?v=kt11"></script>
 </body>
 </html>

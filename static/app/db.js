@@ -190,6 +190,7 @@ export async function deleteItem(storeName, id, silent = false) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
         const tx = db.transaction(storeName, 'readwrite');
+        if (['student_profile', 'app_settings', 'semesters', 'academic_years'].includes(storeName)) bootstrapped = null;
         tx.objectStore(storeName).delete(id);
         tx.oncomplete = () => {
             if (!silent) emitChange(storeName, 'delete');
@@ -203,6 +204,7 @@ export async function clearStore(storeName, silent = false) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
         const tx = db.transaction(storeName, 'readwrite');
+        bootstrapped = null;
         tx.objectStore(storeName).clear();
         tx.oncomplete = () => {
             if (!silent) emitChange(storeName, 'clear');
@@ -216,6 +218,7 @@ export async function clearAllStores() {
     const db = await openDB();
     return new Promise((resolve, reject) => {
         const tx = db.transaction(STORES, 'readwrite');
+        bootstrapped = null;
         STORES.forEach((s) => tx.objectStore(s).clear());
         tx.oncomplete = () => {
             emitChange('*', 'clearAll');
@@ -313,7 +316,14 @@ export async function ensureSemesterExists(namHoc, hocKy) {
  * Does NOT invent fake courses/grades/schedules.
  * Also performs a one-time non-destructive migration from legacy CaculateGradeUED localStorage.
  */
-export async function ensureBootstrap(skipMigration = false) {
+/** Mỗi lần mở app chỉ cần kiểm một lần; xóa kho hoặc nhập bản sao lưu thì kiểm lại. */
+let bootstrapped = null;
+export function ensureBootstrap(skipMigration = false) {
+    if (skipMigration || !bootstrapped) bootstrapped = prepare(skipMigration).catch((e) => { bootstrapped = null; throw e; });
+    return bootstrapped;
+}
+
+async function prepare(skipMigration) {
     const profiles = await getAll('student_profile');
     if (!profiles.length) {
         await putItem('student_profile', {

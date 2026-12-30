@@ -1132,6 +1132,17 @@
  "log": [
   {
    "date": "2026-12-30",
+   "title": "Mở nhanh hơn, chuyển trang êm hơn",
+   "items": [
+    "Bản web mở ngay từ bản lưu trên máy, kể cả khi mạng yếu hoặc mất mạng. Bản mới tải ở nền rồi báo để tải lại.",
+    "Chuyển trang không còn chớp chữ Đang mở.",
+    "Bấm Quay lại thì về đúng chỗ đang đọc.",
+    "Phông chữ nằm sẵn trong app nên không có mạng chữ vẫn đúng kiểu.",
+    "Tìm nhanh trả kết quả kịp theo tay gõ."
+   ]
+  },
+  {
+   "date": "2026-12-30",
    "title": "Giáo án, tập giảng, tổng kết tuần",
    "items": [
     "Soạn giáo án theo khung của Bộ cho tiểu học, THCS, THPT; in hoặc tải tệp Word.",
