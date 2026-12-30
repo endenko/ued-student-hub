@@ -1658,6 +1658,17 @@ button.plan-course:hover strong { color: var(--accent-text); }
 .ag-exam .ag-icon { background: var(--red-soft); color: var(--red-text); }
 .ag-task .ag-icon { background: var(--orange-soft); color: var(--orange-text); }
 .ag-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 14.5px; line-height: 1.35; }
+/* Biểu mẫu trong bảng có thể khai báo display, nên ẩn phải thắng. */
+.change-box [hidden] { display: none; }
+.ag-off .ag-icon { background: var(--muted); color: var(--text-2); }
+.ag-off .ag-time, .ag-off s { color: var(--text-2); font-weight: 600; }
+.holiday-card { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+.holiday-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.holiday-text .row { margin-top: 8px; }
+.change-box { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
+.change-box h4 { margin: 0; font-size: 14px; }
+.change-row { gap: 10px; flex-wrap: nowrap; }
+.change-row .btn { flex-shrink: 0; }
 .ag-later { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border); }
 .more-tools { margin-top: 10px; }
 .more-tools > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; font-weight: 700; font-size: 13.5px; color: var(--accent-text); }

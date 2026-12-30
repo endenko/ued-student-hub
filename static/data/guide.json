@@ -76,6 +76,7 @@
      "icon": "calendar-days",
      "why": "Nhập một lần cho cả học kỳ. App tự biết tuần nào có học, tuần nào nghỉ.",
      "tips": [
+      "Sắp tới ngày lễ có buổi học, app hỏi bạn có được nghỉ không. App không tự bỏ buổi học.",
       "Bấm **Đồng bộ lịch** để đưa lịch vào Google Calendar hoặc lịch của iPhone.",
       "Tuần 1 bị lệch ngày thì vào Quản lý học kỳ, sửa ngày bắt đầu tuần 1."
      ],
@@ -97,7 +98,8 @@
         "Chạm vào một cột để xem tuần đó. Cột cao là tuần học nhiều.",
         "Thiếu buổi nào thì bấm **Thêm buổi học**.",
         "Đổi cách xem: theo tuần, lưới giờ hoặc theo môn.",
-        "Chạm vào buổi học để sửa, xem phòng trên bản đồ hoặc ghi vắng."
+        "Chạm vào buổi học để báo nghỉ, dời, đổi phòng, sửa hoặc ghi vắng.",
+        "Nghỉ lễ, nghỉ Tết thì bấm **Ngày nghỉ** và chọn từ ngày nào đến ngày nào."
        ]
       }
      ]
@@ -1132,6 +1134,19 @@
   }
  ],
  "log": [
+  {
+   "date": "2026-12-30",
+   "title": "Nghỉ lễ, học bù và tính điểm đúng hơn",
+   "items": [
+    "Báo nghỉ, dời, học bù hoặc đổi phòng cho từng buổi. Lịch, nhắc nhở, tệp lịch và số buổi còn lại đổi theo.",
+    "App hỏi trước khi tới ngày lễ có buổi học. Thêm được kỳ nghỉ Tết của Trường.",
+    "Ghi vắng đúng ngày và đúng số tiết của buổi vừa học. Mức gần giới hạn giống nhau ở mọi trang.",
+    "Môn học lại đổi mã hoặc thiếu mã vẫn được tính là một môn. Môn chỉ xét đạt mà chưa đạt được tính là còn nợ.",
+    "Tín chỉ đã đạt và đang học không còn đếm hai lần khi học cải thiện.",
+    "Đồng hồ tự học chạy đúng cả khi tắt màn hình. Học trước 7 giờ sáng được tính đúng ngày.",
+    "Hai buổi trùng giờ nằm cạnh nhau trong lưới giờ, không che nhau."
+   ]
+  },
   {
    "date": "2026-12-30",
    "title": "Quét ảnh chụp chính xác hơn, sửa giao diện bị đè",

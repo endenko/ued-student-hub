@@ -132,7 +132,7 @@ export async function renderConduct(root, navigate, params = {}) {
         };
     });
     form.querySelector('#suggest')?.addEventListener('click', () => {
-        const gpa = calculateAcademicStats(courses.filter((c) => c.semesterId === sem.semesterId), { cohort: profile.cohort }).cpa;
+        const gpa = calculateAcademicStats(courses.filter((c) => c.semesterId === sem.semesterId), { cohort: profile.cohort }).semesters[0]?.gpa ?? null;
         const inTerm = activities.filter((a) => a.semesterId === sem.semesterId);
         const tips = suggestB01(gpa, inTerm);
         Object.entries(tips).forEach(([k, v]) => { form.elements[k].value = v; });

@@ -51,9 +51,12 @@ def _score10(course: dict):
 
 def course_passed(course: dict) -> bool:
     """A listed attempt counts only when the real grade is a pass. Simulation is ignored."""
-    if course.get("pass_only") and not course.get("in_progress"):
-        return True
     letter = _letter(course)
+    if course.get("pass_only") and not course.get("in_progress") and letter not in {"F", "I", "X", "R"}:
+        try:
+            return _score10(course) in (None, "") or float(_score10(course)) >= 5
+        except (TypeError, ValueError):
+            return False
     if letter in _PASSING:
         return True
     if letter in {"F", "I", "X", "R"}:

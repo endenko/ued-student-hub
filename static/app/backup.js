@@ -2,7 +2,8 @@
  * UED Calculate Backup, Restore, ICS & Excel Export Utilities
  * Preserves exact studyWeeks in RFC 5545 .ics export and works offline client-side.
  */
-import { localIso } from './hub/agenda.js';
+import { currentWeekNumber } from './calc-engine.js';
+import { allMeetings, changeNote, fromIso, localIso } from './hub/agenda.js';
 import { exportAllData, getSettings, importAllData, getAll, putItem } from './db.js';
 
 function downloadBlob(blob, filename) {
@@ -61,15 +62,7 @@ function icsStamp(date) {
     return `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}T${pad2(date.getHours())}${pad2(date.getMinutes())}00`;
 }
 
-function weekMonday(weekStartStr, week, vnDay) {
-    const base = new Date(`${weekStartStr || '2026-08-17'}T00:00:00`);
-    const offsetDays = 7 * (Number(week) - 1) + (Number(vnDay) === 8 ? 6 : Number(vnDay) - 2);
-    const d = new Date(base);
-    d.setDate(d.getDate() + offsetDays);
-    return d;
-}
-
-export function buildIcsText({ classes = [], exams = [], reminders = [], weekStartDate = '2026-08-17', totalWeeks = 16 }) {
+export function buildIcsText({ classes = [], exams = [], reminders = [], weekStartDate = '2026-08-17', totalWeeks = 16, daysOff = [] }) {
     const lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
@@ -79,21 +72,22 @@ export function buildIcsText({ classes = [], exams = [], reminders = [], weekSta
     ];
     for (const cl of classes) {
         if (!cl.startTime) continue;
-        const weeks = Array.isArray(cl.studyWeeks) && cl.studyWeeks.length ? cl.studyWeeks : Array.from({ length: totalWeeks }, (_, i) => i + 1);
-        const [sh, sm] = String(cl.startTime).split(':').map(Number);
-        const [eh, em] = String(cl.endTime || cl.startTime).split(':').map(Number);
-        for (const w of weeks) {
-            const start = weekMonday(weekStartDate, w, cl.weekday || 2);
+        // Từng buổi thật: đã bỏ ngày nghỉ và thêm buổi học bù.
+        const sem = { semesterId: cl.semesterId, weekStartDate, totalWeeks, daysOff };
+        for (const meet of allMeetings([cl], sem)) {
+            const [sh, sm] = String(meet.startTime).split(':').map(Number);
+            const [eh, em] = String(meet.endTime || meet.startTime).split(':').map(Number);
+            const start = fromIso(meet.date);
             start.setHours(sh, sm || 0, 0, 0);
             const end = new Date(start);
             end.setHours(eh, em || 0, 0, 0);
             if (end <= start) end.setTime(start.getTime() + 50 * 60000);
             lines.push(
                 'BEGIN:VEVENT',
-                `UID:${icsEscape(cl.timetableId)}-w${w}@uedcalculate`,
+                `UID:${icsEscape(cl.timetableId)}-w${currentWeekNumber(weekStartDate, fromIso(meet.change?.date || meet.date))}@uedcalculate`,
                 `SUMMARY:${icsEscape(cl.courseName)}`,
-                `LOCATION:${icsEscape(cl.classroom || '')}`,
-                `DESCRIPTION:${icsEscape([cl.courseCode, cl.lecturer, cl.classType, cl.notes].filter(Boolean).join(' · '))}`,
+                `LOCATION:${icsEscape(meet.classroom || '')}`,
+                `DESCRIPTION:${icsEscape([cl.courseCode, cl.lecturer, cl.classType, changeNote(meet), cl.notes].filter(Boolean).join(' · '))}`,
                 `DTSTART:${icsStamp(start)}`,
                 `DTEND:${icsStamp(end)}`,
                 'BEGIN:VALARM',
@@ -162,6 +156,7 @@ export async function exportIcsCalendar(semesterId = null) {
         reminders,
         weekStartDate: (sem && sem.weekStartDate) || '2026-08-17',
         totalWeeks: Number(sem?.totalWeeks) || 16,
+        daysOff: sem?.daysOff || [],
     });
     downloadBlob(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), 'ued-calculate-lich-hoc.ics');
 }

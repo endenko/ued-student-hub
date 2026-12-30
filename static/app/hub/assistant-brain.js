@@ -9,6 +9,7 @@ import {
 import { examTargets } from './exam-target.js';
 import { combineParts, improveOptions, markOf, officialList, optionsOf, planForTarget, scholarship, whatIf } from './grade-insights.js';
 import { classesOn as classesOfDay } from './agenda.js';
+import { attendanceOf, currentLogs } from './attendance.js';
 import { fold } from './knowledge.js';
 import { CUM_WARN, yearStanding } from './risk-engine.js';
 
@@ -308,12 +309,12 @@ const HANDLERS = {
     },
 
     attendance(q, d, ctx) {
-        const logs = d.attendance.filter((l) => (l.absences || []).length || l.totalPeriods);
-        const info = (l, name) => { const total = Number(l?.totalPeriods) || (Number(l?.credits) || 3) * 15; const max = Math.max(1, Math.floor(total * 0.2)); const used = (l?.absences || []).reduce((a, x) => a + (Number(x.periods) || 0), 0); return `${name}: đã vắng ${used} tiết, ${used > max ? `vượt mức ${max} tiết` : `còn được vắng ${max - used} trong ${max} tiết`}`; };
+        const logs = currentLogs(d.attendance, d.semester).filter((l) => (l.absences || []).length || l.totalPeriods);
+        const info = (l, name) => { const { max, used } = attendanceOf(l); return `${name}: đã vắng ${used} tiết, ${used > max ? `vượt mức ${max} tiết` : `còn được vắng ${max - used} trong ${max} tiết`}`; };
         const note = 'Tính theo mức 20% số tiết. Đề cương từng môn có thể chặt hơn, bạn hỏi giảng viên cho chắc.';
         const actions = [go('Ghi buổi vắng', 'study', { tab: 'attendance' })];
         if (q.course) {
-            const l = d.attendance.find((x) => sameCourse(x, q.course.key)) || { credits: recordsOf(d, q.course)[0]?.credits };
+            const l = currentLogs(d.attendance, d.semester).find((x) => sameCourse(x, q.course.key)) || { credits: recordsOf(d, q.course)[0]?.credits };
             return { text: `${info(l, q.course.name)}.\n${note}`, actions, ctx: { intent: 'attendance', course: q.course } };
         }
         return { text: logs.length ? `${logs.map((l) => `- ${info(l, nameOf(l))}`).join('\n')}\n${note}` : `Bạn chưa ghi buổi vắng nào. Môn 3 tín chỉ (45 tiết) thì vắng tối đa 9 tiết.\n${note}`, actions, ctx: { intent: 'attendance' } };

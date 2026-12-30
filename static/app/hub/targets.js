@@ -1,7 +1,7 @@
 /** Mô-đun 5: Điểm thi cần đạt cho từng môn đang học, gắn với lịch thi và thời khóa biểu. */
 import { getAll, getCurrentSemester, getProfile, putItem } from '../db.js';
-import { calculateAcademicStats, currentWeekNumber, formatVnNumber, ruleForCohort, shortDayLabel } from '../calc-engine.js';
-import { localIso } from './agenda.js';
+import { calculateAcademicStats, formatVnNumber, ruleForCohort, shortDayLabel } from '../calc-engine.js';
+import { localIso, meetingsLeft } from './agenda.js';
 import { esc, formatCountdown, icon, renderIcons, semesterFullLabel, toast } from '../ui.js';
 import { dateVn } from './data.js';
 import { examTargets } from './exam-target.js';
@@ -18,10 +18,9 @@ export async function renderTargets(root, navigate) {
     const rule = ruleForCohort(profile.cohort);
     const options = { cohort: profile.cohort, programCredits: profile.programCredits || 130 };
     const today = localIso();
-    const week = currentWeekNumber(sem?.weekStartDate);
     const info = (c) => ({
         exam: exams.filter((e) => e.semesterId === c.semesterId && match(e, c) && e.examDate >= today && e.status === 'upcoming' && e.examType !== 'Giữa kỳ').sort((a, b) => a.examDate.localeCompare(b.examDate))[0],
-        left: classes.filter((t) => t.semesterId === c.semesterId && match(t, c)).reduce((n, t) => n + (t.studyWeeks || []).filter((w) => w >= week).length, 0),
+        left: c.semesterId === sem?.semesterId ? meetingsLeft(classes.filter((t) => match(t, c)), sem) : 0,
         days: classes.filter((t) => t.semesterId === c.semesterId && match(t, c)).sort((a, b) => a.weekday - b.weekday),
     });
     const list = all.filter((c) => c.courseStatus === 'in_progress' && (!sem || c.semesterId === sem.semesterId)).map((c) => ({ c, ...info(c) }))

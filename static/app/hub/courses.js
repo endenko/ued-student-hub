@@ -1,8 +1,9 @@
 /** Sổ môn học: mỗi môn một trang gom lịch, vắng, lịch thi, hạn nộp, ghi chú, ảnh bảng và tài liệu. */
 import { deleteItem, getAll, getCurrentSemester, putItem, uid } from '../db.js';
-import { currentWeekNumber, shortDayLabel } from '../calc-engine.js';
+import { shortDayLabel } from '../calc-engine.js';
 import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
-import { daysUntil, dayTitle, examDone, localIso, nextClass, vnDate } from './agenda.js';
+import { daysUntil, dayTitle, examDone, localIso, meetingsLeft, nextClass, vnDate } from './agenda.js';
+import { attendanceOf } from './attendance.js';
 import { isDue } from './srs.js';
 
 export const courseKey = (c) => (c.courseCode || c.courseName || '').trim().toLowerCase();
@@ -13,7 +14,9 @@ const MAX_PHOTOS = 60;
 export function semesterCourses(classes, courses, semId) {
     const map = new Map();
     const put = (c, credits) => {
-        const key = courseKey(c);
+        // Thời khóa biểu hay thiếu mã trong khi bảng điểm có: cùng tên thì là một môn.
+        const same = [...map.values()].find((x) => (!x.code || !c.courseCode) && x.name.trim().toLowerCase() === String(c.courseName || '').trim().toLowerCase());
+        const key = same?.key || courseKey(c);
         if (!key) return;
         const old = map.get(key) || { key, code: c.courseCode || '', name: c.courseName || c.courseCode, credits: null, lecturers: new Set() };
         if (credits) old.credits = Number(credits);
@@ -41,18 +44,17 @@ export async function renderCourses(root, navigate, params = {}) {
     const [classes, courses, exams, reminders, logs, sessions, cards, notes, sem] = await Promise.all([getAll('timetables'), getAll('student_courses'), getAll('examinations'), getAll('reminders'), getAll('attendance_logs'), getAll('study_sessions'), getAll('flashcards'), getAll('course_notes'), getCurrentSemester()]);
     const list = semesterCourses(classes, courses, sem?.semesterId);
     const now = new Date();
-    const week = currentWeekNumber(sem?.weekStartDate, now);
     const facts = (c) => {
         const mine = classes.filter((t) => t.semesterId === sem?.semesterId && courseKey(t) === c.key);
         const same = (x) => (x.courseCode && c.code ? x.courseCode === c.code : x.courseName === c.name);
         const log = logs.find((l) => l.semesterId === sem?.semesterId && l.courseKey === c.key);
-        const total = Number(log?.totalPeriods) || (c.credits || 3) * 15;
+        const att = attendanceOf(log, c.credits);
         return {
             mine, next: nextClass(mine, sem, now),
-            left: mine.reduce((n, t) => n + (t.studyWeeks || []).filter((w) => w > week || (w === week && t.weekday >= ((now.getDay() + 6) % 7) + 2)).length, 0),
+            left: meetingsLeft(mine, sem, now),
             exam: exams.filter((e) => same(e) && e.examDate && !examDone(e) && daysUntil(e.examDate, now) >= 0).sort((a, b) => a.examDate.localeCompare(b.examDate))[0],
             tasks: reminders.filter((r) => !r.isCompleted && r.category !== 'review' && r.subject === c.name).sort((a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9')),
-            absent: (log?.absences || []).reduce((n, a) => n + (Number(a.periods) || 0), 0), most: Math.max(1, Math.floor(total * 0.2)),
+            absent: att.used, most: att.max, near: att.state !== 'ok',
             minutes: sessions.filter((s) => (c.code && s.courseCode === c.code) || s.courseName === c.name).reduce((n, s) => n + (Number(s.durationMin) || 0), 0),
             due: cards.filter((f) => f.courseKey === c.key && isDue(f)).length,
             notes: notes.filter((n) => n.courseKey === c.key && n.kind === 'note').sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt)),
@@ -67,7 +69,7 @@ export async function renderCourses(root, navigate, params = {}) {
         ${list.length ? `<div class="cr-grid">${list.map((c, i) => { const f = facts(c); return `<button class="card cr-card" data-c="${esc(c.key)}" style="--c:${COLORS[i % COLORS.length]}"><strong>${esc(c.name)}</strong>
             <span class="small muted">${[c.credits && `${c.credits} tín chỉ`, c.lecturer].filter(Boolean).map(esc).join(', ')}</span>
             <span class="small">${f.next ? `${esc(dayTitle(f.next.date, now))} ${esc(f.next.startTime)}${f.next.classroom ? `, ${esc(f.next.classroom)}` : ''}` : 'Không còn buổi học'}</span>
-            <span class="row">${f.exam ? `<span class="badge badge-red">Thi ${esc(dayTitle(f.exam.examDate, now).toLowerCase())}</span>` : ''}${f.tasks.length ? `<span class="badge badge-orange">${f.tasks.length} hạn nộp</span>` : ''}${f.absent ? `<span class="badge ${f.absent / f.most >= 0.85 ? 'badge-red' : 'badge-muted'}">Vắng ${f.absent}/${f.most} tiết</span>` : ''}${f.notes.length ? `<span class="badge badge-muted">${f.notes.length} ghi chú</span>` : ''}</span></button>`; }).join('')}</div>`
+            <span class="row">${f.exam ? `<span class="badge badge-red">Thi ${esc(dayTitle(f.exam.examDate, now).toLowerCase())}</span>` : ''}${f.tasks.length ? `<span class="badge badge-orange">${f.tasks.length} hạn nộp</span>` : ''}${f.absent ? `<span class="badge ${f.near ? 'badge-red' : 'badge-muted'}">Vắng ${f.absent}/${f.most} tiết</span>` : ''}${f.notes.length ? `<span class="badge badge-muted">${f.notes.length} ghi chú</span>` : ''}</span></button>`; }).join('')}</div>`
         : `<div class="card empty-state"><div class="empty-icon">${icon('notebook')}</div><h4>Học kỳ này chưa có môn nào</h4><p>Nhập thời khóa biểu, sổ của từng môn sẽ tự có.</p><button class="btn btn-primary" id="crScan">${icon('camera')} Nhập thời khóa biểu</button></div>`}`;
     renderIcons(root);
     root.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => navigate('courses', { c: b.dataset.c }); });

@@ -3,6 +3,8 @@
  * Reuses /api/programs & /api/academic/roadmap backed by ke_hoach_dao_tao.json.
  */
 import { getAll, getCurrentSemester, getProfile, putItem, uid } from '../db.js';
+import { calculateAcademicStats } from '../calc-engine.js';
+import { newCredits } from '../hub/risk-engine.js';
 import { matchProgram } from '../hub/study-path.js';
 import { esc, icon, renderIcons, semesterShortLabel, toast } from '../ui.js';
 
@@ -53,17 +55,13 @@ export async function renderRoadmap(container, navigate) {
         paint();
     }
 
-    const courseCredits = (test) => courses.filter(test).reduce((n, c) => n + (Number(c.credits) || 0), 0);
-
     function paint() {
         const selected = road?.nganh || profile?.programId || '';
         const regList = [];
-        const curInProgCredits = courses
-            .filter((c) => c.courseStatus === 'in_progress' && (!curSem || c.semesterId === curSem.semesterId))
-            .reduce((s, c) => s + (Number(c.credits) || 0), 0);
+        const stats = calculateAcademicStats(courses, { cohort: profile?.cohort, programCredits: profile?.programCredits });
         const target = Number(road?.tin_chi_toi_thieu || profile?.programCredits) || 130;
-        const done = courseCredits((c) => c.courseStatus === 'completed');
-        const studying = curInProgCredits;
+        const done = stats.accumulatedCredits;
+        const studying = newCredits(courses.filter((c) => c.courseStatus !== 'in_progress' || !curSem || c.semesterId === curSem.semesterId), stats.rule);
         const left = Math.max(0, target - done - studying);
         const all = road?.found ? (road.semesters?.length ? road.semesters.map((g) => [`Học kỳ ${g.hoc_ky}`, [...(g.bat_buoc || []), ...(g.tu_chon || [])]]) : [['Trong chương trình', [...(road.missing || []), ...(road.studying || []), ...(road.done || [])]]]) : [];
         const rows = all.flatMap(([, list]) => list);
@@ -165,7 +163,7 @@ export async function renderRoadmap(container, navigate) {
                     letterGrade: '',
                     gradePoint: null,
                     courseStatus: 'in_progress',
-                    attemptNumber: 1,
+                    attemptNumber: courses.filter((c) => c.semesterId !== curSem.semesterId && ((row.ma_hp && c.courseCode === row.ma_hp) || (c.courseName || '').toLowerCase() === (row.ten_mon || '').toLowerCase())).length + 1,
                     source: 'roadmap_plan',
                 };
                 await putItem('student_courses', rec);

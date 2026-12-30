@@ -11,12 +11,44 @@ import {
     toMinutes, vnDayFromDate, weekdayLabel,
 } from '../calc-engine.js';
 import { exportIcsCalendar } from '../backup.js';
-import { addDays, dayTitle, examDone, fromIso, localIso, meetsInWeek, nextClass, vnDate } from '../hub/agenda.js';
+import { addDays, allMeetings, changeNote, classesOn, dayOff, dayTitle, examDone, fromIso, localIso, meetsInWeek, nextClass, vnDate } from '../hub/agenda.js';
+import { bindChangePanel, bindHolidayCard, changePanel, holidayCard, holidayToAsk, openDaysOff, skippedRows } from '../hub/days-off.js';
 import { agendaRow, markClashes } from '../hub/agenda-view.js';
 import {
     attachCourseAutocomplete, closeModal, confirmDialog, esc,
     icon, openModal, renderIcons, semesterShortLabel, toast,
 } from '../ui.js';
+
+const DAYS = [2, 3, 4, 5, 6, 7, 8];
+
+/** Lịch gửi sang máy chủ: mỗi nhóm buổi cùng thứ, giờ, phòng là một dòng, đã bỏ buổi nghỉ và thêm buổi dời. */
+export function feedClasses(classes, sem) {
+    const row = (c, extra) => ({ id: c.timetableId, name: c.courseName, day: c.weekday, start: c.startTime, end: c.endTime, room: c.classroom, lecturer: c.lecturer, ...extra });
+    if (!sem?.weekStartDate) return classes.map((c) => row(c, { weeks: c.studyWeeks?.length ? c.studyWeeks : Array.from({ length: Number(sem?.totalWeeks) || 16 }, (_, i) => i + 1) }));
+    const map = new Map();
+    allMeetings(classes, sem).forEach((m) => {
+        const key = m.change ? `${m.timetableId}-${m.change.date}` : m.timetableId;
+        if (!map.has(key)) map.set(key, row(m, { id: key, weeks: [] }));
+        map.get(key).weeks.push(currentWeekNumber(sem.weekStartDate, fromIso(m.date)));
+    });
+    return [...map.values()];
+}
+
+/** Xếp các buổi trùng giờ thành cột cạnh nhau để không che nhau. */
+export function lanes(items) {
+    const list = items.map((c) => { const from = toMinutes(c.startTime) || 420; return { c, from, to: toMinutes(c.endTime) || from + 50, lane: 0, of: 1 }; }).sort((a, b) => a.from - b.from);
+    let group = [];
+    let end = -1;
+    const close = () => { const of = Math.max(1, ...group.map((x) => x.lane + 1)); group.forEach((x) => { x.of = of; }); group = []; };
+    list.forEach((x) => {
+        if (x.from >= end) close();
+        while (group.some((y) => y.lane === x.lane && y.to > x.from)) x.lane += 1;
+        group.push(x);
+        end = Math.max(group.length > 1 ? end : -1, x.to);
+    });
+    close();
+    return list;
+}
 
 const BLOCK_COLORS = ['#E8F0FF', '#EEE8FF', '#FEF5DC', '#FDE8EA', '#DCF4EE', '#E6F4FE'];
 const BORDER_COLORS = ['#2455D6', '#7C5CFA', '#D99316', '#E05252', '#16A085', '#0284C7'];
@@ -50,16 +82,7 @@ export async function openCalendarSyncModal(semesterId = null) {
 
     const schedulePayload = {
         week_start: (sem && sem.weekStartDate) || '2026-08-17',
-        classes: classes.map((c) => ({
-            id: c.timetableId,
-            name: c.courseName,
-            day: c.weekday,
-            start: c.startTime,
-            end: c.endTime,
-            room: c.classroom,
-            lecturer: c.lecturer,
-            weeks: c.studyWeeks?.length ? c.studyWeeks : Array.from({ length: Number(sem?.totalWeeks) || 16 }, (_, i) => i + 1),
-        })),
+        classes: feedClasses(classes, sem),
         exams: exams.map((e) => ({
             id: e.examId,
             name: e.courseName,
@@ -208,10 +231,16 @@ export async function renderTimetable(container, navigate, params = {}) {
         return `${f(start)} – ${f(end)}`;
     }
 
-    function totalHoursForWeek(classes, w) {
+    /** Buổi học thật của một tuần, mỗi buổi có `day` là thứ và `date` là ngày. */
+    function meetingsOfWeek(classes, sem, w) {
+        const start = fromIso(sem?.weekStartDate);
+        if (!start) return classes.filter((c) => meetsInWeek(c, w, Number(sem?.totalWeeks) || 16)).map((c) => ({ ...c, day: Number(c.weekday), date: '' }));
+        return DAYS.flatMap((d) => { const date = addDays(start, (w - 1) * 7 + d - 2); return classesOn(date, classes, sem).map((c) => ({ ...c, day: d, date: localIso(date) })); });
+    }
+
+    function hoursOf(meetings) {
         let mins = 0;
-        for (const cl of classes) {
-            if (Array.isArray(cl.studyWeeks) && cl.studyWeeks.length && !cl.studyWeeks.includes(w)) continue;
+        for (const cl of meetings) {
             const s = toMinutes(cl.startTime) || 0;
             const e = toMinutes(cl.endTime) || s + 50;
             mins += Math.max(0, e - s);
@@ -311,7 +340,9 @@ export async function renderTimetable(container, navigate, params = {}) {
                     await putItem('timetables', {
                         ...item,
                         timetableId: existing ? existing.timetableId : uid('tt'),
-                        semesterId: sem?.semesterId || state.semesterId,
+                        semesterId: existing?.semesterId || sem?.semesterId || state.semesterId,
+                        // Đổi sang thứ khác thì các lần nghỉ, dời theo ngày cũ không còn đúng.
+                        changes: existing && Number(existing.weekday) === Number(root.querySelector('#fDay').value) ? existing.changes || [] : [],
                         courseCode: root.querySelector('#fCode').value.trim(),
                         courseName: root.querySelector('#fCourseName').value.trim(),
                         classroom: root.querySelector('#fRoom').value.trim(),
@@ -338,7 +369,8 @@ export async function renderTimetable(container, navigate, params = {}) {
         });
     }
 
-    function openClassDetail(cl, hasConflict) {
+    function openClassDetail(cl, hasConflict, classes = [], date = '') {
+        const sem = semesters.find((s) => s.semesterId === cl.semesterId) || getSem();
         openModal({
             title: cl.courseName,
             html: `
@@ -355,6 +387,7 @@ export async function renderTimetable(container, navigate, params = {}) {
                         <div><div class="xs muted">Loại hình</div><div class="fw-700">${esc(cl.classType || 'Lý thuyết')}</div></div>
                         ${cl.notes ? `<div style="grid-column:1/-1;"><div class="xs muted">Ghi chú</div><div>${esc(cl.notes)}</div></div>` : ''}
                     </div>
+                    ${changePanel(cl, sem, date)}
                     <div class="row-between" style="border-top:1px solid var(--border);padding-top:12px;flex-wrap:wrap;gap:8px;">
                         <button class="btn btn-danger btn-sm" id="btnQuickDel">${icon('trash-2')} Xóa</button>
                         <div class="row" style="gap:6px;">
@@ -367,6 +400,7 @@ export async function renderTimetable(container, navigate, params = {}) {
                 </div>
             `,
             onMount: (root) => {
+                bindChangePanel(root, cl, classes, sem, paint);
                 const mapBtn = root.querySelector('#btnQuickMap');
                 if (mapBtn) mapBtn.onclick = () => { closeModal(); navigate('campus', { room: cl.classroom }); };
                 root.querySelector('#btnQuickBook').onclick = () => { closeModal(); navigate('courses', { c: courseKey(cl) }); };
@@ -391,21 +425,32 @@ export async function renderTimetable(container, navigate, params = {}) {
         const [allClasses, allExams] = await Promise.all([getAll('timetables'), getAll('examinations')]);
         const sem = getSem();
         const semClasses = allClasses.filter((c) => c.semesterId === state.semesterId);
-        const totalWeeks = Math.max(16, Number(sem?.totalWeeks || 16), ...semClasses.flatMap((c) => c.studyWeeks || [0]));
-        const conflicts = detectConflicts(semClasses);
+        const totalWeeks = Math.max(16, Number(sem?.totalWeeks || 16), ...semClasses.flatMap((c) => [...(c.studyWeeks || []).map(Number), ...(c.changes || []).filter((x) => x.toDate).map((x) => currentWeekNumber(sem?.weekStartDate, fromIso(x.toDate)))]));
+        state.week = Math.min(totalWeeks, Math.max(1, state.week));
+        // Buổi đã báo nghỉ hoặc dời thì hết trùng ở tuần đó.
+        const changed = (id, iso) => (semClasses.find((c) => c.timetableId === id)?.changes || []).some((x) => x.date === iso);
+        const conflicts = detectConflicts(semClasses).map((cf) => {
+            const start = fromIso(sem?.weekStartDate);
+            if (!start || !cf.sharedWeeks.length) return cf;
+            const left = cf.sharedWeeks.filter((w) => { const iso = localIso(addDays(start, (w - 1) * 7 + cf.weekday - 2)); return !dayOff(iso, sem) && !changed(cf.aId, iso) && !changed(cf.bId, iso); });
+            return left.length ? { ...cf, sharedWeeks: left } : null;
+        }).filter(Boolean);
         const conflictIds = new Set(conflicts.flatMap((cf) => [cf.aId, cf.bId]));
-        const weekClasses = semClasses.filter((c) => meetsInWeek(c, state.week, totalWeeks));
+        const weekClasses = meetingsOfWeek(semClasses, sem, state.week);
+        const holiday = semClasses.length ? holidayToAsk(semClasses, sem) : null;
         const weekStart = fromIso(sem?.weekStartDate) && addDays(fromIso(sem.weekStartDate), (state.week - 1) * 7);
         const upcoming = nextClass(allClasses, sem);
-        const weekHours = totalHoursForWeek(semClasses, state.week);
-        const hasSunday = weekClasses.some((c) => Number(c.weekday) === 8);
+        const weekHours = hoursOf(weekClasses);
+        const hasSunday = weekClasses.some((c) => c.day === 8);
         const now = new Date();
         const todayVn = vnDayFromDate(now);
         const nowMin = now.getHours() * 60 + now.getMinutes();
 
         // Compute week bar heights based on study hours
-        const thisWeek = currentWeekNumber(sem?.weekStartDate);
-        const hoursArr = Array.from({ length: totalWeeks }, (_, i) => Number(totalHoursForWeek(semClasses, i + 1).replace(',', '.')));
+        // 0 khi hôm nay nằm ngoài học kỳ: chưa bắt đầu hoặc đã qua tuần cuối.
+        const rawWeek = currentWeekNumber(sem?.weekStartDate);
+        const thisWeek = sem?.weekStartDate && localIso(now) >= sem.weekStartDate && rawWeek <= totalWeeks ? rawWeek : 0;
+        const hoursArr = Array.from({ length: totalWeeks }, (_, i) => Number(hoursOf(meetingsOfWeek(semClasses, sem, i + 1)).replace(',', '.')));
         const maxH = Math.max(1, ...hoursArr);
 
         container.innerHTML = `
@@ -439,12 +484,14 @@ export async function renderTimetable(container, navigate, params = {}) {
                         ${semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.semesterId ? 'selected' : ''}>${esc(semesterShortLabel(s))}</option>`).join('')}
                     </select>
                     <button class="btn btn-primary btn-sm" id="btnAddClass">${icon('plus')} Thêm buổi học</button>
+                    ${semClasses.length && sem?.weekStartDate ? `<button class="btn btn-soft btn-sm" id="btnDaysOff">${icon('calendar-off')} Ngày nghỉ</button>` : ''}
                 </div>
                 <div class="segmented">
                     ${[['week', 'Tuần'], ['grid', 'Lưới giờ'], ['semester', 'Theo môn']].map(([v, l]) => `<button class="seg-btn ${state.view === v ? 'active' : ''}" data-view="${v}">${l}</button>`).join('')}
                 </div>
             </div>
 
+            ${holidayCard(holiday)}
             ${conflicts.length ? `
                 <div class="error-strip" style="margin-bottom:14px;">
                     ${icon('alert-triangle')}
@@ -459,12 +506,15 @@ export async function renderTimetable(container, navigate, params = {}) {
         `;
         renderIcons(container);
 
+        if (holiday) bindHolidayCard(container.querySelector('#holidayCard'), holiday, semClasses, sem, paint);
+        const offBtn = container.querySelector('#btnDaysOff');
+        if (offBtn) offBtn.onclick = () => openDaysOff(semClasses, sem, paint);
         container.querySelector('[data-ocr-tt]').onclick = () => navigate('ocr', { type: 'timetable' });
         container.querySelector('#btnSyncCal').onclick = () => openCalendarSyncModal(state.semesterId);
         container.querySelector('#btnQrTimetable').onclick = () => {
             const summaryLines = [
                 `UED Calculate - TKB Tuan ${state.week} (${semesterShortLabel(sem)})`,
-                ...weekClasses.slice(0, 10).map((c) => `${shortDayLabel(c.weekday)} ${c.startTime}-${c.endTime}: ${c.courseName} (${c.classroom || '-'})`),
+                ...weekClasses.slice(0, 10).map((c) => `${shortDayLabel(c.day)} ${c.startTime}-${c.endTime}: ${c.courseName} (${c.classroom || '-'})`),
             ];
             const plain = summaryLines.join('\n').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
             openModal({
@@ -494,7 +544,7 @@ export async function renderTimetable(container, navigate, params = {}) {
             });
         };
         container.querySelector('#btnAddClass').onclick = () => openClassForm(null);
-        container.querySelector('#ttSemSelect').onchange = (e) => { state.semesterId = e.target.value; state.week = Math.min(currentWeekNumber(getSem()?.weekStartDate), 30); paint(); };
+        container.querySelector('#ttSemSelect').onchange = (e) => { state.semesterId = e.target.value; state.week = currentWeekNumber(getSem()?.weekStartDate); paint(); };
         container.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => { state.view = b.dataset.view; paint(); }; });
         container.querySelectorAll('[data-week]').forEach((b) => { b.onclick = () => { state.week = Number(b.dataset.week); paint(); }; });
 
@@ -527,7 +577,7 @@ export async function renderTimetable(container, navigate, params = {}) {
                 const k = cl.courseCode || cl.courseName;
                 if (!grouped.has(k)) grouped.set(k, { name: cl.courseName, code: cl.courseCode, sessions: 0, entries: [] });
                 const g = grouped.get(k);
-                g.sessions += (cl.studyWeeks && cl.studyWeeks.length) ? cl.studyWeeks.length : 15;
+                g.sessions += sem?.weekStartDate ? allMeetings([cl], sem).length : cl.studyWeeks?.length || Number(sem?.totalWeeks) || 16;
                 g.entries.push(cl);
             });
             const emptyWeeks = hoursArr.map((h, i) => (h === 0 ? i + 1 : null)).filter(Boolean);
@@ -563,44 +613,44 @@ export async function renderTimetable(container, navigate, params = {}) {
                     <div class="xs muted tabular">${esc(weekDateRange(sem, state.week))}</div>
                 </div>
                 <div class="row">
-                    <button class="btn btn-soft btn-sm" id="btnNowW" ${state.week === thisWeek ? 'disabled' : ''}>Hiện tại</button>
+                    <button class="btn btn-soft btn-sm" id="btnNowW" ${!thisWeek || state.week === thisWeek ? 'disabled' : ''}>Hiện tại</button>
                     <button class="btn btn-outline btn-icon btn-sm" id="btnNextW" aria-label="Tuần sau">${icon('chevron-right')}</button>
                 </div>
             </div>
         `;
 
-        const openRow = (id) => {
+        const openRow = (id, date = '') => {
             const cl = semClasses.find((x) => x.timetableId === id);
-            if (cl) openClassDetail(cl, conflictIds.has(cl.timetableId));
+            if (cl) openClassDetail(cl, conflictIds.has(cl.timetableId), semClasses, date);
         };
         // Lưới giờ trống không giúp gì, nên tuần không có buổi học luôn hiện dạng danh sách.
         if (state.view === 'week' || !weekClasses.length) {
             const days = [2, 3, 4, 5, 6, 7, 8].map((d) => {
                 const date = weekStart ? localIso(addDays(weekStart, d - 2)) : '';
                 const items = markClashes([
-                    ...weekClasses.filter((c) => Number(c.weekday) === d).map((c) => ({
+                    ...weekClasses.filter((c) => c.day === d).map((c) => ({
                         kind: 'class', id: c.timetableId, time: c.startTime, end: c.endTime, title: c.courseName, place: c.classroom,
-                        note: [c.lecturer, c.classType === 'Thực hành' && 'thực hành', c.courseGroup && `nhóm ${c.courseGroup}`].filter(Boolean).join(', '),
+                        note: [changeNote(c), c.lecturer, c.classType === 'Thực hành' && 'thực hành', c.courseGroup && `nhóm ${c.courseGroup}`].filter(Boolean).join(', '),
                         past: date === localIso(now) && (toMinutes(c.endTime) ?? 1440) <= nowMin,
                     })),
                     ...allExams.filter((e) => date && e.examDate === date && !examDone(e)).map((e) => ({
                         kind: 'exam', id: e.examId, time: e.startTime, end: e.endTime, title: e.courseName, place: e.classroom, note: e.examType,
                     })),
                 ]).sort((a, b) => (toMinutes(a.time) || 0) - (toMinutes(b.time) || 0));
-                return { d, date, items };
+                return { d, date, items, off: date ? skippedRows(fromIso(date), semClasses, sem) : '' };
             });
             const busy = hoursArr.map((h, i) => (h ? i + 1 : 0)).filter(Boolean);
             const near = busy.filter((w) => w > state.week)[0] || busy.filter((w) => w < state.week).pop();
             body.innerHTML = `
                 ${weekNavHtml}
                 <div class="card tt-list">
-                    ${days.filter((x) => x.items.length).map((x) => `<section class="ag-day ${x.date === localIso(now) ? 'is-today' : ''}"><h3>${x.date ? esc(dayTitle(x.date)) : weekdayLabel(x.d)}</h3>${x.items.map(agendaRow).join('')}</section>`).join('')}
-                    ${weekClasses.length ? (() => { const free = days.filter((x) => !x.items.length && x.d < 8); return free.length ? `<p class="small muted ag-later">Trống: ${free.map((x) => weekdayLabel(x.d)).join(', ')}.</p>` : ''; })() : `
+                    ${days.filter((x) => x.items.length || x.off).map((x) => `<section class="ag-day ${x.date === localIso(now) ? 'is-today' : ''}" data-date="${x.date}"><h3>${x.date ? esc(dayTitle(x.date)) : weekdayLabel(x.d)}</h3>${x.items.map(agendaRow).join('')}${x.off}</section>`).join('')}
+                    ${weekClasses.length ? (() => { const free = days.filter((x) => !x.items.length && !x.off && x.d < 8); return free.length ? `<p class="small muted ag-later">Trống: ${free.map((x) => weekdayLabel(x.d)).join(', ')}.</p>` : ''; })() : `
                         <div class="row-between tt-empty"><span>Tuần này không có buổi học.</span>${near ? `<button class="btn btn-soft btn-sm" id="btnNearW">Xem tuần ${near}</button>` : ''}</div>`}
                 </div>`;
             renderIcons(body);
             body.querySelectorAll('[data-ag]').forEach((el) => {
-                el.onclick = () => { const [kind, id] = el.dataset.ag.split('|'); if (kind === 'exam') navigate('exams', { open: id }); else openRow(id); };
+                el.onclick = () => { const [kind, id, off] = el.dataset.ag.split('|'); if (kind === 'exam') navigate('exams', { open: id }); else openRow(id, off || el.closest('[data-date]')?.dataset.date); };
             });
             const nearB = body.querySelector('#btnNearW');
             if (nearB) nearB.onclick = () => { state.week = near; paint(); };
@@ -629,32 +679,30 @@ export async function renderTimetable(container, navigate, params = {}) {
             }
 
             const nowLineTop = (((nowMin - startHour * 60) / totalMins) * colH);
-            const showNowLine = state.week === currentWeekNumber(sem?.weekStartDate) && nowMin >= startHour * 60 && nowMin <= endHour * 60;
+            const showNowLine = state.week === thisWeek && nowMin >= startHour * 60 && nowMin <= endHour * 60;
 
             body.innerHTML = `
                 ${weekNavHtml}
                 <div class="tt-grid-wrap">
                     <div class="tt-grid ${hasSunday ? 'has-sun' : ''}">
                         <div class="tt-day-head"></div>
-                        ${days.map((d) => `<div class="tt-day-head ${d === todayVn && state.week === currentWeekNumber(sem?.weekStartDate) ? 'today' : ''}"><span class="day-pill">${shortDayLabel(d)}</span></div>`).join('')}
+                        ${days.map((d) => `<div class="tt-day-head ${d === todayVn && state.week === thisWeek ? 'today' : ''}"><span class="day-pill">${shortDayLabel(d)}</span></div>`).join('')}
                         <div class="tt-time-axis" style="height:${colH}px;">${hourLabels.join('')}</div>
                         ${days.map((d) => {
-                            const items = weekClasses.filter((c) => Number(c.weekday) === d);
-                            const blocks = items.map((cl) => {
-                                const sm = toMinutes(cl.startTime) || 420;
-                                const em = toMinutes(cl.endTime) || sm + 50;
+                            const items = lanes(weekClasses.filter((c) => c.day === d));
+                            const blocks = items.map(({ c: cl, from: sm, to: em, lane, of }) => {
                                 const top = ((sm - startHour * 60) / totalMins) * colH;
                                 const height = Math.max(38, ((em - sm) / totalMins) * colH);
                                 const col = colorOf(cl);
                                 const activeNow = showNowLine && d === todayVn && nowMin >= sm && nowMin < em;
                                 return `
-                                    <div class="tt-block ${activeNow ? 'active-now' : ''} ${conflictIds.has(cl.timetableId) ? 'conflict' : ''}"
-                                         data-cl="${esc(cl.timetableId)}"
+                                    <div class="tt-block ${activeNow ? 'active-now' : ''} ${of > 1 ? 'conflict' : ''}"
+                                         data-cl="${esc(cl.timetableId)}" data-date="${cl.date}"
                                          title="${esc(cl.courseName)} · ${esc(cl.classroom || '')} · ${esc(cl.startTime)}–${esc(cl.endTime)}"
-                                         style="top:${top}px;height:${height}px;background:${col.bg};border-left-color:${col.border};">
+                                         style="top:${top}px;height:${height}px;${of > 1 ? `left:calc(${(lane / of) * 100}% + 2px);right:calc(${((of - lane - 1) / of) * 100}% + 2px);` : ''}background:${col.bg};border-left-color:${col.border};">
                                         <div class="fw-800" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(window.innerWidth <= 820 ? abbreviateCourse(cl.courseName) : cl.courseName)}</div>
                                         <div class="xs tabular" style="opacity:0.85;">${esc(cl.classroom || '')}</div>
-                                        <div class="xs tabular" style="opacity:0.7;">${esc(cl.startTime)}–${esc(cl.endTime)}</div>
+                                        <div class="xs tabular" style="opacity:0.7;">${esc(cl.startTime)}–${esc(cl.endTime)}</div>${cl.change ? `<div class="xs">${esc(changeNote(cl))}</div>` : ''}
                                     </div>
                                 `;
                             }).join('');
@@ -662,14 +710,11 @@ export async function renderTimetable(container, navigate, params = {}) {
                         }).join('')}
                     </div>
                 </div>
+                ${weekStart ? (() => { const off = days.map((d) => skippedRows(addDays(weekStart, d - 2), semClasses, sem)).join(''); return off ? `<div class="card tt-list" style="margin-top:12px;"><div class="ag-day"><h3>Nghỉ hoặc đã dời trong tuần</h3>${off}</div></div>` : ''; })() : ''}
             `;
             renderIcons(body);
-            body.querySelectorAll('[data-cl]').forEach((el) => {
-                el.onclick = () => {
-                    const cl = semClasses.find((x) => x.timetableId === el.dataset.cl);
-                    if (cl) openClassDetail(cl, conflictIds.has(cl.timetableId));
-                };
-            });
+            body.querySelectorAll('[data-ag]').forEach((el) => { el.onclick = () => { const [, id, off] = el.dataset.ag.split('|'); openRow(id, off); }; });
+            body.querySelectorAll('[data-cl]').forEach((el) => { el.onclick = () => openRow(el.dataset.cl, el.dataset.date); });
         }
 
         const prev = body.querySelector('#btnPrevW');
@@ -677,7 +722,7 @@ export async function renderTimetable(container, navigate, params = {}) {
         const nowB = body.querySelector('#btnNowW');
         if (prev) prev.onclick = () => { state.week = Math.max(1, state.week - 1); paint(); };
         if (next) next.onclick = () => { state.week = Math.min(totalWeeks, state.week + 1); paint(); };
-        if (nowB) nowB.onclick = () => { state.week = currentWeekNumber(sem?.weekStartDate); paint(); };
+        if (nowB) nowB.onclick = () => { state.week = thisWeek; paint(); };
 
         // Touch swipe gestures (mobile-friendly week/day navigation)
         let swipeX = null;
@@ -698,7 +743,8 @@ export async function renderTimetable(container, navigate, params = {}) {
     await paint();
     if (params.add === 'class') openClassForm(null);
     if (params.open) {
-        const cl = (await getAll('timetables')).find((x) => x.timetableId === params.open);
-        if (cl) openClassDetail(cl, false);
+        const all = await getAll('timetables');
+        const cl = all.find((x) => x.timetableId === params.open);
+        if (cl) openClassDetail(cl, false, all.filter((x) => x.semesterId === cl.semesterId), params.date);
     }
 }

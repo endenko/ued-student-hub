@@ -77,9 +77,10 @@ export async function renderReminders(container, navigate, params = {}) {
                     ev.preventDefault();
                     // Việc có giờ kết thúc (buổi ôn, họp nhóm): đổi giờ bắt đầu thì giữ nguyên độ dài.
                     const due = root.querySelector('#rfDue').value;
-                    const len = item.endTime ? toMinutes(item.endTime) - toMinutes(item.dueDate.slice(11, 16)) : 0;
+                    const len = item.endTime && due.length >= 16 ? toMinutes(item.endTime) - toMinutes(item.dueDate.slice(11, 16)) : 0;
                     await putItem('reminders', {
                         ...item,
+                        ...(due.length < 16 ? { endTime: '' } : {}),
                         ...(len > 0 ? { endTime: clock(Math.min(1439, toMinutes(due.slice(11, 16)) + len)) } : {}),
                         reminderId: existing ? existing.reminderId : uid('rm'),
                         title: root.querySelector('#rfTitle').value.trim(),

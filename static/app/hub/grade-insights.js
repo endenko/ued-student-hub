@@ -3,7 +3,7 @@
  * Không gọi mạng, không đụng DOM. Mọi con số đi qua calculateAcademicStats nên khớp với bảng điểm.
  */
 import {
-    bandsForRule, calculateAcademicStats, courseKey, graduationRank, isConditionCourse, letterFromScore10, pointsFromLetter, requiredGpaForTarget, resolvePoints, ruleForCohort, termOrder,
+    bandsForRule, calculateAcademicStats, courseKey, courseKeys, graduationRank, isConditionCourse, letterFromScore10, pointsFromLetter, requiredGpaForTarget, resolvePoints, ruleForCohort, termOrder,
 } from '../calc-engine.js';
 import { fold } from './knowledge.js';
 
@@ -22,8 +22,9 @@ export function markOf(course, rule) {
 
 function groups(courses) {
     const map = new Map();
+    const key = courseKeys(courses);
     courses.forEach((c) => {
-        const k = courseKey(c);
+        const k = key(c);
         if (!map.has(k)) map.set(k, []);
         map.get(k).push(c);
     });
@@ -77,9 +78,10 @@ export function improveOptions(courses, options = {}, target = 'A') {
 export function planForTarget(courses, options = {}, targetCpa = 3.2) {
     const rule = ruleOf(options);
     const base = calculateAcademicStats(courses, options);
-    const graded = new Set(officialList(courses, options).map((o) => o.key));
     const studying = courses.filter((c) => c.courseStatus === 'in_progress' && !markOf(c, rule).letter && !c.passOnly);
-    const nowCredits = studying.filter((c) => !graded.has(courseKey(c))).reduce((a, c) => a + (Number(c.credits) || 0), 0);
+    const key = courseKeys(courses);
+    const passed = new Set(officialList(courses, options).filter((o) => o.letter !== 'F').map((o) => o.key));
+    const nowCredits = studying.filter((c) => !passed.has(key(c))).reduce((a, c) => a + (Number(c.credits) || 0), 0);
     const remaining = Math.max(base.remainingCredits, nowCredits);
     const cpa = base.cpaExact;
     const need = (credits) => (credits > 0 && cpa !== null ? requiredGpaForTarget(cpa, base.creditsInGpa, credits, targetCpa, rule) : null);
@@ -115,8 +117,9 @@ export function whatIf(courses, marks, options = {}) {
     const base = calculateAcademicStats(courses, options);
     let list = courses.map((c) => ({ ...c }));
     const retakes = [];
+    const key = courseKeys(courses);
     marks.forEach(({ course, letter }) => {
-        const open = list.find((c) => courseKey(c) === courseKey(course) && !markOf(c, rule).letter);
+        const open = list.find((c) => key(c) === key(course) && !markOf(c, rule).letter);
         if (open) Object.assign(open, { letterGrade: letter, score10: null, courseStatus: 'completed' });
         else retakes.push({ course, letter });
     });
@@ -172,7 +175,6 @@ export function checkGrades(courses, options = {}, currentSemester = null) {
     });
     if (extra.length) add('duplicate', 'error', 'Môn bị nhập hai lần trong cùng học kỳ', `${listed(extra)}. Bản thừa làm tăng số tín chỉ học lại.`, extra, { label: `Xóa ${extra.length} bản thừa`, remove: extra.map((c) => c.recordId) });
 
-    // Cùng tên nhưng một dòng thiếu mã: bị coi là hai môn, tín chỉ tính hai lần.
     const byName = new Map();
     courses.forEach((c) => { const n = fold(c.courseName).replace(/\s+/g, ' ').trim(); if (n) byName.set(n, [...(byName.get(n) || []), c]); });
     const split = [];
@@ -181,7 +183,7 @@ export function checkGrades(courses, options = {}, currentSemester = null) {
         const bare = list.filter((c) => !String(c.courseCode || '').trim());
         if (codes.length === 1 && bare.length) split.push(...bare.map((c) => ({ ...c, courseCode: codes[0] })));
     });
-    if (split.length) add('split', 'error', 'Một môn đang bị tính thành hai', `${listed(split)}. Các lần học cùng tên nhưng có lần thiếu mã học phần, nên tín chỉ bị cộng hai lần.`, split, { label: 'Điền mã còn thiếu', put: split });
+    if (split.length) add('split', 'warn', 'Có lần học thiếu mã học phần', `${listed(split)}. Ứng dụng đã tính là cùng một môn. Điền mã để đối chiếu với QLHT cho chắc.`, split, { label: 'Điền mã còn thiếu', put: split });
 
     const attempts = [];
     groups(courses).forEach((list) => {

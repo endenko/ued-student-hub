@@ -11,7 +11,9 @@ import { esc, icon, loadChart, openModal, renderIcons, semesterFullLabel, toast 
 import { decodeUedRoom } from '../ued-campus.js';
 import { assessRisk } from '../hub/risk-engine.js';
 import { initials, signedStudent } from '../hub/session.js';
+import { attendanceOf, currentLogs } from '../hub/attendance.js';
 import { buildAgenda, classesOn, dayTitle, fromIso, lastClassWeek, localIso, nextClass, vnDate } from '../hub/agenda.js';
+import { bindHolidayCard, holidayCard, holidayToAsk } from '../hub/days-off.js';
 import { agendaDay, agendaRow, markClashes } from '../hub/agenda-view.js';
 import { isDue } from '../hub/srs.js';
 import { latestNotice } from '../hub/support.js';
@@ -38,11 +40,7 @@ export async function renderDashboard(container, navigate) {
     const todayStudyMins = (studySessions || [])
         .filter((s) => s.completedAt && localIso(new Date(s.completedAt)) === todayIso)
         .reduce((acc, s) => acc + (Number(s.durationMin) || 0), 0);
-    const riskyAtt = (attLogs || []).filter((l) => {
-        const maxA = Math.max(1, Math.floor((Number(l.totalPeriods) || (Number(l.credits) || 3) * 15) * 0.2));
-        const used = (l.absences || []).reduce((acc, a) => acc + (Number(a.periods) || 0), 0);
-        return used / maxA >= 0.85;
-    });
+    const riskyAtt = currentLogs(attLogs, sem).filter((l) => attendanceOf(l).state !== 'ok');
 
     const stats = calculateAcademicStats(courses, {
         cohort: profile?.cohort,
@@ -93,6 +91,7 @@ export async function renderDashboard(container, navigate) {
     const count = (kind, word) => { const n = today.filter((x) => x.kind === kind && !x.past).length; return n ? `${n} ${word}` : ''; };
     const todayLine = [count('class', 'buổi học'), count('exam', 'môn thi'), count('task', 'hạn nộp')].filter(Boolean).join(', ');
     const upcoming = nextClass(classesAll, sem, now);
+    const holiday = holidayToAsk(classesAll, sem, now);
     const finished = semClasses.length > 0 && !upcoming && weekNum > lastClassWeek(classesAll, sem);
     const nextExam = agenda.open.find((x) => x.kind === 'exam');
 
@@ -170,6 +169,8 @@ export async function renderDashboard(container, navigate) {
                 ${icon('chevron-right')}
             </button>
         ` : ''}
+
+        ${holidayCard(holiday)}
 
         <section class="card ag-card">
             <div class="card-title"><span>7 ngày tới</span><span class="row"><button class="btn btn-sm btn-outline" data-nav="reminders" data-add="reminder">${icon('plus')} Hạn nộp</button><button class="btn btn-sm btn-soft" data-nav="exams">Tất cả</button></span></div>
@@ -289,10 +290,11 @@ export async function renderDashboard(container, navigate) {
     container.querySelectorAll('[data-ag]').forEach((el) => {
         el.onclick = () => {
             const [kind, id] = el.dataset.ag.split('|');
-            navigate({ class: 'timetable', exam: 'exams', task: 'reminders' }[kind], { open: id });
+            navigate({ class: 'timetable', exam: 'exams', task: 'reminders' }[kind], { open: id, date: el.closest('[data-date]')?.dataset.date });
         };
     });
 
+    if (holiday) bindHolidayCard(container.querySelector('#holidayCard'), holiday, classesAll, sem, () => renderDashboard(container, navigate));
     bindStart(container, navigate, () => renderDashboard(container, navigate));
 
     if (stats.semesters.length) loadChart().then((Chart) => {

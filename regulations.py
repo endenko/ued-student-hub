@@ -148,8 +148,67 @@ def _downgrade(rank: str | None) -> str | None:
     return order[order.index(rank) + 1]
 
 
-def _course_key(course: dict) -> str:
-    return " ".join(str(course.get("ten_mon") or "").strip().lower().split())
+def cohort_year(cohort) -> int | None:
+    """Năm vào trường từ "2024", "K24", "24SPT1"… Cùng cách đọc với calc-engine.js."""
+    text = str(cohort or "")
+    full = re.search(r"(?<!\d)20\d{2}(?!\d)", text)
+    if full:
+        return int(full.group())
+    short = re.search(r"(?<!\d)\d{2}(?!\d)", text)
+    return 2000 + int(short.group()) if short and 10 <= int(short.group()) < 40 else None
+
+
+def _plain_name(course: dict) -> str:
+    text = unicodedata.normalize("NFD", str(course.get("ten_mon") or ""))
+    text = "".join(ch for ch in text if not "\u0300" <= ch <= "\u036f").lower().replace("đ", "d")
+    return " ".join(text.split())
+
+
+def course_keys(courses: list[dict]):
+    """Hàm nhận diện một môn trên cả bảng điểm, giống courseKeys trong calc-engine.js.
+
+    Lần học thiếu mã hoặc đổi mã giữa hai kỳ vẫn là một môn; hai mã học cùng kỳ là hai môn.
+    """
+    code = lambda c: str(c.get("ma_hp") or "").strip().lower()
+    term = lambda c: (str(c.get("nam_hoc") or "").strip(), str(c.get("hoc_ky") or "").strip().lower())
+    by_name: dict[str, dict[str, set]] = {}
+    for c in courses:
+        name = _plain_name(c)
+        if not name:
+            continue
+        codes = by_name.setdefault(name, {})
+        if code(c):
+            codes.setdefault(code(c), set()).add(term(c))
+    parent: dict[str, str] = {}
+
+    def root(key):
+        while key in parent:
+            key = parent[key]
+        return key
+
+    name_key = {}
+    for name in sorted(by_name):
+        codes = by_name[name]
+        order = sorted(codes)
+        terms = [t for k in order for t in codes[k]]
+        if not order or len(set(terms)) < len(terms):
+            continue
+        name_key[name] = order[0]
+        for k in order[1:]:
+            if root(k) != root(order[0]):
+                parent[root(k)] = root(order[0])
+    return lambda c: root(code(c) or name_key.get(_plain_name(c)) or _plain_name(c))
+
+
+def _pass_only_ok(item: dict) -> bool:
+    """P, hoặc từ 5,0 trên thang 10 (QĐ 1586 Điều 8 khoản 3b)."""
+    letter = item["parsed"][0]
+    if letter == "P":
+        return True
+    score10 = item["course"].get("diem_10")
+    if score10 not in (None, ""):
+        return round1(score10) >= Decimal("5")
+    return letter in LETTER_POINTS and letter != "F"
 
 
 def _term_key(course: dict):
@@ -392,6 +451,7 @@ def summarize(payload: dict) -> dict:
             by_term[key].append(item)
     order.sort(key=lambda nk: (int(nk[0].split("-")[0]), _KY_ORDER[nk[1]]))
 
+    key_of = course_keys(courses)
     seen = {}  # key -> list of graded attempts (not pass-only)
     passed_credits = Decimal("0")
     pass_only_credits = Decimal("0")
@@ -402,7 +462,7 @@ def summarize(payload: dict) -> dict:
             first_main = (nam, ky)
         bucket = by_term[(nam, ky)]
         for item in bucket:
-            key = _course_key(item["course"]) or f"#{item['index']}"
+            key = key_of(item["course"]) or f"#{item['index']}"
             seen.setdefault(key, []).append(item)
         snap = _snapshot(seen, rule)
         passed_credits = snap["passed_credits"]
@@ -414,12 +474,7 @@ def summarize(payload: dict) -> dict:
         for item in bucket:
             if item["pass_only"]:
                 registered += item["credits"]
-                letter = item["parsed"][0]
-                score10 = item["course"].get("diem_10")
-                failed = False
-                if letter == "F" or (score10 not in (None, "") and round1(score10) < Decimal("5")):
-                    failed = True
-                if failed:
+                if item["parsed"][0] not in ("I", "X", "R") and not _pass_only_ok(item):
                     failed_credits += item["credits"]
                 continue
             if item["parsed"][0] in ("I", "X", "R"):
@@ -434,13 +489,13 @@ def summarize(payload: dict) -> dict:
             "failed_credits": _num(failed_credits), "registered": _num(registered),
             "cumulative_gpa": snap["gpa"], "passed_credits": _num(passed_credits + pass_only_credits),
             "year_standing": standing, "debt_credits": snap["debt"],
-            "bucket": bucket, "snap": snap,
+            "bucket": bucket, "snap": snap, "quality": pts,
         })
 
     # Loose courses (no term): count only toward cumulative.
     if loose:
         for item in loose:
-            key = _course_key(item["course"]) or f"#{item['index']}"
+            key = key_of(item["course"]) or f"#{item['index']}"
             seen.setdefault(key, []).append(item)
         notes.append("Một số môn chưa chọn năm học/học kỳ: chỉ tính vào GPA tích lũy, không vào GPA học kỳ.")
 
@@ -455,8 +510,7 @@ def summarize(payload: dict) -> dict:
             sem["warning_registered"] = sem["registered"]
             sem["is_main"] = sem["hoc_ky"] in ("1", "2")
 
-    cohort = re.sub(r"\D", "", str(payload.get("cohort") or ""))
-    first_year = int(cohort[:4]) if len(cohort) >= 4 else 2000 + int(cohort) if len(cohort) == 2 else None
+    first_year = cohort_year(payload.get("cohort"))
 
     def past_standard(nam_hoc):
         start = str(nam_hoc or "")[:4]
@@ -602,6 +656,7 @@ def _sim_gpa(indexed):
             c["diem_10"] = None
             c["diem_he_4"] = c["sim_grade"]
         cloned.append(c)
+    key_of = course_keys(cloned)
     seen = {}
     for index, course in enumerate(cloned):
         parsed = _points(course, "qd1586", use_sim=False)
@@ -612,7 +667,7 @@ def _sim_gpa(indexed):
             "credits": _d(course.get("tin_chi") or 0),
             "pass_only": bool(course.get("pass_only")) or parsed[0] == "P",
         }
-        key = _course_key(course) or f"#{index}"
+        key = key_of(course) or f"#{index}"
         seen.setdefault(key, []).append(item)
     # Giả lập luôn xem lần cuối (thứ tự đã sort ở summarize trước khi gọi).
     snap = _snapshot(seen, "tt08")
@@ -635,7 +690,7 @@ def _year_rows(by_term, loose):
     return rows
 
 
-def _is_condition(name) -> bool:
+def is_condition(name) -> bool:
     """Giáo dục thể chất, quốc phòng không cộng vào tín chỉ tích lũy (QLHT và file CTĐT đều ghi vậy)."""
     text = unicodedata.normalize("NFD", str(name or ""))
     text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower()
@@ -652,14 +707,12 @@ def _snapshot(seen: dict, rule: str) -> dict:
         graded = [a for a in attempts if not a["pass_only"] and a["parsed"][0] in LETTER_POINTS]
         p_only = [a for a in attempts if a["pass_only"]]
         if p_only:
-            last = p_only[-1]
-            letter = last["parsed"][0]
-            score10 = last["course"].get("diem_10")
-            ok = letter == "P" or (letter in LETTER_POINTS and letter != "F") or (
-                score10 not in (None, "") and round1(score10) >= Decimal("5")
-            )
-            if ok and not _is_condition(last["course"].get("ten_mon")):
-                pass_only += last["credits"]
+            done = [a for a in p_only if _pass_only_ok(a)]
+            if done:
+                if not is_condition(done[-1]["course"].get("ten_mon")):
+                    pass_only += done[-1]["credits"]
+            elif not graded and any(a["parsed"][0] not in ("I", "X", "R") for a in p_only):
+                debt += p_only[-1]["credits"]
         if not graded:
             continue
         if rule == "qd1473":
@@ -708,8 +761,9 @@ def _merge_summer_warnings(semesters, first_main, program):
             parts = []
             for piece in (hk2, he):
                 if piece["gpa"] is not None and _d(piece["credits"]) > 0:
-                    parts.append((_d(piece["credits"]), _d(piece["gpa"])))
-            gpa, cred, _pts = _weighted(parts)
+                    parts.append((_d(piece["credits"]), piece["quality"]))
+            cred = sum((c for c, _q in parts), Decimal("0"))
+            gpa = round2(sum((q for _c, q in parts), Decimal("0")) / cred) if cred else None
             hk2["warning_gpa"] = _num(gpa)
             hk2["warning_failed"] = _num(_d(hk2["failed_credits"]) + _d(he["failed_credits"]))
             hk2["warning_registered"] = _num(_d(hk2["registered"]) + _d(he["registered"]))

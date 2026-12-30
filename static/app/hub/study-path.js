@@ -2,7 +2,9 @@
 const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/\(khoa \d{4}\)/, '').replace(/\b(nganh|chuyen nganh)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
-export const yearOf = (cohort) => { const n = Number(String(cohort || '').replace(/\D/g, '').slice(0, 4)); return !n ? 0 : n < 100 ? 2000 + n : n; };
+import { cohortYear } from '../calc-engine.js';
+
+export const yearOf = (cohort) => cohortYear(cohort) || 0;
 
 /** Tên ngành phải trùng cả cụm. Không đoán gần đúng, vì chọn nhầm ngành làm sai toàn bộ kế hoạch. */
 export function matchProgram(profile, programs = []) {

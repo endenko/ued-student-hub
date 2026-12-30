@@ -37,8 +37,9 @@ const student = [
             ['Chạm vào một cột để xem tuần đó. Cột cao là tuần học nhiều.', '[data-week="14"]'],
             ['Thiếu buổi nào thì bấm **Thêm buổi học**.', '#btnAddClass'],
             ['Đổi cách xem: theo tuần, lưới giờ hoặc theo môn.', '[data-view=grid]'],
-            ['Chạm vào buổi học để sửa, xem phòng trên bản đồ hoặc ghi vắng.', '#ttBody .ag-row, .tt-list .ag-row'],
-        ] }], tips: ['Bấm **Đồng bộ lịch** để đưa lịch vào Google Calendar hoặc lịch của iPhone.', 'Tuần 1 bị lệch ngày thì vào Quản lý học kỳ, sửa ngày bắt đầu tuần 1.'] },
+            ['Chạm vào buổi học để báo nghỉ, dời, đổi phòng, sửa hoặc ghi vắng.', '#ttBody .ag-row, .tt-list .ag-row'],
+            ['Nghỉ lễ, nghỉ Tết thì bấm **Ngày nghỉ** và chọn từ ngày nào đến ngày nào.', '#btnDaysOff'],
+        ] }], tips: ['Sắp tới ngày lễ có buổi học, app hỏi bạn có được nghỉ không. App không tự bỏ buổi học.', 'Bấm **Đồng bộ lịch** để đưa lịch vào Google Calendar hoặc lịch của iPhone.', 'Tuần 1 bị lệch ngày thì vào Quản lý học kỳ, sửa ngày bắt đầu tuần 1.'] },
     { id: 'quet-anh', title: 'Quét ảnh từ QLHT', route: 'ocr', icon: 'camera', why: 'Chụp màn hình hoặc chụp giấy, app tự đọc thành lịch và điểm.', pics: [
         { at: 'ocr', h: 700, steps: [
             ['Chọn loại ảnh. Không chắc thì để **Tự nhận loại ảnh**.', '[data-mode=auto]'],
@@ -344,6 +345,7 @@ const school = [
 
 /** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
 const log = [
+    { date: '2026-12-30', title: 'Nghỉ lễ, học bù và tính điểm đúng hơn', items: ['Báo nghỉ, dời, học bù hoặc đổi phòng cho từng buổi. Lịch, nhắc nhở, tệp lịch và số buổi còn lại đổi theo.', 'App hỏi trước khi tới ngày lễ có buổi học. Thêm được kỳ nghỉ Tết của Trường.', 'Ghi vắng đúng ngày và đúng số tiết của buổi vừa học. Mức gần giới hạn giống nhau ở mọi trang.', 'Môn học lại đổi mã hoặc thiếu mã vẫn được tính là một môn. Môn chỉ xét đạt mà chưa đạt được tính là còn nợ.', 'Tín chỉ đã đạt và đang học không còn đếm hai lần khi học cải thiện.', 'Đồng hồ tự học chạy đúng cả khi tắt màn hình. Học trước 7 giờ sáng được tính đúng ngày.', 'Hai buổi trùng giờ nằm cạnh nhau trong lưới giờ, không che nhau.'] },
     { date: '2026-12-30', title: 'Quét ảnh chụp chính xác hơn, sửa giao diện bị đè', items: ['Ảnh chụp nghiêng, có sọc, ám vàng, ám xanh, chói hay lộn ngược được nắn lại trước khi đọc.', 'Ảnh rung tay hoặc quá tối thì app nói rõ cần chụp lại, không đưa ra bảng sai.', 'Quét lại thì sửa buổi học cũ thay vì thêm buổi mới chồng giờ. Có ô để bỏ các buổi đọc sai lần trước.', 'Quét bảng điểm lần nữa thì môn đang học nhận điểm mới.', 'Giờ, pin và ba nút của điện thoại không còn đè lên nút của app.'] },
     { date: '2026-12-30', title: 'Mở nhanh hơn, chuyển trang êm hơn', items: ['Bản web mở ngay từ bản lưu trên máy, kể cả khi mạng yếu hoặc mất mạng. Bản mới tải ở nền rồi báo để tải lại.', 'Chuyển trang không còn chớp chữ Đang mở.', 'Bấm Quay lại thì về đúng chỗ đang đọc.', 'Phông chữ nằm sẵn trong app nên không có mạng chữ vẫn đúng kiểu.', 'Tìm nhanh trả kết quả kịp theo tay gõ.'] },
     { date: '2026-12-30', title: 'Giáo án, tập giảng, tổng kết tuần', items: ['Soạn giáo án theo khung của Bộ cho tiểu học, THCS, THPT; in hoặc tải tệp Word.', 'Đồng hồ tập giảng theo từng hoạt động, lưu kết quả vào Sổ thực tập.', 'Tổng kết tuần và việc của tuần tới.', 'Tìm nhanh trong ghi chú môn học, Sổ thực tập và giáo án, gõ không dấu cũng được.'] },

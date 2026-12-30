@@ -6,7 +6,7 @@
 import { deleteItem, getAll, getCurrentSemester, putItem, uid } from '../db.js';
 import { decodeUedRoom } from '../ued-campus.js';
 import { detectExamConflictsWithTimetable } from '../calc-engine.js';
-import { daysUntil, examDone, localIso, tightExams, vnDate } from '../hub/agenda.js';
+import { classesOn, daysUntil, examDone, fromIso, localIso, tightExams, vnDate } from '../hub/agenda.js';
 import { exportIcsCalendar, googleCalendarLink } from '../backup.js';
 import {
     attachCourseAutocomplete, closeModal, confirmDialog, esc,
@@ -103,7 +103,8 @@ export async function renderExams(container, navigate, params = {}) {
                             ${existing ? `<button type="button" class="btn btn-danger btn-sm" id="btnDelEx">${icon('trash-2')} Xóa</button>` : ''}
                             ${existing?.examDate ? (() => {
                                 const st = new Date(`${item.examDate}T${item.startTime || '07:30'}:00`);
-                                const en = new Date(st.getTime() + 90 * 60000);
+                                const till = new Date(`${item.examDate}T${item.endTime || '00:00'}:00`);
+                                const en = till > st ? till : new Date(st.getTime() + 90 * 60000);
                                 return `<a class="btn btn-soft btn-sm" target="_blank" rel="noopener" href="${esc(googleCalendarLink(`Thi ${item.courseName}`, st, en, item.classroom, item.examMethod))}">${icon('external-link')} Google Calendar</a>`;
                             })() : ''}
                         </div>
@@ -149,7 +150,7 @@ export async function renderExams(container, navigate, params = {}) {
                     await putItem('examinations', {
                         ...item,
                         examId: existing ? existing.examId : uid('ex'),
-                        semesterId: sem?.semesterId || state.semesterId,
+                        semesterId: existing?.semesterId || sem?.semesterId || state.semesterId,
                         courseCode: root.querySelector('#exCode').value.trim(),
                         courseName: root.querySelector('#exName').value.trim(),
                         examType: root.querySelector('#exType').value,
@@ -192,7 +193,7 @@ export async function renderExams(container, navigate, params = {}) {
             .sort((a, b) => (a.examDate + (a.startTime || '')).localeCompare(b.examDate + (b.startTime || '')));
         const faculty = sem?.facultyCourses || [];
         const semClasses = classesAll.filter((c) => !state.semesterId || c.semesterId === state.semesterId);
-        const conflictsMap = detectExamConflictsWithTimetable(exams, semClasses, sem?.weekStartDate || '');
+        const conflictsMap = detectExamConflictsWithTimetable(exams, semClasses, sem?.weekStartDate || '', sem?.weekStartDate ? (iso) => classesOn(fromIso(iso), semClasses, sem) : null);
         const tasks = remindersAll.filter((r) => !r.isCompleted);
 
         // Unified timeline for hero header

@@ -14,7 +14,7 @@ export function agendaRow(x) {
         <span class="ag-main"><strong>${x.kind === 'class' ? '' : `<span class="sr-only">${name}: </span>`}${esc(x.title)}</strong>${facts ? `<span class="small muted">${facts}</span>` : ''}</span>${clash}</button>`;
 }
 
-export const agendaDay = (d) => `<section class="ag-day"><h3>${esc(d.title)}</h3>${d.items.map(agendaRow).join('')}</section>`;
+export const agendaDay = (d) => `<section class="ag-day" data-date="${d.date}"><h3>${esc(d.title)}</h3>${d.items.map(agendaRow).join('')}</section>`;
 
 /** Đánh dấu các buổi giao nhau về giờ trong cùng một ngày. */
 export function markClashes(items) {

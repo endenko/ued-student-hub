@@ -125,6 +125,47 @@ class CalcParityTests(unittest.TestCase):
             self.assertEqual({s["semesterId"]: s["gpa"] for s in js["semesters"]}, want["terms"], note)
             self.assertEqual([s["gpa"] for s in py["semesters"]], [want["terms"][k] for k in sorted(want["terms"])], note)
 
+    def test_missing_or_changed_code_is_still_one_course(self):
+        """Lần đầu thiếu mã hoặc mã đổi giữa hai kỳ: vẫn là một môn. Hai mã học cùng kỳ: hai môn."""
+        row = lambda i, term, code, name, score: {"recordId": i, "semesterId": f"2023-2024__hk{term}", "academicYear": "2023-2024", "semesterType": term,
+                                                  "courseCode": code, "courseName": name, "credits": 3, "score10": score, "letterGrade": "", "attemptNumber": 1}
+        same = [row("1", "1", "", "Giải tích 1", 3.0), row("2", "2", "001", "Giai tich  1", 8.0), row("3", "1", "A1", "Triết học", 5.0), row("4", "2", "B1", "Triết học", 7.0)]
+        self._assert_parity(same, "qd1586")
+        js = _run_js_calc(same, {"rule": "qd1586"})
+        self.assertEqual((js["creditsInGpa"], js["debtCredits"], js["retakeCreditsSecond"]), (6, 0, 6))
+        two = [row("1", "1", "T1", "Tự chọn", 7.0), row("2", "1", "T2", "Tự chọn", 7.0)]
+        self._assert_parity(two, "qd1586")
+        self.assertEqual(_run_js_calc(two, {"rule": "qd1586"})["creditsInGpa"], 6)
+
+    def test_pass_only_needs_five_and_failing_it_is_a_debt(self):
+        row = lambda i, term, score, letter: {"recordId": i, "semesterId": f"2023-2024__hk{term}", "academicYear": "2023-2024", "semesterType": term,
+                                             "courseName": "Kỹ năng mềm", "credits": 2, "score10": score, "letterGrade": letter, "attemptNumber": 1, "passOnly": True}
+        for rows, done, debt in (([row("1", "1", 4.5, "")], 0, 2), ([row("1", "1", None, "F")], 0, 2), ([row("1", "1", 4.5, ""), row("2", "2", 5.0, "")], 2, 0)):
+            self._assert_parity(rows, "qd1586")
+            js = _run_js_calc(rows, {"rule": "qd1586"})
+            self.assertEqual((js["passOnlyCredits"], js["debtCredits"]), (done, debt))
+
+    def test_only_two_top_ranks_are_lowered(self):
+        """Học lại quá 5%: hạng Giỏi xuống Khá, hạng Khá giữ nguyên (QĐ 1586 Điều 13 khoản 4)."""
+        def rows(score):
+            out = []
+            for i in range(4):
+                for t, sc in (("1", 3.0), ("2", score)):
+                    out.append({"recordId": f"{i}{t}", "semesterId": f"2023-2024__hk{t}", "academicYear": "2023-2024", "semesterType": t, "courseName": f"M{i}",
+                                "credits": 3, "score10": sc, "letterGrade": "", "attemptNumber": int(t)})
+            return out
+        for score, want in ((8.0, "Khá"), (6.5, "Khá")):
+            self._assert_parity(rows(score), "qd1586")
+            self.assertEqual(_run_js_calc(rows(score), {"rule": "qd1586"})["finalGraduationRank"], want)
+
+    def test_cohort_spellings(self):
+        texts = ["2020", "K20", "2021-2025", "K24", "24SPT1", "Khóa 2025", "K25", "K47", "", "123456"]
+        want = [2020, 2020, 2021, 2024, 2024, 2025, 2025, None, None, None]
+        script = f"import {{ cohortYear }} from './static/app/calc-engine.js'; console.log(JSON.stringify({json.dumps(texts)}.map(cohortYear)));"
+        js = json.loads(subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+        self.assertEqual(js, want)
+        self.assertEqual([regulations.cohort_year(t) for t in texts], want)
+
 
 def _random_transcript(rnd):
     out = []
@@ -135,7 +176,7 @@ def _random_transcript(rnd):
         if any(c["courseName"] == name and c["semesterId"] == f"{year}-{year + 1}__hk{term}" for c in out):
             continue
         out.append({"recordId": str(i), "semesterId": f"{year}-{year + 1}__hk{term}", "academicYear": f"{year}-{year + 1}", "semesterType": term,
-                    "courseName": name, "credits": int(name.split()[1]) % 5 + 1, "score10": rnd.choice([rnd.randint(0, 100) / 10, 3.9, 4.0, 5.5, 6.9, 8.4, 8.5]),
+                    "courseName": name, "courseCode": rnd.choice(["", f"HP{int(name.split()[1]):03d}"]), "credits": int(name.split()[1]) % 5 + 1, "score10": rnd.choice([rnd.randint(0, 100) / 10, 3.9, 4.0, 5.5, 6.9, 8.4, 8.5]),
                     "letterGrade": "", "attemptNumber": 1})
     return out
 

@@ -3,29 +3,25 @@
  * Ngưỡng lấy từ QĐ 1586 Điều 10, QĐ 1498, QĐ 1473 Điều 16 (xem docs/quy-che-nguon.md).
  * Kết quả là lời nhắc sớm trên dữ liệu sinh viên tự nhập, không phải quyết định của Trường.
  */
-import { calculateAcademicStats, currentWeekNumber, ruleForCohort } from '../calc-engine.js';
+import { calculateAcademicStats, cohortYear, courseKeys, currentWeekNumber, isConditionCourse, passOnlyPassed, resolvePoints, roundHalfUp2, ruleForCohort } from '../calc-engine.js';
+import { attendanceOf, currentLogs } from './attendance.js';
 
 export const CUM_WARN = { 1: 1.2, 2: 1.4, 3: 1.6, 4: 1.8 };
 export const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, info: 3 };
-export const MIN_CREDITS = { qd1586: 10, qd2025: 8, qd1473: 14 };
+/** QĐ 1473 chưa đọc được mức tối thiểu nên không nhắc khóa 2020 trở về trước. */
+export const MIN_CREDITS = { qd1586: 10, qd2025: 8, qd1473: 0 };
 export const MAX_CREDITS = { qd1586: 25, qd2025: 20, qd1473: 25 };
 export const MAX_YEARS = 8;
 export const STANDARD_YEARS = 4;
 const DAY = 86400000;
 
-export function cohortYear(cohort) {
-    const digits = String(cohort || '').replace(/\D/g, '');
-    if (digits.length >= 4) return Number(digits.slice(0, 4));
-    if (digits.length === 2) return 2000 + Number(digits);
-    return null;
-}
+export { cohortYear };
 
 export function yearStanding(credits, rule) {
     const cuts = rule === 'qd2025' ? [39, 78, 117] : rule === 'qd1473' ? [34, 66, 100] : [33, 66, 99];
     return 1 + cuts.filter((c) => credits >= c).length;
 }
 
-const round2 = (v) => Math.floor(v * 100 + 0.5 + 1e-9) / 100;
 const fmt = (v, d = 2) => Number(v).toFixed(d).replace('.', ',');
 const semKey = (c) => c.semesterId || `${c.academicYear || 'Chưa gán'}__hk${c.semesterType || '1'}`;
 
@@ -50,7 +46,7 @@ export function warningHistory(courses = [], options = {}) {
         const snap = calculateAcademicStats(courses.filter((c) => upto.has(semKey(c))), { ...options, rule });
         const row = {
             semesterId: s.semesterId, academicYear: s.academicYear, semesterType: String(s.semesterType),
-            gpa: s.gpa, credits: s.credits, failed: s.failedCredits, registered: s.passedCredits + s.failedCredits,
+            gpa: s.gpa, quality: s.quality, credits: s.credits, failed: s.failedCredits, registered: s.passedCredits + s.failedCredits,
             cpa: snap.cpa, accumulated: snap.accumulatedCredits, standing: yearStanding(snap.accumulatedCredits, rule),
             isMain: ['1', '2'].includes(String(s.semesterType)), exempt: pastStandardTime(s.academicYear, options.cohort, rule), warning: false, reasons: [], pending: s === lastMain ? s.pendingCredits : 0,
         };
@@ -64,7 +60,7 @@ export function warningHistory(courses = [], options = {}) {
         if (summer) {
             const parts = [row, summer].filter((r) => r.gpa !== null && r.credits > 0);
             const cr = parts.reduce((a, r) => a + r.credits, 0);
-            gpa = cr ? round2(parts.reduce((a, r) => a + r.gpa * r.credits, 0) / cr) : null;
+            gpa = cr ? roundHalfUp2(parts.reduce((a, r) => a + r.quality, 0) / cr) : null;
             failed += summer.failed;
             registered += summer.registered;
         }
@@ -117,13 +113,29 @@ export function gpaToStaySafe(stats, inProgressCredits, rule) {
     return { standing, threshold: CUM_WARN[standing], need: Math.max(1, Math.ceil(need * 100 - 1e-6) / 100), feasible: need <= 4 };
 }
 
-function courseId(c) {
-    return String(c.courseCode || '').trim().toLowerCase() || String(c.courseName || '').trim().toLowerCase().replace(/\s+/g, ' ') || c.recordId;
+function letterOf(c, rule) {
+    const { letter } = resolvePoints(c, rule);
+    if (!letter || ['I', 'X', 'R'].includes(letter)) return '';
+    return (c.passOnly || letter === 'P' ? passOnlyPassed(c, letter) : letter !== 'F') ? 'pass' : 'F';
 }
 
-function letterOf(c, rule) {
-    const s = calculateAcademicStats([c], { rule });
-    return s.counts.failed ? 'F' : s.counts.completed ? 'pass' : '';
+/** Môn từng trượt và chưa đạt lần nào: [{ list, fails, studying }]. Gồm cả thể chất, quốc phòng. */
+export function owedCourses(courses, rule) {
+    const byCourse = new Map();
+    const key = courseKeys(courses);
+    courses.forEach((c) => { const k = key(c); byCourse.set(k, [...(byCourse.get(k) || []), c]); });
+    return [...byCourse].map(([id, list]) => {
+        const letters = list.map((c) => letterOf(c, rule));
+        return { id, list, fails: letters.filter((l) => l === 'F').length, passed: letters.includes('pass'), studying: list.some((c, i) => !letters[i] && c.courseStatus === 'in_progress') };
+    }).filter((x) => x.fails && !x.passed);
+}
+
+/** Tín chỉ các môn đang học sẽ cộng thêm: bỏ môn điều kiện và môn học cải thiện. `gpa`: chỉ môn vào điểm trung bình. */
+export function newCredits(courses, rule, gpa = false) {
+    const key = courseKeys(courses);
+    const passed = new Set(courses.filter((c) => letterOf(c, rule) === 'pass').map(key));
+    return courses.filter((c) => c.courseStatus === 'in_progress' && !letterOf(c, rule) && !(gpa && c.passOnly) && !isConditionCourse(c.courseName) && !passed.has(key(c)))
+        .reduce((a, c) => a + (Number(c.credits) || 0), 0);
 }
 
 export function graduationForecast(stats, history, now = new Date(), semester = null) {
@@ -171,18 +183,8 @@ export function assessRisk(input = {}) {
     }
 
     // Môn trượt
-    const byCourse = new Map();
-    courses.forEach((c) => {
-        const id = courseId(c);
-        if (!byCourse.has(id)) byCourse.set(id, []);
-        byCourse.get(id).push(c);
-    });
     const owed = [];
-    for (const [id, list] of byCourse) {
-        const letters = list.map((c) => letterOf(c, rule));
-        const fails = letters.filter((l) => l === 'F').length;
-        if (!fails || letters.includes('pass')) continue;
-        const studying = list.some((c) => c.courseStatus === 'in_progress');
+    for (const { id, list, fails, studying } of owedCourses(courses, rule)) {
         const name = list[0].courseName || list[0].courseCode;
         if (fails >= 2) add(`repeat-f:${id}`, 'high', `Trượt lặp lại: ${name}`, `Đã trượt ${fails} lần${studying ? ', đang học lại' : ''}.`, 'Hẹn gặp giảng viên môn học và tìm nhóm học trước khi thi lần nữa.', 'targets');
         else if (!studying) owed.push(list[0]);
@@ -199,9 +201,11 @@ export function assessRisk(input = {}) {
 
     // Đăng ký học kỳ hiện tại
     let inProgressCredits = 0;
+    let gpaCredits = 0;
     if (semester && ['1', '2'].includes(String(semester.semesterType))) {
         const mine = courses.filter((c) => c.semesterId === semester.semesterId);
         inProgressCredits = mine.filter((c) => c.courseStatus === 'in_progress').reduce((a, c) => a + (Number(c.credits) || 0), 0);
+        gpaCredits = newCredits(courses.filter((c) => c.courseStatus !== 'in_progress' || c.semesterId === semester.semesterId), rule, true);
         const credits = mine.reduce((a, c) => a + (Number(c.credits) || 0), 0);
         const hasClass = timetables.some((t) => t.semesterId === semester.semesterId);
         const start = new Date(`${semester.weekStartDate}T00:00:00`);
@@ -219,12 +223,10 @@ export function assessRisk(input = {}) {
     }
 
     // Vắng học, vắng thi
-    for (const log of attendance) {
-        const total = Number(log.totalPeriods) || (Number(log.credits) || 3) * 15;
-        const max = Math.max(1, Math.floor(total * 0.2));
-        const used = (log.absences || []).reduce((a, x) => a + (Number(x.periods) || 0), 0);
-        if (used > max) add(`absent:${log.attendanceId || log.courseKey}`, 'critical', `Vượt 20% số tiết vắng: ${log.courseName}`, `Đã vắng ${used} tiết, giới hạn ${max} tiết.`, 'Gặp giảng viên ngay để hỏi về điều kiện dự thi.', 'study', '', { tab: 'attendance' });
-        else if (used / max >= 0.7) add(`absent:${log.attendanceId || log.courseKey}`, 'high', `Sắp hết số tiết được vắng: ${log.courseName}`, `Đã vắng ${used}/${max} tiết.`, 'Không vắng thêm. Có lý do chính đáng thì nộp đơn xin phép.', 'study', '', { tab: 'attendance' });
+    for (const log of currentLogs(attendance, semester)) {
+        const { max, used, state } = attendanceOf(log);
+        if (state === 'over') add(`absent:${log.attendanceId || log.courseKey}`, 'critical', `Vượt 20% số tiết vắng: ${log.courseName}`, `Đã vắng ${used} tiết, giới hạn ${max} tiết.`, 'Gặp giảng viên ngay để hỏi về điều kiện dự thi.', 'study', '', { tab: 'attendance' });
+        else if (state === 'near') add(`absent:${log.attendanceId || log.courseKey}`, 'high', `Sắp hết số tiết được vắng: ${log.courseName}`, `Đã vắng ${used}/${max} tiết.`, 'Không vắng thêm. Có lý do chính đáng thì nộp đơn xin phép.', 'study', '', { tab: 'attendance' });
     }
     for (const ex of exams.filter((e) => e.status === 'absent')) {
         add(`exam-absent:${ex.examId}`, 'high', `Vắng thi: ${ex.courseName}`, `Buổi thi ngày ${String(ex.examDate || '').split('-').reverse().join('/')}.`, 'Nộp đơn hoãn thi kèm minh chứng, hỏi lịch thi bổ sung.', 'procedures', '', { id: 'hoan-thi' });
@@ -242,8 +244,8 @@ export function assessRisk(input = {}) {
     const hasData = courses.length > 0 || timetables.length > 0;
     const level = !hasData ? 'unknown' : top === 'critical' ? 'critical' : top === 'high' ? 'high' : top === 'medium' ? 'medium' : 'ok';
     return {
-        level, items, history, stats, rule, warned, dismissal, inProgressCredits,
-        safe: last?.exempt ? null : gpaToStaySafe(stats, inProgressCredits, rule), forecast: graduationForecast(stats, history, now, semester),
+        level, items, history, stats, rule, warned, dismissal, inProgressCredits, gpaCredits,
+        safe: last?.exempt ? null : gpaToStaySafe(stats, gpaCredits, rule), forecast: graduationForecast(stats, history, now, semester),
     };
 }
 

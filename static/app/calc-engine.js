@@ -41,14 +41,18 @@ export const PERIODS = {
     15: ['21:40', '22:30'],
 };
 
+/** Năm vào trường, đọc được cả "2024", "K24", "Khóa 2024–2028" và "24SPT1". Không chắc thì trả null. */
+export function cohortYear(cohort) {
+    const text = String(cohort || '');
+    const full = text.match(/(?<!\d)20\d{2}(?!\d)/);
+    if (full) return Number(full[0]);
+    const short = text.match(/(?<!\d)\d{2}(?!\d)/);
+    return short && Number(short[0]) >= 10 && Number(short[0]) < 40 ? 2000 + Number(short[0]) : null;
+}
+
 export function ruleForCohort(cohort) {
-    const digits = String(cohort || '').replace(/\D/g, '');
-    if (digits.length >= 4) {
-        const y = parseInt(digits.slice(0, 4), 10);
-        if (y <= 2020) return 'qd1473';
-        if (y >= 2025) return 'qd2025';
-    }
-    return 'qd1586';
+    const y = cohortYear(cohort);
+    return !y ? 'qd1586' : y <= 2020 ? 'qd1473' : y >= 2025 ? 'qd2025' : 'qd1586';
 }
 
 export function ruleLabel(rule) {
@@ -108,10 +112,8 @@ export function graduationRank(gpa) {
 }
 
 export function downgradeRank(rank) {
-    const order = ['Xuất sắc', 'Giỏi', 'Khá', 'Trung bình'];
-    const i = order.indexOf(rank);
-    if (i >= 0 && i < order.length - 1) return order[i + 1];
-    return rank;
+    // Chỉ hạng Xuất sắc và Giỏi bị hạ (QĐ 1586 Điều 13 khoản 4), hạng Khá giữ nguyên.
+    return { 'Xuất sắc': 'Giỏi', 'Giỏi': 'Khá' }[rank] || rank;
 }
 
 export function resolvePoints(course, rule = 'qd1586', useSim = false) {
@@ -136,6 +138,44 @@ export function courseKey(c) {
     const code = String(c.courseCode || '').trim().toLowerCase();
     const name = String(c.courseName || '').trim().toLowerCase().replace(/\s+/g, ' ');
     return code || name || c.recordId;
+}
+
+/**
+ * Trả hàm cho biết hai dòng có phải cùng một môn không, xét trên cả bảng điểm.
+ * Lần học trước thiếu mã, hoặc Trường đổi mã giữa hai kỳ, thì vẫn là một môn học lại.
+ * Hai mã khác nhau học cùng một kỳ thì là hai môn, dù trùng tên.
+ */
+export function courseKeys(courses = []) {
+    const code = (c) => String(c.courseCode || '').trim().toLowerCase();
+    // Bỏ dấu khi so tên: ảnh quét hay rơi mất dấu.
+    const name = (c) => String(c.courseName || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').trim().replace(/\s+/g, ' ');
+    const term = (c) => c.semesterId || `${c.academicYear || ''}__hk${c.semesterType || ''}`;
+    const byName = new Map();
+    for (const c of courses) {
+        if (!name(c)) continue;
+        if (!byName.has(name(c))) byName.set(name(c), new Map());
+        const codes = byName.get(name(c));
+        if (code(c)) codes.set(code(c), (codes.get(code(c)) || new Set()).add(term(c)));
+    }
+    const parent = new Map();
+    const root = (k) => { while (parent.has(k)) k = parent.get(k); return k; };
+    const nameKey = new Map();
+    for (const n of [...byName.keys()].sort()) {
+        const codes = byName.get(n);
+        const list = [...codes.keys()].sort();
+        const terms = list.flatMap((k) => [...codes.get(k)]);
+        if (!list.length || new Set(terms).size < terms.length) continue;
+        nameKey.set(n, list[0]);
+        for (const k of list.slice(1)) if (root(k) !== root(list[0])) parent.set(root(k), root(list[0]));
+    }
+    return (c) => root(code(c) || nameKey.get(name(c)) || name(c) || c.recordId);
+}
+
+/** Môn chỉ xét đạt hay không: P, hoặc từ 5,0 trên thang 10 (QĐ 1586 Điều 8 khoản 3b). */
+export function passOnlyPassed(c, letter) {
+    if (letter === 'P') return true;
+    if (c.score10 !== null && c.score10 !== undefined && c.score10 !== '') return roundHalfUp1(c.score10) >= 5;
+    return Boolean(letter) && letter !== 'F';
 }
 
 const CONDITION = /(giao duc the chat|\bgdtc\b|giao duc quoc phong|\bgdqp)/;
@@ -167,6 +207,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
         .map((c, idx) => ({ c, idx, order: termOrder(c.semesterId, c), attempt: Number(c.attemptNumber) || 1 }))
         .sort((a, b) => a.order - b.order || a.attempt - b.attempt || a.idx - b.idx);
 
+    const keyOf = courseKeys(courses);
     const seen = new Map();
     const bySemester = new Map();
     let completedCount = 0;
@@ -210,13 +251,13 @@ export function calculateAcademicStats(courses = [], options = {}) {
             semBucket.quality += credits * res.pointsScaled;
             semBucket.credits += credits;
         }
-        if (res.letter === 'F') {
+        if (passOnly ? !passOnlyPassed(c, res.letter) : res.letter === 'F') {
             semBucket.failedCredits += credits;
         } else {
             semBucket.passedCredits += credits;
         }
 
-        const key = courseKey(c);
+        const key = keyOf(c);
         if (!seen.has(key)) seen.set(key, []);
         seen.get(key).push({ credits, res, passOnly, order: entry.order, attempt: entry.attempt, course: c });
     }
@@ -235,10 +276,14 @@ export function calculateAcademicStats(courses = [], options = {}) {
         const graded = attempts.filter((a) => !a.passOnly && a.res.pointsScaled !== null);
         const pOnly = attempts.filter((a) => a.passOnly);
         if (pOnly.length) {
-            const last = pOnly[pOnly.length - 1];
-            if (last.res.letter === 'P' || (last.res.letter && last.res.letter !== 'F')) {
-                if (!isConditionCourse(last.course.courseName)) passOnlyCredits += last.credits;
+            // Đạt một lần là xong, lần sau không làm mất kết quả đã đạt.
+            const done = pOnly.filter((a) => passOnlyPassed(a.course, a.res.letter)).pop();
+            if (done) {
+                if (!isConditionCourse(done.course.courseName)) passOnlyCredits += done.credits;
                 completedCount += 1;
+            } else if (!graded.length) {
+                debtCredits += pOnly[pOnly.length - 1].credits;
+                failedCount += 1;
             }
         }
         if (!graded.length) continue;
@@ -290,7 +335,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
         const gpa = s.credits > 0 ? roundHalfUp2(s.quality / s.credits) : null;
         for (const row of s.courses) {
             if (row.passOnly || ['P', 'I', 'X', 'R'].includes(row._resolvedLetter) || row._pointsScaled === null) continue;
-            const k = courseKey(row);
+            const k = keyOf(row);
             if (!runningSeen.has(k)) runningSeen.set(k, []);
             runningSeen.get(k).push({ credits: Number(row.credits) || 0, letter: row._resolvedLetter, pts: row._pointsScaled });
         }
@@ -316,6 +361,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
             academicYear: s.academicYear,
             semesterType: s.semesterType,
             gpa,
+            quality: s.quality,
             cumulativeCpa: cum,
             cumulativeCredits: rc,
             pendingCredits: pending.get(s.semesterId) || 0,
@@ -455,7 +501,8 @@ export function detectConflicts(classes = []) {
     return conflicts;
 }
 
-export function detectExamConflictsWithTimetable(exams = [], classes = [], weekStartDate = '') {
+/** `meetingsOn(iso)` trả các buổi học thật của một ngày (đã tính nghỉ và dời); không có thì so theo thứ và tuần. */
+export function detectExamConflictsWithTimetable(exams = [], classes = [], weekStartDate = '', meetingsOn = null) {
     const map = {};
     if (!exams.length) return map;
     for (let i = 0; i < exams.length; i++) {
@@ -486,9 +533,9 @@ export function detectExamConflictsWithTimetable(exams = [], classes = [], weekS
                 weekNum = Math.floor((d - startD) / (7 * 86400000)) + 1;
             }
         }
-        for (const cl of classes) {
-            if (Number(cl.weekday) !== vnDay) continue;
-            if (weekNum !== null && Array.isArray(cl.studyWeeks) && cl.studyWeeks.length && !cl.studyWeeks.includes(weekNum)) continue;
+        for (const cl of meetingsOn ? meetingsOn(ex.examDate) : classes) {
+            if (!meetingsOn && Number(cl.weekday) !== vnDay) continue;
+            if (!meetingsOn && weekNum !== null && Array.isArray(cl.studyWeeks) && cl.studyWeeks.length && !cl.studyWeeks.includes(weekNum)) continue;
             const cStart = toMinutes(cl.startTime);
             const cEnd = toMinutes(cl.endTime);
             if (cStart === null || cEnd === null) continue;

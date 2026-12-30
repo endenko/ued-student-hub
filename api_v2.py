@@ -62,15 +62,10 @@ def _attach_cid(resp, cid: str, is_new: bool):
 def _rule_for_cohort(cohort: str | None, explicit_rule: str | None) -> str:
     if explicit_rule in ("qd1473", "qd1586", "qd2025", "tt08"):
         return "qd1586" if explicit_rule == "tt08" else explicit_rule
-    if cohort:
-        digits = "".join(ch for ch in str(cohort) if ch.isdigit())
-        if len(digits) >= 4:
-            yr = int(digits[:4])
-            if yr <= 2020:
-                return "qd1473"
-            if yr >= 2025:
-                return "qd2025"
-    return "qd1586"
+    yr = regulations.cohort_year(cohort)
+    if not yr:
+        return "qd1586"
+    return "qd1473" if yr <= 2020 else "qd2025" if yr >= 2025 else "qd1586"
 
 
 def _term_id(course: dict) -> str:
@@ -436,10 +431,7 @@ def academic_roadmap():
 
 def _credit_limits(cohort: str) -> dict:
     """Registration limits per term. Sources: docs/quy-che-nguon.md, QĐ 1586 Điều 6 khoản 5 and QĐ 1498."""
-    digits = re.sub(r"\D", "", str(cohort or ""))
-    year = int(digits) if digits else 2024
-    if year < 100:
-        year += 2000
+    year = regulations.cohort_year(cohort) or 2024
     if year >= 2025:
         return {"min": 8, "max": 20, "summer": None, "source": "Quyết định 1498/QĐ-ĐHSP",
                 "note": "Chương trình 11 học kỳ chỉ được đăng ký 7 đến 18 tín chỉ."}
@@ -494,24 +486,24 @@ def academic_planner_recommend():
     latest_by_key = {}
     total_gpa_credits = 0.0
     completed_credits = 0
+    key_of = regulations.course_keys(raw_courses)
 
     for c in raw_courses:
         if c.get("in_progress") or c.get("courseStatus") == "in_progress":
             continue
-        code = str(c.get("ma_hp") or "").strip().lower()
-        name = str(c.get("ten_mon") or "").strip()
-        key = code or name.lower()
+        key = key_of(c)
         if not key:
             continue
         cr = int(c.get("tin_chi") or 0)
         letter = str(c.get("diem_he_4") or "").strip().upper()
-        if roadmap.course_passed(c):
+        if roadmap.course_passed(c) and key not in passed_keys:  # học cải thiện không cộng thêm tín chỉ
             passed_keys.add(key)
-            completed_credits += cr
-        if letter in letter_pts and cr > 0:
-            total_gpa_credits += cr
+            if not regulations.is_condition(c.get("ten_mon")):
+                completed_credits += cr
+                total_gpa_credits += cr if not c.get("pass_only") and letter != "P" else 0
         prev = latest_by_key.get(key)
-        if prev is None or (int(c.get("lan") or 1) >= int(prev.get("lan") or 1)):
+        best = lambda x: letter_pts.get(str((x or {}).get("diem_he_4") or "").strip().upper(), 0)
+        if prev is None or best(c) >= best(prev):
             latest_by_key[key] = c
 
     retake_failed = []
@@ -532,7 +524,7 @@ def academic_planner_recommend():
                 "tag": "Học lại",
                 "reason": "Môn chưa đạt (F) — cần đăng ký học lại sớm để không chậm tiến độ tốt nghiệp.",
             })
-        elif key in passed_keys and letter in ("D", "D+", "C"):
+        elif key in passed_keys and not c.get("pass_only") and letter in (("D",) if rule == "qd1473" else ("D", "D+", "C")):
             gp = letter_pts.get(letter, 1.0)
             cpa_gain = round(((4.0 - gp) * cr) / denom, 3)
             gpa_boost_candidates.append({

@@ -3,6 +3,9 @@
  * Kế hoạch nằm trên máy (IndexedDB `credit_plans`) và tự lưu sau mỗi thay đổi.
  */
 import { ensureSemesterExists, getAll, getById, getCurrentSemester, getProfile, putItem, uid } from '../db.js';
+import { calculateAcademicStats, ruleForCohort } from '../calc-engine.js';
+import { officialList } from '../hub/grade-insights.js';
+import { newCredits, owedCourses } from '../hub/risk-engine.js';
 import { creditLimits, loadLevel, matchProgram, nextTerm, termNumber } from '../hub/study-path.js';
 import { openModal, closeModal, confirmDialog, esc, icon, renderIcons, semesterShortLabel, toast } from '../ui.js';
 
@@ -49,14 +52,14 @@ export async function renderCreditPlanner(container, navigate) {
 
     function offlineAdvice() {
         const rec = (c, priority, tag, reason) => ({ ma_hp: c.courseCode || '', ten_mon: c.courseName, tin_chi: Number(c.credits) || 3, priority, tag, reason });
-        const letter = (c) => String(c.letterGrade || '').toUpperCase();
-        const failed = courses.filter((c) => c.courseStatus === 'failed' || letter(c) === 'F').map((c) => rec(c, 1, 'Học lại', 'Môn chưa đạt, cần học lại.'));
+        const stats = calculateAcademicStats(courses, { cohort: profile?.cohort, programCredits: profile?.programCredits });
+        const failed = owedCourses(courses, stats.rule).filter((x) => !x.studying).map(({ list }) => rec(list[0], 1, 'Học lại', 'Môn chưa đạt, cần học lại.'));
         state.recs = {
             retake_failed: failed, overdue_required: [], upcoming_required: [], electives_needed: [],
-            gpa_boost_candidates: courses.filter((c) => ['D', 'D+', 'C'].includes(letter(c))).map((c) => rec(c, 4, 'Cải thiện', `Điểm hiện tại ${c.letterGrade}, có thể học cải thiện.`)),
+            gpa_boost_candidates: officialList(courses, { cohort: profile?.cohort }).filter((o) => (stats.rule === 'qd1473' ? ['D'] : ['D', 'D+', 'C']).includes(o.letter) && !o.studying).map((o) => rec(o.course, 4, 'Cải thiện', `Điểm hiện tại ${o.letter}, có thể học cải thiện.`)),
         };
         state.summary = {
-            completed_credits: courses.filter((c) => c.courseStatus === 'completed').reduce((s, c) => s + (Number(c.credits) || 0), 0),
+            completed_credits: stats.accumulatedCredits,
             failed_count: failed.length, overdue_count: 0, elective_remaining_credits: 0,
         };
     }
@@ -142,7 +145,7 @@ export async function renderCreditPlanner(container, navigate) {
 
     function paint() {
         const sum = state.summary || {};
-        const studying = courses.filter((c) => c.courseStatus === 'in_progress' && (!curSem || c.semesterId === curSem.semesterId)).reduce((n, c) => n + (Number(c.credits) || 0), 0);
+        const studying = newCredits(courses.filter((c) => c.courseStatus !== 'in_progress' || !curSem || c.semesterId === curSem.semesterId), ruleForCohort(profile?.cohort));
         const need = Math.max(0, (Number(profile?.programCredits) || 130) - (sum.completed_credits || 0) - studying);
         const last = state.semesters[state.semesters.length - 1];
         const top = Math.max(limits.max, ...state.semesters.map((s) => s.credits || 0));

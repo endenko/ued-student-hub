@@ -41,12 +41,64 @@ export function meetsInWeek(cl, week, totalWeeks = 16) {
 
 const semClasses = (classes, sem) => (sem ? classes.filter((c) => c.semesterId === sem.semesterId) : []);
 
-export function classesOn(date, classes, sem) {
+/** Kỳ nghỉ của học kỳ trùm lên ngày này, ví dụ nghỉ lễ. */
+export const dayOff = (iso, sem) => (sem?.daysOff || []).find((x) => iso >= x.from && iso <= (x.to || x.from)) || null;
+
+/** Buổi theo thời khóa biểu gốc của một ngày, chưa tính nghỉ và dời. */
+function planned(date, classes, sem) {
     if (!sem?.weekStartDate || addDays(date, 0) < fromIso(sem.weekStartDate)) return [];
     const week = currentWeekNumber(sem.weekStartDate, date);
-    return semClasses(classes, sem)
-        .filter((c) => Number(c.weekday) === vnDayFromDate(date) && meetsInWeek(c, week, Number(sem.totalWeeks) || 16))
-        .sort((a, b) => (toMinutes(a.startTime) || 0) - (toMinutes(b.startTime) || 0));
+    return semClasses(classes, sem).filter((c) => Number(c.weekday) === vnDayFromDate(date) && meetsInWeek(c, week, Number(sem.totalWeeks) || 16));
+}
+const byStart = (a, b) => (toMinutes(a.startTime) || 0) - (toMinutes(b.startTime) || 0);
+const changeOf = (c, iso) => (c.changes || []).find((x) => x.date === iso);
+
+/**
+ * Buổi học thật của một ngày: bỏ buổi được báo nghỉ hoặc rơi vào ngày nghỉ, thêm buổi dời tới.
+ * Buổi dời hoặc đổi phòng mang `change` là lần thay đổi, `date` trong đó là ngày học gốc.
+ */
+export function classesOn(date, classes, sem) {
+    const iso = localIso(date);
+    const off = dayOff(iso, sem);
+    const regular = off ? [] : planned(date, classes, sem).filter((c) => !changeOf(c, iso));
+    const moved = semClasses(classes, sem).flatMap((c) => (c.changes || []).filter((x) => x.kind === 'moved' && x.toDate === iso)
+        .map((x) => ({ ...c, weekday: vnDayFromDate(date), startTime: x.start || c.startTime, endTime: x.end || c.endTime, classroom: x.room || c.classroom, change: x })));
+    return [...regular, ...moved].sort(byStart);
+}
+
+/** Buổi đáng lẽ có trong ngày nhưng được nghỉ hoặc đã dời đi: để hiện lý do thay vì biến mất không rõ. */
+export function skippedOn(date, classes, sem) {
+    const iso = localIso(date);
+    const off = dayOff(iso, sem);
+    return planned(date, classes, sem).map((c) => ({ c, change: changeOf(c, iso) }))
+        .filter(({ change }) => (change ? change.kind !== 'moved' || change.toDate !== iso : off))
+        .map(({ c, change }) => ({ ...c, skipped: change?.kind === 'moved' ? { kind: 'moved', toDate: change.toDate, start: change.start || c.startTime } : { kind: 'off', label: change?.note || off?.label || '' } }))
+        .sort(byStart);
+}
+
+/** Mọi buổi học của học kỳ, từng ngày một: [{ ...lớp, date }]. */
+export function allMeetings(classes, sem) {
+    const start = fromIso(sem?.weekStartDate);
+    if (!start) return [];
+    const mine = semClasses(classes, sem);
+    if (!mine.length) return [];
+    const dates = mine.flatMap((c) => (c.changes || []).map((x) => x.toDate || '')).filter(Boolean);
+    const last = [localIso(addDays(start, lastClassWeek(classes, sem) * 7 - 1)), ...dates].sort().pop();
+    const out = [];
+    for (let i = 0; i < 400; i += 1) {
+        const date = addDays(start, i);
+        const iso = localIso(date);
+        if (iso > last) break;
+        classesOn(date, mine, sem).forEach((c) => out.push({ ...c, date: iso }));
+    }
+    return out;
+}
+
+/** Số buổi chưa học xong tính từ lúc này. */
+export function meetingsLeft(classes, sem, now = new Date()) {
+    const today = localIso(now);
+    const min = now.getHours() * 60 + now.getMinutes();
+    return allMeetings(classes, sem).filter((c) => c.date > today || (c.date === today && (toMinutes(c.endTime) ?? 1440) > min)).length;
 }
 
 /** Buổi đang học hoặc buổi kế tiếp, tìm trong 26 tuần tới. */
@@ -66,6 +118,14 @@ export function nextClass(classes, sem, now = new Date()) {
 /** Tuần cuối cùng còn buổi học của học kỳ, 0 nếu chưa có thời khóa biểu. */
 export function lastClassWeek(classes, sem) {
     return Math.max(0, ...semClasses(classes, sem).flatMap((c) => (c.studyWeeks?.length ? c.studyWeeks.map(Number) : [Number(sem?.totalWeeks) || 16])));
+}
+
+/** "học bù cho 1/1" hoặc "đổi phòng". */
+export function changeNote(c) {
+    const x = c.change;
+    if (!x) return '';
+    const what = x.toDate !== x.date ? `học bù cho ${Number(x.date.slice(8))}/${Number(x.date.slice(5, 7))}` : x.room && !x.start ? 'đổi phòng' : 'đổi giờ';
+    return [what, x.note].filter(Boolean).join(', ');
 }
 
 export const examDone = (e) => ['completed', 'absent'].includes(e.status);
@@ -95,7 +155,7 @@ export function buildAgenda({ classes = [], exams = [], reminders = [], sem = nu
         const items = [
             ...classesOn(addDays(now, i), classes, sem).map((c) => ({
                 kind: 'class', id: c.timetableId, date, time: c.startTime || '', end: c.endTime || '', title: c.courseName,
-                place: c.classroom || '', note: c.lecturer || c.classType || '', raw: c, past: i === 0 && (toMinutes(c.endTime) ?? 1440) <= nowMin,
+                place: c.classroom || '', note: c.change ? changeNote(c) : c.lecturer || c.classType || '', raw: c, past: i === 0 && (toMinutes(c.endTime) ?? 1440) <= nowMin,
             })),
             ...open.filter((x) => x.date === date),
         ].sort(byTime);

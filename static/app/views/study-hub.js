@@ -9,7 +9,9 @@
 import { deleteItem, getAll, getCurrentSemester, putItem, uid } from '../db.js';
 import { renderReview } from '../hub/review-plan.js';
 import { dueOf, isDue, review } from '../hub/srs.js';
-import { vnDate } from '../hub/agenda.js';
+import { localIso, vnDate } from '../hub/agenda.js';
+import { attendanceOf, lastMeeting, periodsOf } from '../hub/attendance.js';
+import { courseKey, semesterCourses } from '../hub/courses.js';
 import { formatVnNumber } from '../calc-engine.js';
 import { confirmDialog, esc, icon, renderIcons, semesterShortLabel, setFocusLock, toast } from '../ui.js';
 
@@ -191,8 +193,11 @@ function formatVnd(n) {
     return `${Math.round(Number(n) || 0).toLocaleString('vi-VN')} đ`;
 }
 
+/** Ngày học theo giờ máy: `completedAt` lưu theo giờ quốc tế nên cắt chuỗi sẽ lệch một ngày trước 7 giờ sáng. */
+const dayOf = (s) => (s.completedAt ? localIso(new Date(s.completedAt)) : '');
+
 function computeStreak(sessions) {
-    const days = new Set(sessions.map((s) => String(s.completedAt || '').slice(0, 10)).filter(Boolean));
+    const days = new Set(sessions.map(dayOf).filter(Boolean));
     if (!days.size) return 0;
     let streak = 0;
     let cursor = todayIso();
@@ -292,24 +297,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
     async function discoverSemesterCourses(semId) {
         const [classes, courses] = await Promise.all([getAll('timetables'), getAll('student_courses')]);
-        const map = new Map();
-        const add = (code, name, credits) => {
-            const key = (code || name || '').trim().toLowerCase();
-            if (!key) return;
-            if (!map.has(key)) {
-                map.set(key, {
-                    courseKey: key,
-                    courseCode: code || '',
-                    courseName: name || code || 'Học phần',
-                    credits: Number(credits) || 3,
-                });
-            } else if (credits && map.get(key).credits === 3) {
-                map.get(key).credits = Number(credits);
-            }
-        };
-        classes.filter((c) => !semId || c.semesterId === semId).forEach((c) => add(c.courseCode, c.courseName, 3));
-        courses.filter((c) => !semId || c.semesterId === semId || c.courseStatus === 'in_progress').forEach((c) => add(c.courseCode, c.courseName, c.credits));
-        return Array.from(map.values());
+        return semesterCourses(classes, courses, semId).map((c) => ({ courseKey: c.key, courseCode: c.code, courseName: c.name, credits: c.credits || 3 }));
     }
 
     async function logStudySession(durationMin, labelOverride = '') {
@@ -360,8 +348,10 @@ export async function renderStudyHub(container, navigate, params = {}) {
             startAmbient(timerState.ambientMode, timerState.ambientVol);
         }
         acquireWakeLock();
+        // Đếm theo giờ thật: tắt màn hình thì trình duyệt ngưng nhịp, mở lại vẫn đúng.
+        const endsAt = Date.now() + timerState.remainingSec * 1000;
         timerState.intervalId = setInterval(async () => {
-            timerState.remainingSec -= 1;
+            timerState.remainingSec = Math.ceil((endsAt - Date.now()) / 1000);
             if (timerState.remainingSec <= 0) {
                 const finishedPhase = timerState.phase;
                 clearTicker(true);
@@ -394,7 +384,8 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
     async function paint() {
         const sem = semesters.find((s) => s.semesterId === state.semesterId) || curSem;
-        const [sessions, attLogs, courses, flashcards] = await Promise.all([
+        const [classes, sessions, attLogs, courses, flashcards] = await Promise.all([
+            getAll('timetables'),
             getAll('study_sessions'),
             getAll('attendance_logs'),
             getAll('student_courses'),
@@ -404,7 +395,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
         const today = todayIso();
         const todayMins = sessions
-            .filter((s) => String(s.completedAt || '').slice(0, 10) === today)
+            .filter((s) => dayOf(s) === today)
             .reduce((acc, s) => acc + (Number(s.durationMin) || 0), 0);
         const streak = computeStreak(sessions);
 
@@ -452,7 +443,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
             const total = Math.max(1, currentPhaseTotalMin() * 60);
             const frac = Math.max(0, Math.min(1, timerState.remainingSec / total));
             const sortedSessions = [...sessions].sort((a, b) => String(b.completedAt || '').localeCompare(String(a.completedAt || '')));
-            const todayCycles = sessions.filter((s) => String(s.completedAt || '').slice(0, 10) === today).length;
+            const todayCycles = sessions.filter((s) => dayOf(s) === today).length;
             const goalPct = Math.min(100, Math.round((todayCycles / Math.max(1, timerState.dailyGoalCycles)) * 100));
             const bySubject = new Map();
             sortedSessions.forEach((s) => {
@@ -723,6 +714,10 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
             // Merge discovered courses + any manually added attendance records
             const rows = [...semCourses];
+            const attSem = semesters.find((s) => s.semesterId === state.semesterId) || curSem;
+            const mine = (c) => classes.filter((t) => t.semesterId === attSem?.semesterId && (courseKey(t) === c.courseKey || (t.courseName || '').trim().toLowerCase() === String(c.courseName || '').trim().toLowerCase()));
+            const meetOf = (c) => lastMeeting(mine(c), attSem);
+            const eachOf = (c) => periodsOf(mine(c)[0]) || 3;
             logMap.forEach((l) => {
                 if (!rows.some((r) => r.courseKey === l.courseKey)) {
                     rows.push({ courseKey: l.courseKey, courseCode: l.courseCode, courseName: l.courseName, credits: l.credits || 3 });
@@ -747,15 +742,15 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         ${rows.map((c) => {
                             const existing = logMap.get(c.courseKey);
                             const credits = existing?.credits || c.credits || 3;
-                            const totalPeriods = existing?.totalPeriods || credits * 15;
-                            const maxAllowed = Math.max(1, Math.floor(totalPeriods * 0.2));
+                            const { total: totalPeriods, max: maxAllowed, used: absentPeriods, ratio, state: level } = attendanceOf(existing, credits);
                             const absences = Array.isArray(existing?.absences) ? existing.absences : [];
-                            const absentPeriods = absences.reduce((acc, a) => acc + (Number(a.periods) || 0), 0);
-                            const ratio = absentPeriods / maxAllowed;
                             const pct = Math.min(100, Math.round(ratio * 100));
-                            const statusCls = ratio >= 0.85 ? 'danger' : (ratio >= 0.5 ? 'warn' : 'safe');
-                            const badgeCls = ratio >= 0.85 ? 'badge-red' : (ratio >= 0.5 ? 'badge-orange' : 'badge-green');
-                            const badgeText = absentPeriods > maxAllowed ? 'Vượt mức 20%, có thể bị cấm thi' : (ratio >= 0.85 ? 'Sát mức 20%' : (ratio >= 0.5 ? 'Cần chú ý' : 'An toàn'));
+                            const statusCls = level !== 'ok' ? 'danger' : (ratio >= 0.5 ? 'warn' : 'safe');
+                            const badgeCls = level !== 'ok' ? 'badge-red' : (ratio >= 0.5 ? 'badge-orange' : 'badge-green');
+                            const badgeText = absentPeriods > maxAllowed ? 'Vượt mức 20%, có thể bị cấm thi' : (level === 'near' ? 'Sát mức 20%' : (ratio >= 0.5 ? 'Cần chú ý' : 'An toàn'));
+                            const meet = meetOf(c);
+                            const each = meet?.count || eachOf(c);
+                            const again = meet && absences.some((a) => a.date === meet.date);
                             const expanded = state.expandedCourseKey === c.courseKey || state.expandedCourseKey === c.courseCode;
                             return `
                                 <div class="card att-card">
@@ -773,7 +768,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                                     <div class="att-meter"><div class="att-fill ${statusCls}" style="width:${pct}%;"></div></div>
                                     <div class="row-between" style="margin-top:10px;">
                                         <div class="row" style="gap:6px;">
-                                            <button class="btn btn-danger btn-sm" data-abs-quick="${esc(c.courseKey)}" data-cname="${esc(c.courseName)}" data-ccode="${esc(c.courseCode)}" data-cr="${credits}">${icon('plus')} Vắng 1 buổi (3 tiết)</button>
+                                            <button class="btn btn-danger btn-sm" data-abs-quick="${esc(c.courseKey)}" data-cname="${esc(c.courseName)}" data-ccode="${esc(c.courseCode)}" data-cr="${credits}" ${again ? 'disabled' : ''}>${icon('plus')} ${again ? `Đã ghi vắng ${esc(vnDate(meet.date).toLowerCase())}` : meet ? `Vắng ${esc(vnDate(meet.date).toLowerCase())} (${each} tiết)` : `Vắng 1 buổi (${each} tiết)`}</button>
                                             <button class="btn btn-outline btn-sm" data-abs-toggle="${esc(c.courseKey)}">${expanded ? 'Ẩn chi tiết' : `Chi tiết (${absences.length})`}</button>
                                         </div>
                                         ${absences.length ? `<button class="btn btn-outline btn-sm" data-abs-undo="${esc(c.courseKey)}">Hoàn tác</button>` : ''}
@@ -782,14 +777,14 @@ export async function renderStudyHub(container, navigate, params = {}) {
                                         <div class="stack" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);gap:8px;">
                                             <div class="row" style="gap:8px;align-items:end;">
                                                 <div class="field" style="width:120px;"><label>Tổng số tiết môn</label><input class="input tabular" type="number" min="5" max="150" data-total-p="${esc(c.courseKey)}" value="${totalPeriods}" /></div>
-                                                <div class="field" style="width:130px;"><label>Ngày vắng</label><input class="input tabular" type="date" id="absDate_${esc(c.courseKey)}" value="${todayIso()}" /></div>
-                                                <div class="field" style="width:86px;"><label>Số tiết</label><input class="input tabular" type="number" min="1" max="10" id="absPeriods_${esc(c.courseKey)}" value="2" /></div>
+                                                <div class="field" style="width:130px;"><label>Ngày vắng</label><input class="input tabular" type="date" id="absDate_${esc(c.courseKey)}" value="${meet?.date || todayIso()}" /></div>
+                                                <div class="field" style="width:86px;"><label>Số tiết</label><input class="input tabular" type="number" min="1" max="10" id="absPeriods_${esc(c.courseKey)}" value="${each}" /></div>
                                                 <div class="field" style="flex:1;min-width:120px;"><label>Lý do</label><input class="input" id="absNote_${esc(c.courseKey)}" placeholder="Ốm / công tác..." /></div>
                                                 <button class="btn btn-primary btn-sm" data-abs-add="${esc(c.courseKey)}" data-cname="${esc(c.courseName)}" data-ccode="${esc(c.courseCode)}" data-cr="${credits}">Lưu</button>
                                             </div>
                                             ${absences.map((a) => `
                                                 <div class="row-between xs" style="background:var(--muted);padding:6px 10px;border-radius:10px;">
-                                                    <span class="tabular"><strong>${esc(a.date)}</strong> · ${a.periods} tiết ${a.note ? `· ${esc(a.note)}` : ''}</span>
+                                                    <span class="tabular"><strong>${esc(vnDate(a.date))}</strong> · ${a.periods} tiết ${a.note ? `· ${esc(a.note)}` : ''}</span>
                                                     <button class="btn btn-outline btn-sm" style="padding:2px 8px;" data-abs-del="${esc(c.courseKey)}|${esc(a.id)}">Xóa</button>
                                                 </div>
                                             `).join('') || '<div class="xs muted">Chưa ghi nhận buổi vắng nào.</div>'}
@@ -837,10 +832,13 @@ export async function renderStudyHub(container, navigate, params = {}) {
             body.querySelectorAll('[data-abs-quick]').forEach((btn) => {
                 btn.onclick = async () => {
                     const key = btn.dataset.absQuick;
+                    const row = rows.find((r) => r.courseKey === key);
+                    const meet = meetOf(row);
+                    const periods = meet?.count || eachOf(row);
                     await upsertAttendance(key, { name: btn.dataset.cname, code: btn.dataset.ccode, cr: btn.dataset.cr }, (rec) => {
-                        rec.absences.push({ id: uid('ab'), date: todayIso(), periods: 3, excused: false, note: 'Nghỉ 1 buổi' });
+                        rec.absences.push({ id: uid('ab'), date: meet?.date || todayIso(), periods, excused: false, note: '' });
                     });
-                    toast('Đã ghi nhận vắng 3 tiết', 'info');
+                    toast(`Đã ghi vắng ${periods} tiết`, 'info');
                     paint();
                 };
             });
