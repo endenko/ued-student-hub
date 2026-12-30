@@ -7,6 +7,7 @@ import { deleteItem, getAll, getCurrentSemester, putItem, uid } from '../db.js';
 import { decodeUedRoom } from '../ued-campus.js';
 import { detectExamConflictsWithTimetable } from '../calc-engine.js';
 import { classesOn, daysUntil, examDone, fromIso, localIso, tightExams, vnDate } from '../hub/agenda.js';
+import { doneText, finishTask } from '../hub/tasks.js';
 import { exportIcsCalendar, googleCalendarLink } from '../backup.js';
 import {
     attachCourseAutocomplete, closeModal, confirmDialog, esc,
@@ -421,9 +422,7 @@ export async function renderExams(container, navigate, params = {}) {
             btn.onclick = async () => {
                 const rm = tasks.find((x) => x.reminderId === btn.dataset.doneRm);
                 if (!rm) return;
-                rm.isCompleted = true;
-                await putItem('reminders', rm);
-                toast('Đã đánh dấu hoàn thành!', 'success');
+                toast(doneText(rm, await finishTask(rm)), 'success');
                 paint();
             };
         });

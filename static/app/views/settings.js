@@ -81,7 +81,7 @@ export async function renderSettings(container, navigate, params = {}) {
                         <button type="button" class="btn btn-soft btn-sm" id="btnPin">Thêm</button>
                     </div>` : ''}
                     <div style="border-top:1px solid var(--border);padding-top:10px;" id="settingsThemePanel">
-                        ${renderThemeControlsHtml({ theme: settings?.theme, accentId: settings?.accentId, customColor: settings?.customColor })}
+                        ${renderThemeControlsHtml({ theme: settings?.theme, accentId: settings?.accentId, customColor: settings?.customColor, textSize: settings?.textSize })}
                     </div>
                 </section>
 
@@ -144,6 +144,7 @@ export async function renderSettings(container, navigate, params = {}) {
             settings.theme = next.theme;
             settings.accentId = next.accentId;
             settings.customColor = next.customColor;
+            settings.textSize = next.textSize;
             await putItem('app_settings', settings, true);
         });
     }

@@ -37,6 +37,11 @@ async function seed(base) {
         const sheet = await post('drl', who.token, { rubric: 'tt40', name, studentId: name === NAMES[0] ? 'SVPT10' : 'SVPT11', className: '24SPT1', term: 'Học kỳ 1 · 2026-2027', discipline: 0, scores: marks(0), evidence: ['Giấy chứng nhận hiến máu'] });
         await fetch(`${base}/api/hub/drl/${sheet.id}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Key': sheet.reviewKey }, body: JSON.stringify({ scores: marks(less), reviewer: 'Phạm Ngọc Linh', note: '' }) }).then(async (r) => { if (!r.ok) throw Error(await r.text()); });
     }
+    const old = await post('rolls', gv.token, { className: '24SPT1', title: 'Sinh hoạt lớp tháng 11', minutes: 10 });
+    for (const who of [an, ha]) await post('rolls/checkin', who.token, { code: old.code });
+    await post(`rolls/${old.id}`, gv.token, { close: true });
+    const roll = await post('rolls', gv.token, { className: '24SPT1', title: 'Sinh hoạt lớp tháng 12', minutes: 30 });
+    await post('rolls/checkin', ha.token, { code: roll.code });
     await post('tickets', an.token, { office: 'ctsv', question: 'Em xin giấy xác nhận vay vốn ở đâu ạ?' });
     await post('tickets', ha.token, { office: 'ctsv', question: 'Thẻ sinh viên của em bị mất thì làm lại thế nào ạ?' });
     await post('cv', an.token, { name: NAMES[0], studentId: 'SVPT10', items: [{ type: 'volunteer', title: 'Mùa hè xanh 2026', org: 'Đoàn Trường', role: 'Thành viên', date: '07/2026' }] });

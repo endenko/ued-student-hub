@@ -133,3 +133,13 @@ Hộp thông báo (`#inbox`): `static/app/hub/notify-plan.js` tính lịch báo 
 - Thử bằng `tests/browser_tools.js`.
 - `hub/lesson.js`: giáo án (kho `lesson_plans`, IndexedDB bản 8) theo Phụ lục IV Công văn 5512 hoặc Phụ lục 3 Công văn 2345, và đồng hồ tập giảng. Hướng dẫn năm học 2026-2027 của Bộ vẫn dẫn Công văn 5512, chưa thấy khung thay thế (tra ngày 30/12/2026).
 - `hub/week.js`: tổng kết tuần, chỉ đọc. Thử hai phần này bằng `tests/browser_teaching.js`.
+
+## Ghi nhanh, bài tập nhóm, điểm danh lớp (kt17)
+
+- `hub/quick-parse.js` tách câu tiếng Việt thành việc, lịch thi hoặc khoản chi, chạy trên máy, không gọi AI. Thêm cách nói mới thì thêm ca vào `tests/quick_check.mjs`.
+- Chia sẻ vào app: web dùng `share_target` và `sw.js` chặn POST `/chia-se` ngay trên máy; Android dùng `ACTION_SEND` qua `NativeBridge.takeUrl()`. Máy chủ không đọc nội dung chia sẻ.
+- `hub/tasks.js`: mọi nơi đánh dấu xong phải đi qua `finishTask`, vì việc lặp lại phải dời sang lần sau.
+- `hub/team-core.js`: nhóm nằm trong kho `teams` (IndexedDB bản 10) và trong liên kết `#team?d=`. Gộp theo từng việc, bản sửa sau thắng. Việc của mình chép sang `reminders` với mã `tm_<nhóm>_<việc>`.
+- `hub_rollcall.py`: mã 6 số tính từ khóa riêng của buổi và khung 40 giây, nhận cả mã ngay trước. Mỗi sinh viên một bản ghi `buổi:mã SV` nên không ghi trùng. Sai 10 lần thì phải nhờ giảng viên ghi tay. Giữ 365 ngày. Danh sách lớp chụp lại lúc mở buổi.
+- Cỡ chữ: `data-size` trên `<html>`, phóng bằng CSS `zoom`, lưu chung với giao diện.
+- Thử: `tests/test_hub_rollcall.py`, `tests/browser_quick.js`, `tests/team_check.mjs`.

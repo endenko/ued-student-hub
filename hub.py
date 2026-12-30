@@ -24,6 +24,7 @@ from hub_core import (OFFICES, RETENTION_DAYS, HubError, _body, _col, _digest, _
 from hub_conduct import RUBRIC_CAPS, read_discipline, read_scores
 import hub_advising  # noqa: F401  giờ tiếp sinh viên, việc cần làm, tra cứu, theo dõi giảng viên
 import hub_inbox  # noqa: F401  hộp thông báo
+import hub_rollcall  # noqa: F401  điểm danh sinh hoạt lớp
 import hub_people  # noqa: F401  đăng ký các đường dẫn của giảng viên và Nhà trường
 import student_directory
 from limits_config import per_student

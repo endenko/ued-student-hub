@@ -1,15 +1,15 @@
 /* UED Calculate Service Worker: mở app ngay từ bản lưu trên máy, tải bản mới ở nền, nhắc lịch.
  * Mỗi bản phát hành là một bộ tệp trọn vẹn: tăng số ở static/app/version.js và CACHE rồi chạy scripts/build_shell.py. */
-const VERSION = 'kt16';
-const CACHE = 'ued-calculate-static-v39';
+const VERSION = 'kt17';
+const CACHE = 'ued-calculate-static-v40';
 // Thiếu một tệp ở đây thì không cài bản mới, máy giữ nguyên bản cũ đang chạy được.
 const NEEDED = [
     '/',
-    '/static/css/ued-calculate.css?v=kt16',
-    '/static/css/portal.css?v=kt16',
+    '/static/css/ued-calculate.css?v=kt17',
+    '/static/css/portal.css?v=kt17',
     '/static/app/device.js',
     '/static/vendor/qrcode.js',
-    '/static/app/main.js?v=kt16',
+    '/static/app/main.js?v=kt17',
     '/static/app/db.js',
     '/static/app/ui.js',
     '/static/app/ued-campus.js',
@@ -50,6 +50,10 @@ const NEEDED = [
     '/static/app/hub/lesson.js',
     '/static/app/hub/week.js',
     '/static/app/hub/money.js',
+    '/static/app/hub/quick-parse.js',
+    '/static/app/hub/quick-add.js',
+    '/static/app/hub/team.js',
+    '/static/app/hub/rollcall.js',
     '/static/app/hub/inbox.js',
     '/static/app/hub/update.js',
     '/static/app/calc-engine.js',
@@ -68,6 +72,7 @@ const NEEDED = [
     '/static/app/scan-merge.js',
     '/static/app/scan.js',
     '/static/app/backup.js',
+    '/static/app/hub/tasks.js',
     '/static/app/hub/grade-insights.js',
     '/static/app/hub/knowledge.js',
     '/static/app/views/grade-forms.js',
@@ -86,6 +91,8 @@ const NEEDED = [
     '/static/app/hub/advising.js',
     '/static/app/hub/school-people.js',
     '/static/app/hub/busy.js',
+    '/static/app/hub/money-text.js',
+    '/static/app/hub/team-core.js',
     '/static/app/hub/holidays.js',
     '/static/app/hub/transcript-import.js',
 ];
@@ -239,9 +246,18 @@ async function savedFirst(request) {
 
 self.addEventListener('fetch', (event) => {
     const request = event.request;
-    if (request.method !== 'GET') return;
     const url = new URL(request.url);
     if (url.origin !== self.location.origin) return;
+    // Chữ được chia sẻ từ app khác chỉ đi từ máy sang trang Ghi nhanh, không gửi lên máy chủ.
+    if (request.method === 'POST' && url.pathname === '/chia-se') {
+        event.respondWith((async () => {
+            const form = await request.formData();
+            const parts = ['title', 'text', 'url'].map((k) => String(form.get(k) || '').trim()).filter((v, i, all) => v && all.findIndex((x) => x.includes(v)) === i);
+            return Response.redirect(`/#quick?text=${encodeURIComponent(parts.join('\n').slice(0, 4000))}`, 303);
+        })().catch(() => Response.redirect('/#quick', 303)));
+        return;
+    }
+    if (request.method !== 'GET') return;
 
     // Danh sách ngành và danh mục học phần nằm trong mã nguồn, chỉ đổi khi phát hành bản mới.
     if (url.pathname === '/api/programs' || (url.pathname === '/api/academic/courses' && !url.searchParams.has('q'))) {

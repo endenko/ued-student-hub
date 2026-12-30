@@ -21,7 +21,7 @@ os.environ.setdefault("RAPID_LIMIT_SIDE", "2600")
 import re
 from rapidfuzz import fuzz, process
 
-from flask import Flask, Response, render_template, request, jsonify, send_from_directory
+from flask import Flask, Response, redirect, render_template, request, jsonify, send_from_directory
 from werkzeug.utils import secure_filename
 
 import db
@@ -801,6 +801,12 @@ def service_worker():
     resp.headers['Service-Worker-Allowed'] = '/'
     resp.headers['Cache-Control'] = 'no-cache'
     return resp
+
+
+@app.route('/chia-se', methods=['GET', 'POST'])
+def shared_text():
+    # Máy đã cài app thì service worker nhận chữ được chia sẻ và không gửi lên đây. Máy chủ không đọc nội dung.
+    return redirect('/#quick', code=303)
 
 
 @app.route('/manifest.webmanifest')

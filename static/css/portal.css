@@ -273,3 +273,61 @@ body:has(#activeModal) .toast-stack { top: calc(12px + var(--safe-t)); bottom: a
 .nt-line .input { width: auto; min-width: 0; padding-inline: 10px; }
 .nt-line.two { flex-wrap: wrap; }
 [data-theme="dark"] .nt-line .input { color-scheme: dark; }
+
+/* Cỡ chữ người dùng chọn: phóng cả chữ lẫn nút trong trang và hộp thoại */
+[data-size="large"] { --zoom: 1.12; }
+[data-size="xlarge"] { --zoom: 1.25; }
+@media screen { :is([data-size="large"], [data-size="xlarge"]) { .view-container, .modal-sheet { zoom: var(--zoom); } .modal-sheet { max-height: calc(min(90vh, 100vh - var(--safe-t) - 12px) / var(--zoom)); } } }
+
+/* Ghi nhanh */
+.qk-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 6px 6px 6px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+.qk-bar > svg { flex: none; width: 19px; height: 19px; color: var(--accent-text); }
+.qk-bar .input { flex: 1; min-width: 0; border: 0; background: none; padding-inline: 2px; box-shadow: none; }
+.qk-bar:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-light); }
+.qk-try, .qk-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.qk-try[hidden] { display: none; }
+.qk-try > .small { width: 100%; }
+.qk-try .chip { white-space: normal; text-align: left; }
+.qk-try .chip input { accent-color: var(--blue); }
+.qk-card { display: grid; gap: 12px; }
+.qk-kinds > .btn-icon { margin-left: auto; }
+.qk-when { display: flex; align-items: center; gap: 7px; margin: 0; }
+.qk-when:empty { display: none; }
+.qk-when svg { flex: none; width: 16px; height: 16px; }
+.qk-open { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; }
+[data-theme="dark"] :is(.qk-card, .tm-form) .input { color-scheme: dark; }
+#qkDone:not(:empty) { margin-top: 14px; }
+
+/* Việc nhỏ trong một nhắc nhở */
+.exam-card:has(.tk-steps) { flex-wrap: wrap; }
+.tk-steps { flex-basis: 100%; display: grid; margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); }
+.tk-step { display: flex; align-items: center; gap: 10px; min-height: 38px; font-size: 14px; cursor: pointer; overflow-wrap: anywhere; }
+.tk-step input, .tm-check input { flex: none; width: 19px; height: 19px; accent-color: var(--blue); }
+.tk-step.done span { color: var(--text-2); text-decoration: line-through; }
+
+/* Bài tập nhóm */
+.tm-bar { display: block; height: 7px; margin: 8px 0; border-radius: 4px; background: var(--muted); overflow: hidden; }
+.tm-bar i { display: block; height: 100%; border-radius: 4px; background: var(--green); }
+.hero-blue .tm-bar { background: rgba(255, 255, 255, .25); }
+.hero-blue .tm-bar i { background: var(--yellow); }
+.tm-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 12px; }
+.tm-task { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.tm-task:last-child { border-bottom: 0; }
+.tm-check { display: grid; place-items: center; width: 38px; height: 38px; flex: none; cursor: pointer; }
+.tm-main { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.tm-main strong { font-weight: 600; }
+.tm-task.done .tm-main strong { color: var(--text-2); text-decoration: line-through; }
+.tm-late { color: var(--red-text); font-weight: 600; }
+@media (max-width: 720px) { .tm-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .tm-form > :is(:first-child, .btn) { grid-column: 1 / -1; } }
+
+/* Điểm danh lớp */
+.rc-done { display: flex; align-items: center; gap: 12px; }
+.rc-done > svg { flex: none; width: 30px; height: 30px; color: var(--green-text); }
+.rc-input { height: 64px; font-size: 30px; font-weight: 700; letter-spacing: .08em; text-align: center; }
+.rc-stage { display: grid; justify-items: center; align-content: start; gap: 10px; text-align: center; }
+.rc-code { font-size: clamp(52px, 9vw, 104px); font-weight: 800; line-height: 1.1; letter-spacing: .02em; color: var(--accent-text); white-space: nowrap; }
+.rc-left { width: 100%; max-width: 380px; height: 6px; border-radius: 3px; background: var(--muted); overflow: hidden; }
+.rc-left i { display: block; height: 100%; background: var(--blue); }
+.rc-count { margin: 4px 0; font-size: 17px; }
+.rc-count b { font-size: 26px; }
+#rcRows { max-height: 560px; overflow-y: auto; }

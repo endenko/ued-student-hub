@@ -6,9 +6,10 @@ import { bulkForm, lateTasks, planBlock, printCase, slotsTab, templateField, wir
 import { hubApi } from './data.js';
 import { bandOf, DISCIPLINES, RUBRICS, rubricItems, scoreForm } from './drl-rubric.js';
 import { barRows, card, empty, errorCard, kpi, LEVELS, levelBadge, levelRows, meetingLine, meetingLive, noticeLine, SHEET, sheetBadge, thread, untilField, whenVn } from './portal-ui.js';
+import { rollTab } from './rollcall.js';
 import { getSession } from './session.js';
 
-const TABS = [['home', 'Tổng quan'], ['class', 'Sinh viên'], ['cases', 'Tư vấn'], ['slots', 'Giờ tiếp'], ['conduct', 'Rèn luyện'], ['notices', 'Thông báo']];
+const TABS = [['home', 'Tổng quan'], ['class', 'Sinh viên'], ['cases', 'Tư vấn'], ['slots', 'Giờ tiếp'], ['rollcall', 'Điểm danh'], ['conduct', 'Rèn luyện'], ['notices', 'Thông báo']];
 
 export async function renderAdvisor(root, navigate, params = {}) {
     const session = getSession();
@@ -24,11 +25,11 @@ export async function renderAdvisor(root, navigate, params = {}) {
     const cutoff = Date.now() - data.contactDays * 864e5;
     const contacted = (s) => Boolean(s.contactedAt) && Date.parse(s.contactedAt) > cutoff;
     const waiting = data.cases.filter((c) => c.status === 'open' && c.waiting === 'lecturer');
-    root.innerHTML = `<div class="pt-head"><div><h1>${{ home: `Chào ${esc(session.account.name)}`, class: 'Sinh viên của tôi', cases: 'Tư vấn và hỗ trợ', slots: 'Giờ tiếp sinh viên', conduct: 'Phiếu rèn luyện', notices: 'Thông báo cho lớp' }[tab]}</h1><p class="muted">${data.classes.length ? `Phụ trách ${data.classes.map(esc).join(', ')}` : 'Bạn chưa được phân lớp. Hãy nhờ quản trị Nhà trường phân lớp.'}</p></div>
+    root.innerHTML = `<div class="pt-head"><div><h1>${{ home: `Chào ${esc(session.account.name)}`, class: 'Sinh viên của tôi', cases: 'Tư vấn và hỗ trợ', slots: 'Giờ tiếp sinh viên', rollcall: 'Điểm danh sinh hoạt lớp', conduct: 'Phiếu rèn luyện', notices: 'Thông báo cho lớp' }[tab]}</h1><p class="muted">${data.classes.length ? `Phụ trách ${data.classes.map(esc).join(', ')}` : 'Bạn chưa được phân lớp. Hãy nhờ quản trị Nhà trường phân lớp.'}</p></div>
         <button class="btn btn-primary" id="newCase" ${data.students.length ? '' : 'disabled'}>${icon('message-square-plus')} Mở tư vấn</button></div><div id="ptBody"></div>`;
     const body = root.querySelector('#ptBody');
     root.querySelector('#newCase').onclick = () => openCaseForm();
-    ({ home, class: classTab, cases: casesTab, slots: () => slotsTab(body, go), conduct: conductTab, notices: noticesTab })[tab]();
+    ({ home, class: classTab, cases: casesTab, slots: () => slotsTab(body, go), rollcall: () => rollTab(body, go, data, params), conduct: conductTab, notices: noticesTab })[tab]();
     renderIcons(root);
 
     function home() {

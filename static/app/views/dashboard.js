@@ -185,13 +185,14 @@ export async function renderDashboard(container, navigate) {
         `}
 
         <section style="margin-bottom:18px;">
+            <form class="qk-bar" id="qkBar">${icon('zap')}<input class="input" name="text" maxlength="300" enterkeyhint="go" autocomplete="off" placeholder="Ghi nhanh: nộp tiểu luận thứ 6 lúc 17h" aria-label="Ghi nhanh một việc, lịch thi hoặc khoản chi"><button class="btn btn-primary">Ghi</button></form>
             <div class="quick-grid">
                 <button class="quick-btn" data-nav="targets"><span class="quick-icon">${icon('target')}</span>Điểm thi cần đạt</button>
                 <button class="quick-btn" data-nav="warnings"><span class="quick-icon ${urgent.length ? 'red' : 'green'}">${icon('shield-alert')}</span>Cảnh báo học vụ${urgent.length ? ` (${urgent.length})` : ''}</button>
                 <button class="quick-btn" data-nav="planner"><span class="quick-icon yellow">${icon('sliders-horizontal')}</span>Xếp tín chỉ</button>
                 <button class="quick-btn" data-nav="assistant"><span class="quick-icon">${icon('message-circle')}</span>Hỏi trợ lý</button>
                 <button class="quick-btn" data-nav="courses"><span class="quick-icon">${icon('notebook')}</span>Sổ môn học</button>
-                ${dueCards ? `<button class="quick-btn" data-nav="study" data-study-tab="flashcards"><span class="quick-icon yellow">${icon('layers')}</span>Ôn ${dueCards} thẻ nhớ</button>` : `<button class="quick-btn" data-nav="free"><span class="quick-icon green">${icon('users-round')}</span>Giờ rảnh chung</button>`}
+                ${dueCards ? `<button class="quick-btn" data-nav="study" data-study-tab="flashcards"><span class="quick-icon yellow">${icon('layers')}</span>Ôn ${dueCards} thẻ nhớ</button>` : `<button class="quick-btn" data-nav="free"><span class="quick-icon green">${icon('calendar-search')}</span>Giờ rảnh chung</button>`}
                 <button class="quick-btn" data-nav="study"><span class="quick-icon orange">${icon('timer')}</span>Tự học${todayStudyMins > 0 ? ` (${todayStudyMins} phút)` : ''}</button>
                 <button class="quick-btn" data-nav="procedures"><span class="quick-icon orange">${icon('file-text')}</span>Thủ tục, mẫu đơn</button>
             </div>
@@ -203,7 +204,9 @@ export async function renderDashboard(container, navigate) {
                     <button class="quick-btn" data-nav="ocr" data-ocr="transcript"><span class="quick-icon green">${icon('scan-line')}</span>Chụp bảng điểm</button>
                     <button class="quick-btn" data-nav="grades" data-add="course"><span class="quick-icon green">${icon('plus-circle')}</span>Thêm môn học</button>
                     <button class="quick-btn" data-nav="exams" data-add="exam"><span class="quick-icon red">${icon('calendar-check')}</span>Thêm lịch thi</button>
-                    ${dueCards ? `<button class="quick-btn" data-nav="free"><span class="quick-icon green">${icon('users-round')}</span>Giờ rảnh chung</button>` : ''}
+                    ${dueCards ? `<button class="quick-btn" data-nav="free"><span class="quick-icon green">${icon('calendar-search')}</span>Giờ rảnh chung</button>` : ''}
+                    <button class="quick-btn" data-nav="team"><span class="quick-icon">${icon('users-round')}</span>Bài tập nhóm</button>
+                    <button class="quick-btn" data-nav="rollcall"><span class="quick-icon green">${icon('hand')}</span>Điểm danh lớp</button>
                     <button class="quick-btn" data-nav="week"><span class="quick-icon green">${icon('calendar-check')}</span>Tổng kết tuần</button>
                     <button class="quick-btn" data-nav="lessons"><span class="quick-icon orange">${icon('clipboard-pen')}</span>Giáo án, tập giảng</button>
                     <button class="quick-btn" data-nav="practice"><span class="quick-icon">${icon('presentation')}</span>Sổ thực tập</button>
@@ -275,6 +278,7 @@ export async function renderDashboard(container, navigate) {
         strip.hidden = false;
     });
 
+    container.querySelector('#qkBar')?.addEventListener('submit', (e) => { e.preventDefault(); navigate('quick', { text: e.target.text.value.trim() }); });
     container.querySelectorAll('[data-nav]').forEach((el) => {
         el.addEventListener('click', () => {
             const route = el.dataset.nav;

@@ -28,11 +28,11 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    /** App đang chạy mà bấm vào tin báo: trang tự lấy nơi cần mở. */
+    /** App đang chạy mà bấm vào tin báo hoặc chia sẻ chữ vào app: trang tự lấy nơi cần mở. */
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (!intent.hasExtra(InboxJob.EXTRA_URL)) return;
+        if (!intent.hasExtra(InboxJob.EXTRA_URL) && !Intent.ACTION_SEND.equals(intent.getAction())) return;
         setIntent(intent);
         getBridge().getWebView().evaluateJavascript("window.UedOpen && window.UedOpen()", null);
     }

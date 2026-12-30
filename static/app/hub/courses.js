@@ -5,6 +5,7 @@ import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, semesterF
 import { daysUntil, dayTitle, examDone, localIso, meetingsLeft, nextClass, vnDate } from './agenda.js';
 import { attendanceOf } from './attendance.js';
 import { isDue } from './srs.js';
+import { doneText, finishTask } from './tasks.js';
 
 export const courseKey = (c) => (c.courseCode || c.courseName || '').trim().toLowerCase();
 const COLORS = ['#2455D6', '#0AAC23', '#E07B39', '#8E44AD', '#C0392B', '#148F77', '#B7950B', '#34495E'];
@@ -101,7 +102,7 @@ function detail(root, navigate, c, f, { sem, again }) {
     renderIcons(root);
     root.querySelector('#crBack').onclick = () => navigate('courses');
     root.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => navigate(b.dataset.go, b.dataset.tab2 ? { tab: b.dataset.tab2, courseCode: c.code || c.key } : {}); });
-    root.querySelectorAll('[data-done]').forEach((b) => { b.onclick = async () => { await putItem('reminders', { ...f.tasks.find((t) => t.reminderId === b.dataset.done), isCompleted: true }); toast('Đã xong một việc.', 'success'); again(); }; });
+    root.querySelectorAll('[data-done]').forEach((b) => { b.onclick = async () => { const t = f.tasks.find((x) => x.reminderId === b.dataset.done); toast(doneText(t, await finishTask(t)), 'success'); again(); }; });
     root.querySelectorAll('[data-del]').forEach((b) => { b.onclick = async () => { await deleteItem('course_notes', b.dataset.del); again(); }; });
     root.querySelector('#tForm').onsubmit = async (e) => {
         e.preventDefault();

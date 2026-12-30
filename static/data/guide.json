@@ -154,6 +154,32 @@
      ]
     },
     {
+     "id": "ghi-nhanh",
+     "title": "Ghi nhanh một câu",
+     "route": "quick",
+     "icon": "zap",
+     "why": "Gõ như nói, app tự tách việc, ngày giờ và môn học. Dùng được với cả tin nhắn dài của lớp.",
+     "tips": [
+      "Trong Zalo hoặc Messenger: giữ tin nhắn, chọn **Chia sẻ**, chọn **Student Hub**. Cần cài app Android, hoặc cài bản web lên màn hình chính bằng Chrome.",
+      "Ô Ghi nhanh cũng có ở trang Tổng quan và trong ô tìm kiếm.",
+      "Câu bạn gõ được đọc ngay trên máy, không gửi lên máy chủ.",
+      "Trong **Nhắc nhở** bạn thêm được việc nhỏ bên trong và chọn lặp lại mỗi ngày, mỗi tuần, mỗi tháng."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/ghi-nhanh-1.webp",
+       "w": 600,
+       "h": 1554,
+       "steps": [
+        "Gõ hoặc dán nội dung. Mỗi dòng thành một mục.",
+        "Chọn lại loại nếu app đoán chưa đúng: việc cần làm, lịch thi hay khoản chi.",
+        "Soát ngày và giờ, sửa ngay tại đây.",
+        "Bấm **Lưu**. Lưu nhầm thì bấm **Hoàn tác**."
+       ]
+      }
+     ]
+    },
+    {
      "id": "so-mon",
      "title": "Sổ môn học",
      "route": "courses",
@@ -445,6 +471,29 @@
      ]
     },
     {
+     "id": "diem-danh",
+     "title": "Điểm danh sinh hoạt lớp",
+     "route": "rollcall",
+     "icon": "hand",
+     "why": "Nhập mã giảng viên đang chiếu, không cần gọi tên từng người.",
+     "tips": [
+      "Mã đổi sau mỗi 40 giây. Báo sai thì nhìn lại mã mới.",
+      "Các buổi đã đóng nằm bên dưới để bạn đối chiếu khi chấm rèn luyện.",
+      "Quên điện thoại hoặc hết pin thì nhờ giảng viên ghi có mặt giúp."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/diem-danh-1.webp",
+       "w": 600,
+       "h": 985,
+       "steps": [
+        "Nhập 6 số trên màn hình của giảng viên.",
+        "Bấm **Điểm danh**. Hiện **Bạn đã có mặt** là xong."
+       ]
+      }
+     ]
+    },
+    {
      "id": "thong-bao",
      "title": "Xem thông báo",
      "route": "inbox",
@@ -593,10 +642,33 @@
      ]
     },
     {
+     "id": "nhom",
+     "title": "Chia việc bài tập nhóm",
+     "route": "team",
+     "icon": "users-round",
+     "why": "Ai làm gì, hạn ngày nào. Việc của bạn tự vào Nhắc nhở.",
+     "tips": [
+      "Mỗi máy giữ một bản, không tự cập nhật. Sửa xong thì gửi lại liên kết, việc nào sửa sau cùng thì lấy bản đó.",
+      "Liên kết chứa tên nhóm, tên thành viên và danh sách việc. Chỉ gửi cho người trong nhóm."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nhom-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Ghi từng việc, chọn người làm và hạn rồi bấm **Thêm**.",
+        "Bấm **Gửi cho nhóm**, gửi liên kết vào nhóm chat. Bạn mở ra là có cùng danh sách.",
+        "Xong việc nào thì đánh dấu việc đó."
+       ]
+      }
+     ]
+    },
+    {
      "id": "gio-ranh",
      "title": "Tìm giờ rảnh chung",
      "route": "free",
-     "icon": "users-round",
+     "icon": "calendar-search",
      "why": "So lịch của cả nhóm để chọn giờ họp hoặc học chung.",
      "tips": [
       "Liên kết chỉ có tên bạn đặt và giờ bận hay rảnh, không có tên môn, phòng hay điểm.",
@@ -871,6 +943,40 @@
         "Chọn mỗi lượt bao nhiêu phút.",
         "Ghi địa điểm rồi bấm **Mở giờ**.",
         "Lượt có người đặt hiện tên sinh viên. Bấm để mở cuộc tư vấn."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-diem-danh",
+     "title": "Điểm danh bằng mã",
+     "route": "advisor",
+     "tab": "rollcall",
+     "icon": "hand",
+     "why": "Chiếu mã lên màn hình, cả lớp nhập trong một phút.",
+     "tips": [
+      "Mã đổi liên tục nên khó gửi cho bạn vắng, nhưng không chặn được hẳn. Nên đếm nhanh số người trong phòng.",
+      "Mỗi lớp chỉ mở một buổi một lúc. Đóng rồi vẫn mở lại thêm 5 phút được."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-diem-danh-1.webp",
+       "w": 1400,
+       "h": 835,
+       "steps": [
+        "Chọn lớp, ghi tên buổi, chọn thời gian nhận mã.",
+        "Bấm **Mở và hiện mã**.",
+        "Tải bảng tổng hợp các buổi của lớp để mở bằng Excel."
+       ]
+      },
+      {
+       "src": "/static/help/gv-diem-danh-2.webp",
+       "w": 1400,
+       "h": 1252,
+       "steps": [
+        "Chiếu mã này. Mã tự đổi sau mỗi 40 giây.",
+        "Bấm vào một bạn để ghi có mặt, có phép hoặc vắng.",
+        "Đủ người thì đóng."
        ]
       }
      ]
@@ -1162,6 +1268,17 @@
   }
  ],
  "log": [
+  {
+   "date": "2026-12-31",
+   "title": "Ghi nhanh, bài tập nhóm, điểm danh lớp",
+   "items": [
+    "Ghi nhanh: gõ một câu như \"nộp tiểu luận thứ 6 lúc 17h\" thành hạn nộp, lịch thi hoặc khoản chi. Chia sẻ thẳng tin nhắn từ Zalo vào app.",
+    "Bài tập nhóm: chia việc, gửi nhau bằng liên kết hoặc mã QR, việc của bạn tự vào Nhắc nhở.",
+    "Nhắc nhở lặp lại mỗi ngày, tuần, tháng và có danh sách việc nhỏ bên trong.",
+    "Giảng viên mở điểm danh sinh hoạt lớp bằng mã đổi mỗi 40 giây, tải bảng tổng hợp. Sinh viên xem lại các buổi của mình.",
+    "Chọn cỡ chữ Thường, Lớn hoặc Rất lớn trong Cài đặt."
+   ]
+  },
   {
    "date": "2026-12-31",
    "title": "Hộp thông báo và nhắc việc theo ý bạn",

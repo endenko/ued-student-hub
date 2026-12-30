@@ -43,6 +43,10 @@ import { renderPractice } from './hub/practice.js';
 import { renderLessons } from './hub/lesson.js';
 import { renderWeek } from './hub/week.js';
 import { renderMoney } from './hub/money.js';
+import { parseMany } from './hub/quick-parse.js';
+import { renderQuick } from './hub/quick-add.js';
+import { renderTeam } from './hub/team.js';
+import { renderRollcall } from './hub/rollcall.js';
 import { renderInbox, startInbox, syncNotices } from './hub/inbox.js';
 import { checkUpdate, watchWebUpdate } from './hub/update.js';
 
@@ -78,6 +82,9 @@ const ROUTES = {
     lessons: { title: 'Giáo án và tập giảng', render: renderLessons },
     week: { title: 'Tổng kết tuần', render: renderWeek },
     money: { title: 'Sổ chi tiêu', render: renderMoney },
+    quick: { title: 'Ghi nhanh', render: renderQuick },
+    team: { title: 'Bài tập nhóm', render: renderTeam },
+    rollcall: { title: 'Điểm danh lớp', render: renderRollcall },
     study: { title: 'Tự học & Tiện ích SV', render: renderStudyHub },
     campus: { title: 'Bản đồ & Phòng học UED', render: renderCampusMap },
     settings: { title: 'Cá nhân & Cài đặt', render: renderSettings },
@@ -221,6 +228,9 @@ async function openGlobalSearch() {
     const shortcuts = portal !== 'student' ? [...document.querySelectorAll(`.sidebar [data-for="${portal}"] [data-route], .sidebar [data-route=guide]`)].map((b) => ({ label: b.textContent.trim(), sub: 'Mở trang', route: b.dataset.route, params: b.dataset.tab ? { tab: b.dataset.tab } : {}, ic: 'arrow-right' })) : [
         { label: 'Tổng quan hôm nay', sub: 'Lịch học, CPA & nhắc nhở', route: 'dashboard', ic: 'home' },
         { label: 'Thông báo', sub: 'Lời nhắc, tin của thầy cô', route: 'inbox', ic: 'bell' },
+        { label: 'Ghi nhanh', sub: 'Gõ một câu thành hạn nộp, lịch thi, khoản chi', route: 'quick', ic: 'zap' },
+        { label: 'Bài tập nhóm', sub: 'Chia việc, gửi nhau bằng liên kết', route: 'team', ic: 'users-round' },
+        { label: 'Điểm danh lớp', sub: 'Nhập mã giảng viên đọc', route: 'rollcall', ic: 'hand' },
         { label: 'Sổ môn học', sub: 'Ghi chú, ảnh bảng, tài liệu từng môn', route: 'courses', ic: 'notebook' },
         { label: 'Kế hoạch ôn thi', sub: 'Tự chia buổi ôn vào giờ rảnh', route: 'study', params: { tab: 'exam_prep' }, ic: 'sparkles' },
         { label: 'Giờ rảnh chung', sub: 'Tìm giờ họp nhóm', route: 'free', ic: 'users-round' },
@@ -295,6 +305,12 @@ async function openGlobalSearch() {
                             go: () => navigate('campus', { room: rawQ }),
                         });
                     }
+                }
+
+                // Gõ hẳn một việc có ngày vào ô tìm kiếm thì ghi được luôn.
+                if (portal === 'student' && rawQ.length >= 8) {
+                    const [x] = parseMany(rawQ);
+                    if (x && (x.dated || x.kind === 'money')) hits.unshift({ label: `Ghi nhanh: ${x.title || rawQ}`, sub: x.kind === 'money' ? 'Thêm vào Sổ chi tiêu' : x.kind === 'exam' ? 'Thêm lịch thi' : 'Thêm việc cần làm', ic: 'zap', badge: 'Ghi nhanh', go: () => navigate('quick', { text: rawQ }) });
                 }
 
                 if (q) {
@@ -432,6 +448,7 @@ async function boot() {
                     fresh.theme = next.theme;
                     fresh.accentId = next.accentId;
                     fresh.customColor = next.customColor;
+                    fresh.textSize = next.textSize;
                     await putItem('app_settings', fresh, true);
                 });
             },

@@ -187,6 +187,21 @@ const step = async (name, run) => {
         await page.evaluate(() => window.UedNative.watchInbox(''));
         assert.doesNotMatch(sh(`dumpsys jobscheduler ${PKG}`).split('Pending queue')[0], /JOB #[^\n]*InboxJob/, 'tắt rồi vẫn còn lịch');
     });
+    await step('chia sẻ chữ từ app khác vào Ghi nhanh', async () => {
+        const share = (text) => sh(`am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${text}' -n ${PKG}/vn.edu.ued.calculate.MainActivity`);
+        await go('dashboard');
+        share('Nộp bài Toán ngày 20/1 lúc 17h');
+        await page.waitForSelector('.qk-card');
+        assert.match(await page.inputValue('[data-f=date]'), /-01-20$/);
+        assert.equal(await page.inputValue('[data-f=time]'), '17:00');
+        shot('05-chia-se');
+        await page.click('#qkSave');
+        await page.waitForSelector('.qk-saved');
+        // Mở lại app từ biểu tượng thì không điền lại câu cũ.
+        sh('input keyevent HOME'); await wait(800);
+        sh(`am start -n ${PKG}/vn.edu.ued.calculate.MainActivity`); await inApp();
+        assert.equal(await page.inputValue('#qkText'), '');
+    });
     await step('ô lịch hôm nay trên màn hình chính', async () => {
         await go('dashboard'); await go('settings');
         const button = (re) => { sh('uiautomator dump /sdcard/ui.xml'); const xml = sh('cat /sdcard/ui.xml'); const m = [...xml.matchAll(/<node [^>]*>/g)].map((x) => x[0]).find((n) => re.test(n)); const b = m && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m); return b && [(Number(b[1]) + Number(b[3])) / 2, (Number(b[2]) + Number(b[4])) / 2].map(Math.round); };

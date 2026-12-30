@@ -69,10 +69,22 @@ public class NativeBridge extends Plugin {
     @JavascriptInterface
     public String takeUrl() {
         Intent intent = activity.getIntent();
-        String url = intent == null ? null : intent.getStringExtra(InboxJob.EXTRA_URL);
+        if (intent == null) return "";
+        if (Intent.ACTION_SEND.equals(intent.getAction())) return takeShared(intent);
+        String url = intent.getStringExtra(InboxJob.EXTRA_URL);
         if (url == null) return "";
         intent.removeExtra(InboxJob.EXTRA_URL);
         return url.startsWith("#") ? url : "";
+    }
+
+    /** Chữ được chia sẻ từ app khác. Mở lại app từ danh sách gần đây thì Android đưa lại ý định cũ, phải bỏ qua. */
+    private static String takeShared(Intent intent) {
+        CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        intent.setAction(Intent.ACTION_MAIN);
+        intent.removeExtra(Intent.EXTRA_TEXT);
+        if (text == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return "";
+        String safe = text.length() > 4000 ? text.toString().substring(0, 4000) : text.toString();
+        return "#quick?text=" + Uri.encode(safe);
     }
 
     /** Hiện hộp hỏi thêm ô lịch vào màn hình chính. Trả false khi màn hình chính của máy không hỗ trợ. */

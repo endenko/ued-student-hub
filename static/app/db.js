@@ -4,7 +4,7 @@
  * Zero account required; migrates legacy localStorage keys safely without destroying them.
  */
 const DB_NAME = 'ued_calculate_db';
-const DB_VERSION = 9;
+const DB_VERSION = 10;
 
 import { currentWeekNumber, vnDayFromDate } from './calc-engine.js';
 import { localIso } from './hub/agenda.js';
@@ -35,6 +35,7 @@ export const STORES = [
     'expenses',
     'lesson_plans',
     'inbox',
+    'teams',
 ];
 
 const KEY_PATHS = {
@@ -63,6 +64,7 @@ const KEY_PATHS = {
     expenses: 'expenseId',
     lesson_plans: 'planId',
     inbox: 'noticeId',
+    teams: 'teamId',
 };
 
 let dbPromise = null;
@@ -112,6 +114,7 @@ export function openDB() {
             mk('expenses', 'expenseId', [['date', 'date']]);
             mk('lesson_plans', 'planId');
             mk('inbox', 'noticeId');
+            mk('teams', 'teamId');
         };
         req.onsuccess = () => {
             // Thẻ trình duyệt khác mở bản mới hơn: nhường để bản đó nâng cấp được dữ liệu.

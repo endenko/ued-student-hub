@@ -9,9 +9,9 @@ from datetime import timedelta
 
 from flask import jsonify
 
-from hub_auth import current
+from hub_auth import class_key, current
 from hub_core import _col, _iso, _now, hub
-from hub_people import _scope, visible_notices
+from hub_people import _scope, student_row, visible_notices
 
 DAYS = 30
 LIMIT = 40
@@ -44,6 +44,10 @@ def _student(account, since) -> list:
         out += [_event("task", f"{c['id']}:{p['id']}", p["at"], f"{p['by']} giao cho bạn một việc", f"Hạn {p['due'][8:10]}/{p['due'][5:7]}." if p.get("due") else "Mở app để xem.", url)
                 for p in c.get("plan") or [] if p.get("at") and not p["done"]]
         out += _meeting(c, True)
+    name = class_key(student_row(account["studentId"]).get("className"))
+    for r in _col("hub_rolls").find({"className": name}, {"_id": 0}).sort("createdAt", -1).limit(1) if name else []:
+        if r["until"] > _iso() and not _col("hub_roll_marks").find_one({"id": f"{r['id']}:{account['studentId']}"}):
+            out.append(_event("roll", r["id"], r["createdAt"], "Lớp đang điểm danh", "Mở app để nhập mã giảng viên đang chiếu.", "#rollcall"))
     mine = {"accountId": account["id"]}
     for t in _col("hub_tickets").find({**mine, "status": "answered"}, {"_id": 0}).sort("createdAt", -1).limit(30):
         out.append(_event("ticket", t["id"], t["answer"]["at"], "Câu hỏi của bạn đã có trả lời", "Mở mục Trợ lý để đọc.", "#assistant"))

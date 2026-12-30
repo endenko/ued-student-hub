@@ -53,6 +53,13 @@ const student = [
             ['Bấm **Cần đạt** để biết phải thi mấy điểm.', '[data-need]'],
             ['Thi hoặc nộp xong thì chạm vào ô tròn để đánh dấu.', '[data-toggle-ex]'],
         ] }] },
+    { id: 'ghi-nhanh', title: 'Ghi nhanh một câu', route: 'quick', icon: 'zap', why: 'Gõ như nói, app tự tách việc, ngày giờ và môn học. Dùng được với cả tin nhắn dài của lớp.', pics: [
+        { at: 'quick', h: 1010, act: async (p) => { await p.fill('#qkText', 'Nộp tiểu luận Tâm lý học thứ 6 tuần sau lúc 17h'); await p.waitForSelector('.qk-card'); }, steps: [
+            ['Gõ hoặc dán nội dung. Mỗi dòng thành một mục.', '#qkText'],
+            ['Chọn lại loại nếu app đoán chưa đúng: việc cần làm, lịch thi hay khoản chi.', '.qk-kinds'],
+            ['Soát ngày và giờ, sửa ngay tại đây.', '[data-f=date]'],
+            ['Bấm **Lưu**. Lưu nhầm thì bấm **Hoàn tác**.', '#qkSave'],
+        ] }], tips: ['Trong Zalo hoặc Messenger: giữ tin nhắn, chọn **Chia sẻ**, chọn **Student Hub**. Cần cài app Android, hoặc cài bản web lên màn hình chính bằng Chrome.', 'Ô Ghi nhanh cũng có ở trang Tổng quan và trong ô tìm kiếm.', 'Câu bạn gõ được đọc ngay trên máy, không gửi lên máy chủ.', 'Trong **Nhắc nhở** bạn thêm được việc nhỏ bên trong và chọn lặp lại mỗi ngày, mỗi tuần, mỗi tháng.'] },
     { id: 'so-mon', title: 'Sổ môn học', route: 'courses', icon: 'notebook', why: 'Mỗi môn một trang: buổi tới, số tiết vắng, lịch thi, hạn nộp, ghi chú và tài liệu.', pics: [
         { at: 'courses?c=31241022', h: 900, steps: [
             ['Vào **Sổ môn học**, chọn một môn. Bốn ô đầu cho biết buổi tới, vắng, ngày thi và giờ đã tự học, chạm để mở.', 'main .kpi-pair'],
@@ -139,6 +146,11 @@ const student = [
             ['Chọn một giờ còn trống của giảng viên.', '#sl'],
             ['Ghi việc cần gặp rồi bấm **Đặt giờ này**.', '#book .btn-primary'],
         ] }], tips: ['Không nhập mật khẩu QLHT vào Student Hub.'] },
+    { id: 'diem-danh', title: 'Điểm danh sinh hoạt lớp', route: 'rollcall', icon: 'hand', why: 'Nhập mã giảng viên đang chiếu, không cần gọi tên từng người.', pics: [
+        { at: 'rollcall', as: 'an', h: 640, steps: [
+            ['Nhập 6 số trên màn hình của giảng viên.', '#rcForm [name=code]'],
+            ['Bấm **Điểm danh**. Hiện **Bạn đã có mặt** là xong.', '#rcForm .btn-primary'],
+        ] }], tips: ['Mã đổi sau mỗi 40 giây. Báo sai thì nhìn lại mã mới.', 'Các buổi đã đóng nằm bên dưới để bạn đối chiếu khi chấm rèn luyện.', 'Quên điện thoại hoặc hết pin thì nhờ giảng viên ghi có mặt giúp.'] },
     { id: 'thong-bao', title: 'Xem thông báo', route: 'inbox', icon: 'bell', why: 'Lời nhắc, cảnh báo học vụ và tin của thầy cô nằm chung một chỗ. Bấm hình chuông ở góc trên để mở, số trên chuông là số tin chưa đọc.', pics: [
         { at: 'inbox', as: 'an', h: 1000, steps: [
             ['Bấm vào một tin để mở đúng chỗ cần xem.', '#inboxList .nt-main'],
@@ -179,7 +191,16 @@ const student = [
             ['Chưa nhớ thì thẻ quay lại trong hôm nay.', '#btnFcAgain'],
             ['Nhớ thì thẻ hẹn sau 1 ngày, rồi 3, 8, 20 ngày. Rất dễ thì hẹn xa hơn.', '#btnFcKnow'],
         ] }], tips: ['Bấm **Nhập nhanh nhiều thẻ** để dán cả danh sách từ vựng, định nghĩa.'] },
-    { id: 'gio-ranh', title: 'Tìm giờ rảnh chung', route: 'free', icon: 'users-round', why: 'So lịch của cả nhóm để chọn giờ họp hoặc học chung.', pics: [
+    { id: 'nhom', title: 'Chia việc bài tập nhóm', route: 'team', icon: 'users-round', why: 'Ai làm gì, hạn ngày nào. Việc của bạn tự vào Nhắc nhở.', pics: [
+        { at: 'team', h: 900, act: async (p) => {
+            await p.evaluate(async () => { const d = await import('/static/app/db.js'); const t = (id, x, who, due, done) => ({ id, t: x, who, due, done, gone: false, at: 1 }); await d.putItem('teams', { teamId: 'tm_mau', name: 'Tiểu luận Giáo dục học', course: '', due: '2026-12-04', me: 'An', members: ['An', 'Lan', 'Minh'], at: 1, tasks: [t('a', 'Tìm tài liệu', 'Lan', '2026-11-20', true), t('b', 'Viết phần mở đầu', 'An', '2026-11-25', false), t('c', 'Làm slide', 'Minh', '2026-12-01', false)] }); location.hash = '#team?id=tm_mau'; });
+            await p.waitForSelector('.tm-task'); await p.waitForTimeout(500);
+        }, steps: [
+            ['Ghi từng việc, chọn người làm và hạn rồi bấm **Thêm**.', '#taskForm'],
+            ['Bấm **Gửi cho nhóm**, gửi liên kết vào nhóm chat. Bạn mở ra là có cùng danh sách.', '#tmShare'],
+            ['Xong việc nào thì đánh dấu việc đó.', '.tm-check'],
+        ] }], tips: ['Mỗi máy giữ một bản, không tự cập nhật. Sửa xong thì gửi lại liên kết, việc nào sửa sau cùng thì lấy bản đó.', 'Liên kết chứa tên nhóm, tên thành viên và danh sách việc. Chỉ gửi cho người trong nhóm.'] },
+    { id: 'gio-ranh', title: 'Tìm giờ rảnh chung', route: 'free', icon: 'calendar-search', why: 'So lịch của cả nhóm để chọn giờ họp hoặc học chung.', pics: [
         { at: 'free', h: 900, steps: [
             ['Bấm **Gửi giờ rảnh của tôi**, gửi liên kết vào nhóm Zalo hoặc cho bạn quét mã.', '#frShare'],
             ['Bạn bè gửi lại liên kết của họ. Chạm vào liên kết, hoặc dán vào đây.', '#frAdd'],
@@ -266,6 +287,17 @@ const lecturer = [
             ['Ghi địa điểm rồi bấm **Mở giờ**.', '#open .btn-primary'],
             ['Lượt có người đặt hiện tên sinh viên. Bấm để mở cuộc tư vấn.', 'main [data-case]'],
         ] }], tips: ['Trên điện thoại, mục này nằm trong **Menu**.'] },
+    { id: 'gv-diem-danh', title: 'Điểm danh bằng mã', route: 'advisor', tab: 'rollcall', icon: 'hand', why: 'Chiếu mã lên màn hình, cả lớp nhập trong một phút.', pics: [
+        { at: 'advisor?tab=rollcall', as: 'gv', h: 620, steps: [
+            ['Chọn lớp, ghi tên buổi, chọn thời gian nhận mã.', '#rcT'],
+            ['Bấm **Mở và hiện mã**.', '#rcNew .btn-primary'],
+            ['Tải bảng tổng hợp các buổi của lớp để mở bằng Excel.', '#rcCsv'],
+        ] },
+        { at: 'advisor?tab=rollcall', as: 'gv', h: 930, act: async (p) => { await p.click('[data-roll]:has(.badge)'); await p.waitForSelector('#rcQr[src]'); }, steps: [
+            ['Chiếu mã này. Mã tự đổi sau mỗi 40 giây.', '#rcCode'],
+            ['Bấm vào một bạn để ghi có mặt, có phép hoặc vắng.', '[data-who]'],
+            ['Đủ người thì đóng.', '#rcShut'],
+        ] }], tips: ['Mã đổi liên tục nên khó gửi cho bạn vắng, nhưng không chặn được hẳn. Nên đếm nhanh số người trong phòng.', 'Mỗi lớp chỉ mở một buổi một lúc. Đóng rồi vẫn mở lại thêm 5 phút được.'] },
     { id: 'gv-ren-luyen', title: 'Duyệt phiếu rèn luyện', route: 'advisor', tab: 'conduct', icon: 'clipboard-check', why: 'Lớp trưởng chấm xong thì phiếu về đây.', pics: [
         { at: 'advisor?tab=conduct', as: 'gv', h: 560, steps: [
             ['Bấm **Mở phiếu** để xem từng mục, sửa điểm hoặc trả lại kèm lý do.', '[data-sheet]'],
@@ -353,6 +385,7 @@ const school = [
 
 /** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
 const log = [
+    { date: '2026-12-31', title: 'Ghi nhanh, bài tập nhóm, điểm danh lớp', items: ['Ghi nhanh: gõ một câu như "nộp tiểu luận thứ 6 lúc 17h" thành hạn nộp, lịch thi hoặc khoản chi. Chia sẻ thẳng tin nhắn từ Zalo vào app.', 'Bài tập nhóm: chia việc, gửi nhau bằng liên kết hoặc mã QR, việc của bạn tự vào Nhắc nhở.', 'Nhắc nhở lặp lại mỗi ngày, tuần, tháng và có danh sách việc nhỏ bên trong.', 'Giảng viên mở điểm danh sinh hoạt lớp bằng mã đổi mỗi 40 giây, tải bảng tổng hợp. Sinh viên xem lại các buổi của mình.', 'Chọn cỡ chữ Thường, Lớn hoặc Rất lớn trong Cài đặt.'] },
     { date: '2026-12-31', title: 'Hộp thông báo và nhắc việc theo ý bạn', items: ['Chuông ở góc trên gom lời nhắc, cảnh báo học vụ và tin của thầy cô, có số tin chưa đọc.', 'Buổi sáng tóm tắt việc trong ngày, buổi tối báo trước việc ngày mai và số thẻ cần ôn. Đổi giờ hoặc tắt được.', 'Báo khi giảng viên nhắn, hẹn gặp, giao việc; khi phòng ban trả lời; khi phiếu rèn luyện và hồ sơ được duyệt. App Android báo được cả lúc đang đóng.', 'Bấm Đã xong hoặc Nhắc lại sau 1 giờ ngay trên thông báo.', 'Giờ yên tĩnh ban đêm, chọn loại tin muốn nhận.', 'Bản web trước đây hay lỡ lời nhắc khi trang mở lâu, nay đã sửa.', 'Giảng viên có chuông báo khi sinh viên nhắn hoặc trả lời lịch hẹn.'] },
     { date: '2026-12-31', title: 'Tự kiểm thử, trợ lý hiểu nhiều câu hơn', items: ['Trợ lý trả lời được việc sắp đến hạn, buổi ôn hôm nay, tiền đã chi, đường tới phòng học, lịch của một ngày bất kỳ và của cả tuần.', 'Câu hỏi nợ môn khớp với trang Cảnh báo: có cả thể chất, quốc phòng; môn đã đạt rồi học cải thiện bị F không tính là nợ.', 'Ô chỉ gõ dấu cách, năm gõ nhầm, ngày nghỉ ngoài học kỳ và ngày bắt đầu sai năm học đều bị chặn, không lưu nhầm.', 'Hai bạn cùng gửi giờ rảnh mà không ghi tên không còn đè lên nhau.', 'Máy không cho chép tự động thì app hiện liên kết để bạn tự chép.'] },
     { date: '2026-12-31', title: 'Tính điểm và nhắc việc chính xác hơn', items: ['Điểm thành phần hai chữ số (7,25) và trọng số lẻ (12,5%) được tính nguyên vẹn, chỉ làm tròn một lần ở điểm học phần.', 'Thêm môn từ danh mục, lộ trình, kế hoạch hay ảnh quét: app tự biết đó là lần học thứ mấy và không tạo dòng trùng.', 'Hạn nộp chỉ có ngày được nhắc tới hết ngày đó. Môn thi chưa có giờ không còn bị coi là đã qua, môn đang thi hiện chữ Đang thi.', 'Kế hoạch ôn trải đều tới sát ngày thi thay vì dồn vào mấy hôm đầu.', 'Sổ chi tiêu cho biết hôm nay còn được chi bao nhiêu, đọc được 1.500k và 50 ngàn đồng.', 'Học phí nhớ đơn giá bạn nhập, tự nhận ra môn học lại.'] },

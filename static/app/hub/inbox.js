@@ -1,5 +1,6 @@
 /** Hộp thông báo: lời nhắc đã báo, cảnh báo học vụ, tin từ thầy cô và Nhà trường, ở một chỗ và biết tin nào chưa đọc. */
 import { bulkPut, deleteItem, getAll, getById, getCurrentSemester, getSettings, putItem } from '../db.js';
+import { doneText, finishTask } from './tasks.js';
 import { esc, icon, planNotices, renderIcons, scheduleNotices, toast } from '../ui.js';
 import { dayTitle, localIso } from './agenda.js';
 import { hubApi } from './data.js';
@@ -7,7 +8,7 @@ import { notifyPrefs } from './notify-plan.js';
 import { getSession } from './session.js';
 
 const DAY = 86400000;
-const LOOK = { exam: 'clock-alert', task: 'list-checks', snooze: 'list-checks', risk: 'shield-alert', case: 'message-circle', meet: 'calendar-clock', ticket: 'message-circle', cv: 'badge-check', drl: 'clipboard-check', notice: 'megaphone', class: 'calendar-days', digest: 'sun' };
+const LOOK = { exam: 'clock-alert', task: 'list-checks', snooze: 'list-checks', risk: 'shield-alert', case: 'message-circle', meet: 'calendar-clock', ticket: 'message-circle', cv: 'badge-check', drl: 'clipboard-check', roll: 'hand', notice: 'megaphone', class: 'calendar-days', digest: 'sun' };
 const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const list = async (now = Date.now()) => (await getAll('inbox')).filter((x) => x.at <= now).sort((a, b) => b.at - a.at);
 
@@ -99,9 +100,11 @@ export async function actOn(act, ref) {
     const task = await getById('reminders', ref);
     if (!task) { toast('Việc này đã được xóa.', 'warning'); return; }
     const until = Date.now() + 3600000;
-    await putItem('reminders', act === 'done' ? { ...task, isCompleted: true, snoozeUntil: 0 } : { ...task, snoozeUntil: until });
+    if (act === 'done' && task.isCompleted) return;
+    const next = act === 'done' ? await finishTask(task) : '';
+    if (act !== 'done') await putItem('reminders', { ...task, snoozeUntil: until });
     await syncNotices();
-    toast(act === 'done' ? `Đã xong: ${task.title}` : `Sẽ nhắc lại lúc ${hhmm(until)}: ${task.title}`, 'success');
+    toast(act === 'done' ? doneText(task, next) : `Sẽ nhắc lại lúc ${hhmm(until)}: ${task.title}`, 'success');
 }
 
 const row = (x) => `<article class="nt-row ${x.read ? '' : 'new'}">

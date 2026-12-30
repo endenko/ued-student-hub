@@ -121,12 +121,15 @@ export function resolveThemeMode(mode) {
     return 'light';
 }
 
-export function applyTheme({ theme = 'light', accentId = 'ued_blue', customColor = '#2455D6' } = {}) {
+export const TEXT_SIZES = { normal: 'Thường', large: 'Lớn', xlarge: 'Rất lớn' };
+
+export function applyTheme({ theme = 'light', accentId = 'ued_blue', customColor = '#2455D6', textSize = 'normal' } = {}) {
     const resolvedMode = resolveThemeMode(theme);
     const pal = getPalette(accentId, customColor);
     const root = document.documentElement;
     root.dataset.theme = resolvedMode;
     root.dataset.accent = pal.id;
+    root.dataset.size = TEXT_SIZES[textSize] ? textSize : 'normal';
     root.style.setProperty('--blue', pal.primary);
     root.style.setProperty('--blue-deep', pal.deep);
     root.style.setProperty('--blue-bright', pal.bright);
@@ -141,6 +144,7 @@ export function applyTheme({ theme = 'light', accentId = 'ued_blue', customColor
     try {
         localStorage.setItem(THEME_CACHE_KEY, JSON.stringify({
             theme: ['light', 'dark', 'system'].includes(theme) ? theme : 'light',
+            textSize: root.dataset.size,
             accentId: pal.id,
             customColor: pal.id === 'custom' ? pal.primary : (customColor || '#2455D6'),
         }));
@@ -149,7 +153,7 @@ export function applyTheme({ theme = 'light', accentId = 'ued_blue', customColor
     return { resolvedMode, palette: pal };
 }
 
-export function renderThemeControlsHtml({ theme = 'light', accentId = 'ued_blue', customColor = '#2455D6' } = {}) {
+export function renderThemeControlsHtml({ theme = 'light', accentId = 'ued_blue', customColor = '#2455D6', textSize = 'normal' } = {}) {
     const safeMode = ['light', 'dark', 'system'].includes(theme) ? theme : 'light';
     const safeAccent = accentId || 'ued_blue';
     const safeCustom = /^#[0-9a-fA-F]{6}$/.test(String(customColor || '')) ? customColor : '#2455D6';
@@ -161,6 +165,12 @@ export function renderThemeControlsHtml({ theme = 'light', accentId = 'ued_blue'
                     <button type="button" class="seg-btn ${safeMode === 'light' ? 'active' : ''}" data-tmode="light">Sáng</button>
                     <button type="button" class="seg-btn ${safeMode === 'dark' ? 'active' : ''}" data-tmode="dark">Tối</button>
                     <button type="button" class="seg-btn ${safeMode === 'system' ? 'active' : ''}" data-tmode="system">Theo máy</button>
+                </div>
+            </div>
+            <div>
+                <div class="xs fw-700 muted" style="margin-bottom:6px;">Cỡ chữ</div>
+                <div class="segmented" style="width:100%;">
+                    ${Object.entries(TEXT_SIZES).map(([k, n]) => `<button type="button" class="seg-btn ${(TEXT_SIZES[textSize] ? textSize : 'normal') === k ? 'active' : ''}" data-tsize="${k}">${n}</button>`).join('')}
                 </div>
             </div>
             <div>
@@ -189,12 +199,16 @@ export function bindThemeControls(root, initial, onChange) {
     const state = {
         theme: ['light', 'dark', 'system'].includes(initial?.theme) ? initial.theme : 'light',
         accentId: initial?.accentId || 'ued_blue',
+        textSize: TEXT_SIZES[initial?.textSize] ? initial.textSize : 'normal',
         customColor: /^#[0-9a-fA-F]{6}$/.test(String(initial?.customColor || '')) ? initial.customColor : '#2455D6',
     };
 
     const syncUi = () => {
         root.querySelectorAll('[data-tmode]').forEach((b) => {
             b.classList.toggle('active', b.dataset.tmode === state.theme);
+        });
+        root.querySelectorAll('[data-tsize]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.tsize === state.textSize);
         });
         root.querySelectorAll('[data-taccent]').forEach((b) => {
             b.classList.toggle('active', b.dataset.taccent === state.accentId);
@@ -215,6 +229,12 @@ export function bindThemeControls(root, initial, onChange) {
     root.querySelectorAll('[data-tmode]').forEach((b) => {
         b.addEventListener('click', () => {
             state.theme = b.dataset.tmode;
+            commit();
+        });
+    });
+    root.querySelectorAll('[data-tsize]').forEach((b) => {
+        b.addEventListener('click', () => {
+            state.textSize = b.dataset.tsize;
             commit();
         });
     });
