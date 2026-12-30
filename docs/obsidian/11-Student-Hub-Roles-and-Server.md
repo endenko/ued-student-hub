@@ -102,6 +102,8 @@ Quyền kiểm tra bằng `require(...)` ở máy chủ. Giao diện ẩn nút c
 
 Quyền "Chuông báo và lời nhắc" mặc định tắt. Plugin thông báo tự mở trang Cài đặt mỗi lần được yêu cầu đặt lịch đúng phút mà chưa có quyền, trong khi app đặt lại lịch mỗi lần dữ liệu đổi. Vì vậy `scripts/native-bridge.js` chỉ yêu cầu đúng phút khi đã có quyền; app hỏi quyền một lần lúc bật nhắc, và trong Cá nhân có nút Cho phép. Thử bằng `tests/browser_notify.js` và `tests/android_app.js`.
 
+Hộp thông báo (`#inbox`): `static/app/hub/notify-plan.js` tính lịch báo (tóm tắt sáng tối, giờ yên tĩnh), `static/app/hub/inbox.js` ghi trước lời nhắc vào kho `inbox` và lấy tin từ `GET /api/hub/inbox` (`hub_inbox.py`, chỉ gom từ dữ liệu có sẵn, không lưu thêm). Tiêu đề tin không được chứa nội dung trao đổi vì hiện cả trên màn hình khóa. Khi app Android đang đóng, `InboxJob.java` hỏi đường dẫn đó mỗi giờ, trừ giờ yên tĩnh. Trên web, trang gửi lại lịch cho service worker mỗi 20 giây vì trình duyệt tắt service worker rảnh. Thử bằng `tests/browser_inbox.js`, `tests/notify_check.mjs`, `tests/test_hub_inbox.py`.
+
 ## Hướng dẫn sử dụng và ô lịch
 
 - Trang `#guide`, mọi vai trò. Lời viết và chỗ khoanh số nằm ở `scripts/guide-content.js`; `static/data/guide.json` và `static/help/*.webp` là bản sinh ra, không sửa tay.

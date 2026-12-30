@@ -1,5 +1,6 @@
 package vn.edu.ued.calculate;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
@@ -25,5 +26,14 @@ public class MainActivity extends BridgeActivity {
                 });
             }
         });
+    }
+
+    /** App đang chạy mà bấm vào tin báo: trang tự lấy nơi cần mở. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (!intent.hasExtra(InboxJob.EXTRA_URL)) return;
+        setIntent(intent);
+        getBridge().getWebView().evaluateJavascript("window.UedOpen && window.UedOpen()", null);
     }
 }

@@ -4,6 +4,7 @@
 import { ICONS } from './icons.js';
 import { decodeUedRoom } from './ued-campus.js';
 import { addDays, classesOn, localIso, vnDate } from './hub/agenda.js';
+import { digestItems, keepQuiet, notifyPrefs } from './hub/notify-plan.js';
 
 export function setFocusLock(active, untilMs = 0, allowUrgent = true) {
     window.__uedFocusLock = {
@@ -232,7 +233,7 @@ export function reminderItems({ exams = [], reminders = [], classes = [], sem = 
         const leads = Array.isArray(ex.reminderLeads) ? ex.reminderLeads : ['1d', '3h'];
         // Chưa biết giờ thi thì không nhắc theo giờ, chỉ nhắc trước theo ngày.
         add(ex.startTime ? leads : leads.filter((l) => l.endsWith('d')), {
-            id: ex.examId, title: `Sắp thi: ${ex.courseName}`, body: `${vnDate(ex.examDate)}${ex.startTime ? ` lúc ${ex.startTime}` : ', chưa rõ giờ'}. ${roomText}`, at, url: '/#campus', urgent: true,
+            kind: 'exam', ref: ex.examId, id: ex.examId, title: `Sắp thi: ${ex.courseName}`, body: `${vnDate(ex.examDate)}${ex.startTime ? ` lúc ${ex.startTime}` : ', chưa rõ giờ'}. ${roomText}`, at, url: '/#campus', urgent: true,
         });
     }
     // Buổi học thật của từng ngày: đã bỏ ngày nghỉ, đã theo giờ và phòng mới của buổi dời.
@@ -244,33 +245,54 @@ export function reminderItems({ exams = [], reminders = [], classes = [], sem = 
             if (Number.isNaN(at) || at < now) continue;
             const room = decodeUedRoom(cl.classroom);
             add(classLeads, {
-                id: `cl_${cl.timetableId}_${iso}`, title: `Vào lớp sau %: ${cl.courseName}`, body: `${cl.classroom ? `Phòng ${cl.classroom}${room.matched ? ` (${room.summary})` : ''}` : 'Chưa rõ phòng'}. ${cl.startTime}${cl.endTime ? ` đến ${cl.endTime}` : ''}`,
+                kind: 'class', id: `cl_${cl.timetableId}_${iso}`, title: `Vào lớp sau %: ${cl.courseName}`, body: `${cl.classroom ? `Phòng ${cl.classroom}${room.matched ? ` (${room.summary})` : ''}` : 'Chưa rõ phòng'}. ${cl.startTime}${cl.endTime ? ` đến ${cl.endTime}` : ''}`,
                 at, url: '/#campus', urgent: true,
             });
         }
     }
     for (const rm of reminders) {
-        if (rm.isCompleted || !rm.dueDate) continue;
+        if (rm.isCompleted) continue;
+        if (rm.snoozeUntil > now) items.push({ kind: 'snooze', ref: rm.reminderId, id: `${rm.reminderId}_lai`, title: `Nhắc lại: ${rm.title}`, body: rm.dueDate ? `Hạn ${vnDate(rm.dueDate)}${rm.dueDate.slice(11, 16) ? ` lúc ${rm.dueDate.slice(11, 16)}` : ''}` : 'Việc chưa có hạn', at: rm.snoozeUntil, lead: 0, url: '/#reminders', urgent: true });
+        if (!rm.dueDate) continue;
         // Hạn chỉ có ngày thì tính đến hết ngày đó theo giờ máy.
         const at = localTime(rm.dueDate.slice(0, 10), rm.dueDate.slice(11, 16) || '23:59');
         if (Number.isNaN(at) || at < now) continue;
         add(rm.notificationSettings?.leads || ['1d', '3h'], {
-            id: rm.reminderId, title: `${rm.endTime ? 'Sắp đến giờ' : 'Sắp đến hạn'}: ${rm.title}`, body: `${vnDate(rm.dueDate)}${rm.dueDate.slice(11, 16) ? ` lúc ${rm.dueDate.slice(11, 16)}` : ''}${rm.subject && !rm.title.includes(rm.subject) ? `. ${rm.subject}` : ''}`,
+            kind: 'task', ref: rm.reminderId, id: rm.reminderId, title: `${rm.endTime ? 'Sắp đến giờ' : 'Sắp đến hạn'}: ${rm.title}`, body: `${vnDate(rm.dueDate)}${rm.dueDate.slice(11, 16) ? ` lúc ${rm.dueDate.slice(11, 16)}` : ''}${rm.subject && !rm.title.includes(rm.subject) ? `. ${rm.subject}` : ''}`,
             at, url: '/#reminders', urgent: rm.priority === 'high',
         });
     }
     return items.filter((i) => i.at - i.lead > now - 180000).sort((a, b) => (a.at - a.lead) - (b.at - b.lead));
 }
 
-export function syncServiceWorkerReminders(exams = [], reminders = [], settings = null, classes = [], currentSem = null) {
+/** Mọi thông báo sắp tới theo cài đặt của người dùng, sớm trước. */
+export function planNotices({ exams = [], reminders = [], settings = null, classes = [], sem = null, cards = [], days = 14, now = Date.now() }) {
+    const prefs = notifyPrefs(settings);
+    const on = (kind) => !prefs.off.includes(kind);
+    const items = reminderItems({ exams: on('exam') ? exams : [], reminders: on('task') ? reminders : [], classes: on('class') ? classes : [], sem, classLeads: prefs.classLeads, days, now });
+    return keepQuiet([...items, ...digestItems({ classes, exams, reminders, cards, sem, prefs, days: Math.min(days, 7), now })].sort((a, b) => (a.at - a.lead) - (b.at - b.lead)), prefs, now);
+}
+
+let webItems = null;
+let beat = null;
+/** Trình duyệt tắt service worker sau khoảng 30 giây không có việc, nên trang đang mở phải gửi lại lịch đều đặn thì mới báo đúng giờ. */
+function beatWorker() {
+    const worker = navigator.serviceWorker?.controller;
+    if (!worker || !webItems) return;
+    const lock = window.__uedFocusLock;
+    if (lock?.active) worker.postMessage({ type: 'focus_lock', active: true, until: lock.until, allowUrgent: lock.allowUrgent });
+    worker.postMessage({ type: 'reminders', items: webItems });
+}
+
+export function scheduleNotices(items, enabled) {
     // App điện thoại đặt lịch vào hệ thống nên nhắc được cả khi đã đóng app; web nhờ service worker.
     const phone = window.UedNotify;
-    if (!phone && !navigator.serviceWorker?.controller) return;
-    const prefs = settings?.notificationPreferences;
-    const items = prefs && !prefs.enabled ? [] : reminderItems({ exams, reminders, classes, sem: currentSem, classLeads: prefs?.classLeads || ['15m'], days: phone ? 14 : 2 });
     if (phone) {
-        phone.replace(items.filter((i) => i.at - i.lead > Date.now())).catch((e) => console.warn('[notify]', e));
+        phone.replace(enabled ? items.filter((i) => i.at - i.lead > Date.now()) : []).catch((e) => console.warn('[notify]', e));
         return;
     }
-    navigator.serviceWorker.controller.postMessage({ type: 'reminders', items });
+    webItems = enabled ? items.filter((i) => i.at - i.lead < Date.now() + 2 * 86400000) : [];
+    beatWorker();
+    clearInterval(beat);
+    if (webItems.length) beat = setInterval(beatWorker, 20000);
 }

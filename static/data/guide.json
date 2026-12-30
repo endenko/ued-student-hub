@@ -445,24 +445,52 @@
      ]
     },
     {
-     "id": "nhac-gio",
-     "title": "Bật nhắc giờ",
-     "route": "settings",
+     "id": "thong-bao",
+     "title": "Xem thông báo",
+     "route": "inbox",
      "icon": "bell",
-     "why": "Điện thoại báo trước buổi học, buổi thi và hạn nộp.",
+     "why": "Lời nhắc, cảnh báo học vụ và tin của thầy cô nằm chung một chỗ. Bấm hình chuông ở góc trên để mở, số trên chuông là số tin chưa đọc.",
      "tips": [
-      "Bản APK báo được cả khi đã tắt app. Bản web chỉ báo chắc chắn khi trang đang mở.",
-      "Không thấy báo: vào Cài đặt của điện thoại, mục Pin, cho Student Hub chạy không giới hạn."
+      "Việc cần làm có nút **Đã xong** và **Nhắc lại sau 1 giờ**, cả trong app lẫn trên thanh thông báo.",
+      "Xong hoặc xóa một việc thì lời nhắc của việc đó tự mất.",
+      "Tin của thầy cô không hiện nội dung ra màn hình khóa."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/thong-bao-1.webp",
+       "w": 600,
+       "h": 1538,
+       "steps": [
+        "Bấm vào một tin để mở đúng chỗ cần xem.",
+        "Phần **Sắp báo** cho biết điện thoại sẽ báo gì, lúc nào."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nhac-gio",
+     "title": "Bật và chỉnh giờ báo",
+     "route": "settings",
+     "icon": "bell-ring",
+     "why": "Điện thoại báo trước giờ học, giờ thi, hạn nộp và khi thầy cô trả lời.",
+     "tips": [
+      "Android 14 trở lên có thể hỏi thêm quyền Chuông báo và lời nhắc. Cho phép thì mới báo đúng phút.",
+      "App Android hỏi tin của thầy cô khoảng mỗi giờ khi đang đóng, máy bật tiết kiệm pin thì có thể muộn hơn.",
+      "Không thấy báo: vào Cài đặt của điện thoại, mục Pin, cho Student Hub chạy không giới hạn.",
+      "Trên trình duyệt, thông báo chỉ hiện khi trang còn mở."
      ],
      "pics": [
       {
        "src": "/static/help/nhac-gio-1.webp",
        "w": 600,
-       "h": 954,
+       "h": 1538,
        "steps": [
-        "Vào **Cá nhân**, kéo đến phần Thông báo, bấm **Bật thông báo** rồi chọn Cho phép.",
-        "Chọn báo trước buổi học bao lâu.",
-        "Bấm **Gửi thử**. Máy phải hiện một thông báo."
+        "Vào **Cá nhân**, phần Thông báo, bấm **Bật thông báo** rồi chọn Cho phép.",
+        "Bỏ chọn loại nào không muốn nhận.",
+        "Chọn báo trước giờ vào lớp 15 phút, 30 phút hoặc 1 giờ.",
+        "Đặt giờ nhận tóm tắt buổi sáng và báo trước việc ngày mai.",
+        "Đặt giờ yên tĩnh. Lời nhắc rơi vào giờ này được báo sớm lên trước đó.",
+        "Bấm **Gửi thử một thông báo**. Máy phải hiện một thông báo."
        ]
       }
      ]
@@ -474,7 +502,7 @@
      "icon": "layout-grid",
      "why": "Xem buổi học kế tiếp mà không cần mở app. Chỉ có trên bản cài Android.",
      "list": [
-      "Vào **Cá nhân**, phần Thông báo & Giao diện, bấm **Thêm** ở dòng **Lịch trên màn hình chính**.",
+      "Vào **Cá nhân**, phần Giao diện, bấm **Thêm** ở dòng **Lịch trên màn hình chính**.",
       "Máy hỏi thì chọn **Thêm vào màn hình chính**.",
       "Máy không hỏi: giữ ngón tay trên chỗ trống của màn hình chính, chọn **Tiện ích**, tìm **Student Hub** rồi kéo ra.",
       "Chạm vào ô lịch để mở app."
@@ -1134,6 +1162,19 @@
   }
  ],
  "log": [
+  {
+   "date": "2026-12-31",
+   "title": "Hộp thông báo và nhắc việc theo ý bạn",
+   "items": [
+    "Chuông ở góc trên gom lời nhắc, cảnh báo học vụ và tin của thầy cô, có số tin chưa đọc.",
+    "Buổi sáng tóm tắt việc trong ngày, buổi tối báo trước việc ngày mai và số thẻ cần ôn. Đổi giờ hoặc tắt được.",
+    "Báo khi giảng viên nhắn, hẹn gặp, giao việc; khi phòng ban trả lời; khi phiếu rèn luyện và hồ sơ được duyệt. App Android báo được cả lúc đang đóng.",
+    "Bấm Đã xong hoặc Nhắc lại sau 1 giờ ngay trên thông báo.",
+    "Giờ yên tĩnh ban đêm, chọn loại tin muốn nhận.",
+    "Bản web trước đây hay lỡ lời nhắc khi trang mở lâu, nay đã sửa.",
+    "Giảng viên có chuông báo khi sinh viên nhắn hoặc trả lời lịch hẹn."
+   ]
+  },
   {
    "date": "2026-12-31",
    "title": "Tự kiểm thử, trợ lý hiểu nhiều câu hơn",

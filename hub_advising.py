@@ -64,7 +64,7 @@ def case_plan(case_id):
         due = _date(data, "due", "hạn")
         if due and due < vn_today():
             raise HubError("Hạn phải từ hôm nay trở đi.")
-        plan.append({"id": secrets.token_urlsafe(6), "text": _text(data, "text", "việc cần làm", 200, True), "due": due, "done": False, "by": account["name"]})
+        plan.append({"id": secrets.token_urlsafe(6), "text": _text(data, "text", "việc cần làm", 200, True), "due": due, "done": False, "by": account["name"], "at": _iso()})
     else:
         item = next((p for p in plan if p["id"] == data.get("item")), None)
         if not item:

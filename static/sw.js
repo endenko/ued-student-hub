@@ -1,15 +1,15 @@
 /* UED Calculate Service Worker: mở app ngay từ bản lưu trên máy, tải bản mới ở nền, nhắc lịch.
  * Mỗi bản phát hành là một bộ tệp trọn vẹn: tăng số ở static/app/version.js và CACHE rồi chạy scripts/build_shell.py. */
-const VERSION = 'kt15';
-const CACHE = 'ued-calculate-static-v38';
+const VERSION = 'kt16';
+const CACHE = 'ued-calculate-static-v39';
 // Thiếu một tệp ở đây thì không cài bản mới, máy giữ nguyên bản cũ đang chạy được.
 const NEEDED = [
     '/',
-    '/static/css/ued-calculate.css?v=kt15',
-    '/static/css/portal.css?v=kt15',
+    '/static/css/ued-calculate.css?v=kt16',
+    '/static/css/portal.css?v=kt16',
     '/static/app/device.js',
     '/static/vendor/qrcode.js',
-    '/static/app/main.js?v=kt15',
+    '/static/app/main.js?v=kt16',
     '/static/app/db.js',
     '/static/app/ui.js',
     '/static/app/ued-campus.js',
@@ -50,10 +50,12 @@ const NEEDED = [
     '/static/app/hub/lesson.js',
     '/static/app/hub/week.js',
     '/static/app/hub/money.js',
+    '/static/app/hub/inbox.js',
     '/static/app/hub/update.js',
     '/static/app/calc-engine.js',
     '/static/app/hub/agenda.js',
     '/static/app/icons.js',
+    '/static/app/hub/notify-plan.js',
     '/static/app/hub/risk-engine.js',
     '/static/app/hub/attendance.js',
     '/static/app/hub/days-off.js',
@@ -72,6 +74,7 @@ const NEEDED = [
     '/static/app/hub/exam-target.js',
     '/static/app/hub/study-path.js',
     '/static/app/hub/free-slots.js',
+    '/static/app/hub/notify-settings.js',
     '/static/app/hub/review-plan.js',
     '/static/app/hub/data.js',
     '/static/app/version.js',
@@ -142,7 +145,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
-    const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+    const { url = '/', ref } = event.notification.data || {};
+    const targetUrl = event.action && ref ? `/#inbox?act=${event.action}&ref=${encodeURIComponent(ref)}` : url;
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
             if (list.length) {
@@ -156,7 +160,27 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 let reminderItems = [];
+// Trình duyệt hay tắt rồi bật lại service worker: việc đã báo được ghi vào bộ nhớ đệm để không báo lại.
+const FIRED = 'ued-notify-fired';
 const firedKeys = new Set();
+const actionsOf = (item) => (['task', 'snooze'].includes(item.kind) && item.ref ? [{ action: 'done', title: 'Đã xong' }, { action: 'later', title: 'Nhắc lại sau 1 giờ' }] : []);
+
+async function fireOnce(key, item) {
+    const cache = await caches.open(FIRED);
+    const mark = `/${encodeURIComponent(key)}`;
+    if (await cache.match(mark)) return;
+    await cache.put(mark, new Response(String(Date.now())));
+    await self.registration.showNotification(item.title, {
+        body: item.body || '',
+        tag: key,
+        icon: '/static/ued-logo.png',
+        badge: '/static/favicon-32.png',
+        actions: actionsOf(item),
+        data: { url: item.url || '/#exams', ref: item.ref || '' },
+    });
+    const old = await cache.keys();
+    if (old.length > 200) await Promise.all(old.slice(0, 100).map((k) => cache.delete(k)));
+}
 let reminderTimer = null;
 let focusLockUntil = 0;
 let focusAllowUrgent = true;
@@ -175,13 +199,7 @@ function armReminders() {
                 continue;
             }
             firedKeys.add(key);
-            self.registration.showNotification(item.title, {
-                body: item.body || '',
-                tag: key,
-                icon: '/static/ued-logo.png',
-                badge: '/static/favicon-32.png',
-                data: { url: item.url || '/#exams' },
-            }).catch(() => {});
+            fireOnce(key, item).catch(() => {});
         } else if (due > now && (next === null || due < next)) {
             next = due;
         }

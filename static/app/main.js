@@ -3,7 +3,7 @@
  * Initializes IndexedDB, Service Worker v3, PWA install prompt, offline indicator, and theme.
  */
 import { advanceSemester, ensureBootstrap, getAll, getCurrentSemester, getSettings, putItem } from './db.js';
-import { closeModal, esc, icon, openModal, renderIcons, semesterFullLabel, syncServiceWorkerReminders, toast } from './ui.js';
+import { closeModal, esc, icon, openModal, renderIcons, semesterFullLabel, toast } from './ui.js';
 import { decodeUedRoom } from './ued-campus.js';
 import { applyTheme, bindThemeControls, renderThemeControlsHtml } from './theme.js';
 import { renderDashboard } from './views/dashboard.js';
@@ -43,6 +43,7 @@ import { renderPractice } from './hub/practice.js';
 import { renderLessons } from './hub/lesson.js';
 import { renderWeek } from './hub/week.js';
 import { renderMoney } from './hub/money.js';
+import { renderInbox, startInbox, syncNotices } from './hub/inbox.js';
 import { checkUpdate, watchWebUpdate } from './hub/update.js';
 
 const ROUTES = {
@@ -69,6 +70,7 @@ const ROUTES = {
     roadmap: { title: 'Tiến độ học tập', render: renderRoadmap },
     planner: { title: 'Sắp xếp tín chỉ & Gợi ý môn', render: renderCreditPlanner },
     catalog: { title: 'Danh mục học phần', render: renderCatalog },
+    inbox: { title: 'Thông báo', render: renderInbox },
     reminders: { title: 'Nhắc nhở học tập', render: renderReminders },
     courses: { title: 'Sổ môn học', render: renderCourses },
     free: { title: 'Giờ rảnh chung', render: renderFree },
@@ -193,18 +195,14 @@ function updateNetworkStatus() {
     }
 }
 
-async function syncRemindersToSW() {
-    syncWidget().catch((e) => console.warn('[widget]', e));
-    try {
-        const [exams, reminders, settings, classes, currentSem] = await Promise.all([
-            getAll('examinations'),
-            getAll('reminders'),
-            getSettings(),
-            getAll('timetables'),
-            getCurrentSemester(),
-        ]);
-        syncServiceWorkerReminders(exams, reminders, settings, classes, currentSem);
-    } catch (_e) { /* ignore */ }
+let noticeTimer = null;
+/** Nhiều thay đổi liền nhau thì chỉ xếp lịch báo một lần. */
+function syncRemindersToSW() {
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => {
+        syncWidget().catch((e) => console.warn('[widget]', e));
+        syncNotices().catch((e) => console.warn('[notify]', e));
+    }, 250);
 }
 
 async function openGlobalSearch() {
@@ -222,6 +220,7 @@ async function openGlobalSearch() {
     const portal = portalOf();
     const shortcuts = portal !== 'student' ? [...document.querySelectorAll(`.sidebar [data-for="${portal}"] [data-route], .sidebar [data-route=guide]`)].map((b) => ({ label: b.textContent.trim(), sub: 'Mở trang', route: b.dataset.route, params: b.dataset.tab ? { tab: b.dataset.tab } : {}, ic: 'arrow-right' })) : [
         { label: 'Tổng quan hôm nay', sub: 'Lịch học, CPA & nhắc nhở', route: 'dashboard', ic: 'home' },
+        { label: 'Thông báo', sub: 'Lời nhắc, tin của thầy cô', route: 'inbox', ic: 'bell' },
         { label: 'Sổ môn học', sub: 'Ghi chú, ảnh bảng, tài liệu từng môn', route: 'courses', ic: 'notebook' },
         { label: 'Kế hoạch ôn thi', sub: 'Tự chia buổi ôn vào giờ rảnh', route: 'study', params: { tab: 'exam_prep' }, ic: 'sparkles' },
         { label: 'Giờ rảnh chung', sub: 'Tìm giờ họp nhóm', route: 'free', ic: 'users-round' },
@@ -474,7 +473,7 @@ async function boot() {
     // 7. Sync reminders whenever data changes
     window.addEventListener('uedcalc:data-changed', (ev) => {
         const s = ev.detail?.store;
-        if (s === 'examinations' || s === 'reminders' || s === 'timetables' || s === 'semesters' || s === 'app_settings' || s === '*') {
+        if (s === 'examinations' || s === 'reminders' || s === 'timetables' || s === 'semesters' || s === 'app_settings' || s === 'flashcards' || s === '*') {
             syncRemindersToSW();
         }
     });
@@ -510,6 +509,7 @@ async function boot() {
     });
     scheduleRisk(1500);
     setTimeout(checkUpdate, 3000);
+    startInbox();
 }
 
 boot();

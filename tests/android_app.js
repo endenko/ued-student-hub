@@ -158,6 +158,35 @@ const step = async (name, run) => {
         await until('lịch nhắc vẫn còn sau khi cho phép', async () => (await page.evaluate(async () => (await window.capacitorLocalNotifications.LocalNotifications.getPending()).notifications.length)) > 0);
         await page.evaluate(async () => (await import('/static/app/db.js')).deleteItem('examinations', 'thu-nhac'));
     });
+    await step('app đang đóng vẫn báo khi giảng viên nhắn', async () => {
+        adb('reverse', 'tcp:5055', 'tcp:5055');
+        const admin = await api.admin(BASE);
+        const cls = '24SPT9';
+        await api.call(BASE, 'admin/students', admin, { last: true, students: [{ studentId: 'SV77', name: 'Lê Thử Máy', className: cls, faculty: 'Khoa Toán', cohort: 'K2024', level: 'ok', cpa: 3, credits: 60, debt: 0, reasons: [] }] });
+        const teacher = await api.account(BASE, admin, { role: 'lecturer', name: 'Cô Máy Ảo', classes: [cls] });
+        const student = await api.account(BASE, admin, { role: 'student', name: 'Lê Thử Máy', studentId: 'SV77' });
+        // Trỏ phần chạy nền về máy chủ tạm, không đụng tới máy chủ thật.
+        await page.evaluate((c) => window.UedNative.watchInbox(JSON.stringify(c)), { url: `${BASE}/api/hub/inbox`, token: student.token, seen: [], quietFrom: '', quietTo: '' });
+        assert.match(sh(`dumpsys jobscheduler ${PKG}`), /InboxJob/, 'chưa đặt lịch hỏi tin');
+        await api.call(BASE, 'cases', teacher.token, { studentId: 'SV77', topic: 'hoc-tap', text: 'Em ghé gặp cô nhé' });
+        sh('input keyevent HOME'); await wait(1500);
+        const run = () => console.log('  ', sh(`cmd jobscheduler run -f ${PKG} 4116`).trim());
+        const posted = () => sh('dumpsys notification --noredact');
+        run();
+        await until('tin của giảng viên trên thanh thông báo', () => /Cô Máy Ảo nhắn cho bạn/.test(posted()));
+        assert.doesNotMatch(posted(), /Em ghé gặp cô/, 'nội dung tin nhắn lộ ra ngoài');
+        sh('cmd statusbar expand-notifications'); await wait(1500); shot('08-tin-giang-vien');
+        sh('uiautomator dump /sdcard/ui.xml');
+        const node = [...sh('cat /sdcard/ui.xml').matchAll(/<node [^>]*>/g)].map((x) => x[0]).find((n) => /text="Cô Máy Ảo nhắn cho bạn"/.test(n));
+        const b = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
+        sh(`input tap ${(b[0] + b[2]) / 2 | 0} ${(b[1] + b[3]) / 2 | 0}`);
+        await inApp();
+        await page.waitForFunction(() => location.hash.startsWith('#support'));
+        run(); await wait(4000);
+        assert.doesNotMatch(posted(), /Cô Máy Ảo nhắn cho bạn/, 'báo lại tin đã báo');
+        await page.evaluate(() => window.UedNative.watchInbox(''));
+        assert.doesNotMatch(sh(`dumpsys jobscheduler ${PKG}`).split('Pending queue')[0], /JOB #[^\n]*InboxJob/, 'tắt rồi vẫn còn lịch');
+    });
     await step('ô lịch hôm nay trên màn hình chính', async () => {
         await go('dashboard'); await go('settings');
         const button = (re) => { sh('uiautomator dump /sdcard/ui.xml'); const xml = sh('cat /sdcard/ui.xml'); const m = [...xml.matchAll(/<node [^>]*>/g)].map((x) => x[0]).find((n) => re.test(n)); const b = m && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(m); return b && [(Number(b[1]) + Number(b[3])) / 2, (Number(b[2]) + Number(b[4])) / 2].map(Math.round); };

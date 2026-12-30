@@ -314,6 +314,8 @@ def cases_update(case_id):
         change["waiting"] = "lecturer" if data["meeting"] == "declined" else "meeting"
         if data["meeting"] == "declined":
             change["waitingSince"] = _iso()
+    if "meeting" in change:
+        change["meeting"].update(setAt=_iso(), setBy=account["role"])
     if len(change) == 1 and not update:
         raise HubError("Không có thay đổi nào.")
     _col("hub_cases").update_one({"id": case_id}, {"$set": change, **update})
@@ -363,9 +365,7 @@ def _meeting(raw):
 
 
 # ---------- thông báo ----------
-@hub.get("/api/hub/notices")
-def notices_list():
-    account = current()
+def visible_notices(account) -> list:
     classes = [""]
     if account and account["role"] == "student":
         classes.append(class_key(student_row(account["studentId"]).get("className")))
@@ -379,7 +379,14 @@ def notices_list():
     role = account["role"] if account else ""
     rows = [d for d in rows if role == "admin" or ((not d.get("to") or d["to"] == me) and (not d.get("forLecturers") or role == "lecturer"))]
     rows = [d for d in rows if not d.get("until") or d["until"] >= today or d["accountId"] == me or (account and account["role"] == "admin")][:30]
-    return jsonify(notices=[{**{k: v for k, v in _public(d).items() if k != "accountId"}, "mine": d["accountId"] == me, "expired": bool(d.get("until")) and d["until"] < today} for d in rows])
+    return rows
+
+
+@hub.get("/api/hub/notices")
+def notices_list():
+    account = current()
+    me, today = account["id"] if account else None, vn_today()
+    return jsonify(notices=[{**{k: v for k, v in _public(d).items() if k != "accountId"}, "mine": d["accountId"] == me, "expired": bool(d.get("until")) and d["until"] < today} for d in visible_notices(account)])
 
 
 @hub.post("/api/hub/notices")

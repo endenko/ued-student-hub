@@ -59,6 +59,22 @@ public class NativeBridge extends Plugin {
         TodayWidget.save(activity.getApplicationContext(), days);
     }
 
+    /** Chuỗi rỗng nghĩa là thôi hỏi máy chủ khi app đóng. */
+    @JavascriptInterface
+    public void watchInbox(String config) {
+        InboxJob.configure(activity.getApplicationContext(), config);
+    }
+
+    /** Nơi cần mở khi app được mở từ một tin báo, chỉ trả một lần. */
+    @JavascriptInterface
+    public String takeUrl() {
+        Intent intent = activity.getIntent();
+        String url = intent == null ? null : intent.getStringExtra(InboxJob.EXTRA_URL);
+        if (url == null) return "";
+        intent.removeExtra(InboxJob.EXTRA_URL);
+        return url.startsWith("#") ? url : "";
+    }
+
     /** Hiện hộp hỏi thêm ô lịch vào màn hình chính. Trả false khi màn hình chính của máy không hỗ trợ. */
     @JavascriptInterface
     public boolean pinWidget() {

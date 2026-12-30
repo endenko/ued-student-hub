@@ -17,10 +17,10 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-vietnamese-400.woff2" />
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-latin-700.woff2" />
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-vietnamese-700.woff2" />
-  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=kt15" />
-  <link rel="stylesheet" href="/static/css/portal.css?v=kt15" />
+  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=kt16" />
+  <link rel="stylesheet" href="/static/css/portal.css?v=kt16" />
   <!-- modulepreload -->
-  <link rel="modulepreload" href="/static/app/main.js?v=kt15" />
+  <link rel="modulepreload" href="/static/app/main.js?v=kt16" />
   <link rel="modulepreload" href="/static/app/db.js" />
   <link rel="modulepreload" href="/static/app/ui.js" />
   <link rel="modulepreload" href="/static/app/ued-campus.js" />
@@ -61,10 +61,12 @@
   <link rel="modulepreload" href="/static/app/hub/lesson.js" />
   <link rel="modulepreload" href="/static/app/hub/week.js" />
   <link rel="modulepreload" href="/static/app/hub/money.js" />
+  <link rel="modulepreload" href="/static/app/hub/inbox.js" />
   <link rel="modulepreload" href="/static/app/hub/update.js" />
   <link rel="modulepreload" href="/static/app/calc-engine.js" />
   <link rel="modulepreload" href="/static/app/hub/agenda.js" />
   <link rel="modulepreload" href="/static/app/icons.js" />
+  <link rel="modulepreload" href="/static/app/hub/notify-plan.js" />
   <link rel="modulepreload" href="/static/app/hub/risk-engine.js" />
   <link rel="modulepreload" href="/static/app/hub/attendance.js" />
   <link rel="modulepreload" href="/static/app/hub/days-off.js" />
@@ -83,6 +85,7 @@
   <link rel="modulepreload" href="/static/app/hub/exam-target.js" />
   <link rel="modulepreload" href="/static/app/hub/study-path.js" />
   <link rel="modulepreload" href="/static/app/hub/free-slots.js" />
+  <link rel="modulepreload" href="/static/app/hub/notify-settings.js" />
   <link rel="modulepreload" href="/static/app/hub/review-plan.js" />
   <link rel="modulepreload" href="/static/app/hub/data.js" />
   <link rel="modulepreload" href="/static/app/version.js" />
@@ -162,6 +165,7 @@
 
       <div class="nav-group-label">Student Hub</div>
       <button class="nav-item" data-route="warnings"><i data-lucide="shield-alert"></i> Cảnh báo học vụ <span class="nav-count" data-risk-count hidden></span></button>
+      <button class="nav-item" data-route="inbox"><i data-lucide="bell"></i> Thông báo <span class="nt-count" data-inbox-count hidden></span></button>
       <button class="nav-item" data-route="procedures"><i data-lucide="file-text"></i> Thủ tục sinh viên</button>
       <button class="nav-item" data-route="conduct"><i data-lucide="clipboard-check"></i> Điểm rèn luyện</button>
       <button class="nav-item" data-route="portfolio"><i data-lucide="id-card"></i> Hồ sơ năng lực &amp; CV</button>
@@ -175,7 +179,7 @@
       <button class="nav-item" data-route="simulator"><i data-lucide="calculator"></i> Tính điểm dự kiến</button>
       <button class="nav-item" data-route="semesters"><i data-lucide="layers"></i> Quản lý học kỳ</button>
       <button class="nav-item" data-route="catalog"><i data-lucide="book-open"></i> Danh mục học phần</button>
-      <button class="nav-item" data-route="reminders"><i data-lucide="bell"></i> Nhắc nhở</button>
+      <button class="nav-item" data-route="reminders"><i data-lucide="list-checks"></i> Nhắc nhở</button>
       <button class="nav-item" data-route="study"><i data-lucide="timer"></i> Tự học &amp; Tiện ích</button>
       <button class="nav-item" data-route="free"><i data-lucide="users-round"></i> Giờ rảnh chung</button>
       <button class="nav-item" data-route="week"><i data-lucide="calendar-check"></i> Tổng kết tuần</button>
@@ -238,6 +242,7 @@
           <button class="focus-lock-pill" id="topbarFocusPill" hidden data-route="study" title="Đang khóa thông báo — nhấn để về đồng hồ tập trung"><i data-lucide="shield"></i> <span>Đang tập trung</span></button>
           <span class="status-pill" id="netStatusPill"><span class="status-dot"></span><span id="netStatusText">Trực tuyến</span></span>
           <button class="btn btn-outline btn-icon" id="btnGlobalSearch" title="Tìm nhanh (Ctrl+K)" aria-label="Tìm nhanh toàn ứng dụng"><i data-lucide="search"></i></button>
+          <button class="btn btn-outline btn-icon nt-bell" id="btnInbox" data-route="inbox" title="Thông báo" aria-label="Thông báo"><i data-lucide="bell"></i><span class="nt-count" data-inbox-count hidden></span></button>
           <button class="btn btn-soft btn-sm desktop-only only-student" data-route="ocr"><i data-lucide="camera"></i> Quét ảnh</button>
           <button class="btn btn-outline btn-icon" id="btnHelp" title="Hướng dẫn trang này" aria-label="Hướng dẫn trang này"><i data-lucide="circle-help"></i></button>
           <button class="btn btn-outline btn-icon" id="btnThemePalette" title="Chọn màu &amp; giao diện" aria-label="Chọn màu và giao diện"><i data-lucide="palette"></i></button>
@@ -281,6 +286,6 @@
 
   <script src="/static/app/device.js"></script>
   <script defer src="/static/vendor/qrcode.js"></script>
-  <script type="module" src="/static/app/main.js?v=kt15"></script>
+  <script type="module" src="/static/app/main.js?v=kt16"></script>
 </body>
 </html>

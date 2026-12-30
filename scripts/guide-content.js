@@ -139,14 +139,22 @@ const student = [
             ['Chọn một giờ còn trống của giảng viên.', '#sl'],
             ['Ghi việc cần gặp rồi bấm **Đặt giờ này**.', '#book .btn-primary'],
         ] }], tips: ['Không nhập mật khẩu QLHT vào Student Hub.'] },
-    { id: 'nhac-gio', title: 'Bật nhắc giờ', route: 'settings', icon: 'bell', why: 'Điện thoại báo trước buổi học, buổi thi và hạn nộp.', pics: [
-        { at: 'settings', h: 620, top: '#btnToggleNotif', lift: 120, steps: [
-            ['Vào **Cá nhân**, kéo đến phần Thông báo, bấm **Bật thông báo** rồi chọn Cho phép.', '#btnToggleNotif'],
-            ['Chọn báo trước buổi học bao lâu.', '[data-class-lead="30m"]'],
-            ['Bấm **Gửi thử**. Máy phải hiện một thông báo.', '#btnTestNotif'],
-        ] }], tips: ['Bản APK báo được cả khi đã tắt app. Bản web chỉ báo chắc chắn khi trang đang mở.', 'Không thấy báo: vào Cài đặt của điện thoại, mục Pin, cho Student Hub chạy không giới hạn.'] },
+    { id: 'thong-bao', title: 'Xem thông báo', route: 'inbox', icon: 'bell', why: 'Lời nhắc, cảnh báo học vụ và tin của thầy cô nằm chung một chỗ. Bấm hình chuông ở góc trên để mở, số trên chuông là số tin chưa đọc.', pics: [
+        { at: 'inbox', as: 'an', h: 1000, steps: [
+            ['Bấm vào một tin để mở đúng chỗ cần xem.', '#inboxList .nt-main'],
+            ['Phần **Sắp báo** cho biết điện thoại sẽ báo gì, lúc nào.', '.card:has(#ntOn) .card-title'],
+        ] }], tips: ['Việc cần làm có nút **Đã xong** và **Nhắc lại sau 1 giờ**, cả trong app lẫn trên thanh thông báo.', 'Xong hoặc xóa một việc thì lời nhắc của việc đó tự mất.', 'Tin của thầy cô không hiện nội dung ra màn hình khóa.'] },
+    { id: 'nhac-gio', title: 'Bật và chỉnh giờ báo', route: 'settings', icon: 'bell-ring', why: 'Điện thoại báo trước giờ học, giờ thi, hạn nộp và khi thầy cô trả lời.', pics: [
+        { at: 'settings?at=notify', h: 1000, top: '#notify', steps: [
+            ['Vào **Cá nhân**, phần Thông báo, bấm **Bật thông báo** rồi chọn Cho phép.', '#btnToggleNotif'],
+            ['Bỏ chọn loại nào không muốn nhận.', '[data-np="kind:class"]'],
+            ['Chọn báo trước giờ vào lớp 15 phút, 30 phút hoặc 1 giờ.', '[data-class-lead="30m"]'],
+            ['Đặt giờ nhận tóm tắt buổi sáng và báo trước việc ngày mai.', '[data-nt=morning]'],
+            ['Đặt giờ yên tĩnh. Lời nhắc rơi vào giờ này được báo sớm lên trước đó.', '[data-nt=quietFrom]'],
+            ['Bấm **Gửi thử một thông báo**. Máy phải hiện một thông báo.', '#btnTestNotif'],
+        ] }], tips: ['Android 14 trở lên có thể hỏi thêm quyền Chuông báo và lời nhắc. Cho phép thì mới báo đúng phút.', 'App Android hỏi tin của thầy cô khoảng mỗi giờ khi đang đóng, máy bật tiết kiệm pin thì có thể muộn hơn.', 'Không thấy báo: vào Cài đặt của điện thoại, mục Pin, cho Student Hub chạy không giới hạn.', 'Trên trình duyệt, thông báo chỉ hiện khi trang còn mở.'] },
     { id: 'man-hinh-chinh', title: 'Lịch trên màn hình chính', route: 'settings', icon: 'layout-grid', why: 'Xem buổi học kế tiếp mà không cần mở app. Chỉ có trên bản cài Android.', pics: [], list: [
-        'Vào **Cá nhân**, phần Thông báo & Giao diện, bấm **Thêm** ở dòng **Lịch trên màn hình chính**.',
+        'Vào **Cá nhân**, phần Giao diện, bấm **Thêm** ở dòng **Lịch trên màn hình chính**.',
         'Máy hỏi thì chọn **Thêm vào màn hình chính**.',
         'Máy không hỏi: giữ ngón tay trên chỗ trống của màn hình chính, chọn **Tiện ích**, tìm **Student Hub** rồi kéo ra.',
         'Chạm vào ô lịch để mở app.',
@@ -345,6 +353,7 @@ const school = [
 
 /** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
 const log = [
+    { date: '2026-12-31', title: 'Hộp thông báo và nhắc việc theo ý bạn', items: ['Chuông ở góc trên gom lời nhắc, cảnh báo học vụ và tin của thầy cô, có số tin chưa đọc.', 'Buổi sáng tóm tắt việc trong ngày, buổi tối báo trước việc ngày mai và số thẻ cần ôn. Đổi giờ hoặc tắt được.', 'Báo khi giảng viên nhắn, hẹn gặp, giao việc; khi phòng ban trả lời; khi phiếu rèn luyện và hồ sơ được duyệt. App Android báo được cả lúc đang đóng.', 'Bấm Đã xong hoặc Nhắc lại sau 1 giờ ngay trên thông báo.', 'Giờ yên tĩnh ban đêm, chọn loại tin muốn nhận.', 'Bản web trước đây hay lỡ lời nhắc khi trang mở lâu, nay đã sửa.', 'Giảng viên có chuông báo khi sinh viên nhắn hoặc trả lời lịch hẹn.'] },
     { date: '2026-12-31', title: 'Tự kiểm thử, trợ lý hiểu nhiều câu hơn', items: ['Trợ lý trả lời được việc sắp đến hạn, buổi ôn hôm nay, tiền đã chi, đường tới phòng học, lịch của một ngày bất kỳ và của cả tuần.', 'Câu hỏi nợ môn khớp với trang Cảnh báo: có cả thể chất, quốc phòng; môn đã đạt rồi học cải thiện bị F không tính là nợ.', 'Ô chỉ gõ dấu cách, năm gõ nhầm, ngày nghỉ ngoài học kỳ và ngày bắt đầu sai năm học đều bị chặn, không lưu nhầm.', 'Hai bạn cùng gửi giờ rảnh mà không ghi tên không còn đè lên nhau.', 'Máy không cho chép tự động thì app hiện liên kết để bạn tự chép.'] },
     { date: '2026-12-31', title: 'Tính điểm và nhắc việc chính xác hơn', items: ['Điểm thành phần hai chữ số (7,25) và trọng số lẻ (12,5%) được tính nguyên vẹn, chỉ làm tròn một lần ở điểm học phần.', 'Thêm môn từ danh mục, lộ trình, kế hoạch hay ảnh quét: app tự biết đó là lần học thứ mấy và không tạo dòng trùng.', 'Hạn nộp chỉ có ngày được nhắc tới hết ngày đó. Môn thi chưa có giờ không còn bị coi là đã qua, môn đang thi hiện chữ Đang thi.', 'Kế hoạch ôn trải đều tới sát ngày thi thay vì dồn vào mấy hôm đầu.', 'Sổ chi tiêu cho biết hôm nay còn được chi bao nhiêu, đọc được 1.500k và 50 ngàn đồng.', 'Học phí nhớ đơn giá bạn nhập, tự nhận ra môn học lại.'] },
     { date: '2026-12-30', title: 'Nghỉ lễ, học bù và tính điểm đúng hơn', items: ['Báo nghỉ, dời, học bù hoặc đổi phòng cho từng buổi. Lịch, nhắc nhở, tệp lịch và số buổi còn lại đổi theo.', 'App hỏi trước khi tới ngày lễ có buổi học. Thêm được kỳ nghỉ Tết của Trường.', 'Ghi vắng đúng ngày và đúng số tiết của buổi vừa học. Mức gần giới hạn giống nhau ở mọi trang.', 'Môn học lại đổi mã hoặc thiếu mã vẫn được tính là một môn. Môn chỉ xét đạt mà chưa đạt được tính là còn nợ.', 'Tín chỉ đã đạt và đang học không còn đếm hai lần khi học cải thiện.', 'Đồng hồ tự học chạy đúng cả khi tắt màn hình. Học trước 7 giờ sáng được tính đúng ngày.', 'Hai buổi trùng giờ nằm cạnh nhau trong lưới giờ, không che nhau.'] },

@@ -7,7 +7,8 @@ import {
     clearAllStores, ensureBootstrap, getProfile, getSettings,
     loadDemoData, putItem, exportAllData,
 } from '../db.js';
-import { allowExact, bindProgramFields, loadPrograms, programFields, removeDemo, setReminders } from '../hub/start.js';
+import { bindProgramFields, loadPrograms, programFields, removeDemo } from '../hub/start.js';
+import { notifySettings, wireNotifySettings } from '../hub/notify-settings.js';
 import { canPin, syncWidget } from '../hub/widget.js';
 import { ruleForCohort, ruleLabel } from '../calc-engine.js';
 import {
@@ -18,7 +19,7 @@ import { confirmDialog, esc, icon, renderIcons, toast } from '../ui.js';
 import { bindThemeControls, renderThemeControlsHtml } from '../theme.js';
 import { openCalendarSyncModal } from './timetable.js';
 
-export async function renderSettings(container, navigate) {
+export async function renderSettings(container, navigate, params = {}) {
     const [profile, settings, programs] = await Promise.all([getProfile(), getSettings(), loadPrograms()]);
     const currentRule = ruleForCohort(profile?.cohort);
 
@@ -72,28 +73,9 @@ export async function renderSettings(container, navigate) {
 
             <!-- Backup, Restore & Preferences -->
             <div class="stack">
+                ${notifySettings(settings)}
                 <section class="card stack">
-                    <div class="card-title" style="margin-bottom:4px;"><span>Thông báo &amp; Giao diện</span></div>
-                    <div class="row-between">
-                        <div><div class="fw-700 small">Thông báo nhắc lịch thi / học</div><div class="xs muted">Nhắc tự động kèm phòng học &amp; khu nhà UED</div></div>
-                        <button class="btn ${settings?.notificationPreferences?.enabled ? 'btn-success' : 'btn-soft'} btn-sm" id="btnToggleNotif">
-                            ${settings?.notificationPreferences?.enabled ? 'Đang bật' : 'Bật thông báo'}
-                        </button>
-                    </div>
-                    <div class="row-between" style="flex-wrap:wrap;gap:8px;">
-                        <span class="xs muted fw-700">Nhắc trước giờ vào lớp:</span>
-                        <div class="row" style="gap:6px;">
-                            ${[['15m', '15 phút'], ['30m', '30 phút'], ['1h', '1 giờ']].map(([v, lbl]) => {
-                                const leads = settings?.notificationPreferences?.classLeads || ['15m'];
-                                return `<button type="button" class="chip ${leads.includes(v) ? 'active' : ''}" data-class-lead="${v}">${lbl}</button>`;
-                            }).join('')}
-                            <button type="button" class="btn btn-outline btn-sm" id="btnTestNotif">${icon('bell-ring')} Gửi thử</button>
-                        </div>
-                    </div>
-                    <div class="row-between" style="flex-wrap:wrap;gap:8px;" id="exactRow" hidden>
-                        <span class="xs muted fw-700">Lời nhắc có thể đến trễ vì máy chưa cho phép báo đúng giờ.</span>
-                        <button type="button" class="btn btn-soft btn-sm" id="btnExact">Cho phép</button>
-                    </div>
+                    <div class="card-title" style="margin-bottom:4px;"><span>Giao diện</span></div>
                     ${canPin() ? `<div class="row-between" style="flex-wrap:wrap;gap:8px;">
                         <span><span class="fw-700 small">Lịch trên màn hình chính</span><br><span class="xs muted">Xem buổi học kế tiếp mà không cần mở app</span></span>
                         <button type="button" class="btn btn-soft btn-sm" id="btnPin">Thêm</button>
@@ -148,62 +130,13 @@ export async function renderSettings(container, navigate) {
         renderSettings(container, navigate);
     };
 
-    container.querySelector('#btnToggleNotif').onclick = async () => {
-        await setReminders(!settings.notificationPreferences?.enabled);
-        renderSettings(container, navigate);
-    };
+    wireNotifySettings(container, settings, () => renderSettings(container, navigate));
+    if (params.at === 'notify') setTimeout(() => container.querySelector('#notify')?.scrollIntoView({ block: 'start' }), 60);
 
-    container.querySelectorAll('[data-class-lead]').forEach((btn) => {
-        btn.onclick = async () => {
-            const v = btn.dataset.classLead;
-            const prefs = { ...(settings.notificationPreferences || {}) };
-            const cur = new Set(Array.isArray(prefs.classLeads) ? prefs.classLeads : ['15m']);
-            if (cur.has(v)) {
-                if (cur.size > 1) cur.delete(v);
-            } else {
-                cur.add(v);
-            }
-            prefs.classLeads = Array.from(cur);
-            settings.notificationPreferences = prefs;
-            await putItem('app_settings', settings);
-            toast('Đã cập nhật mốc nhắc trước giờ học!', 'success');
-            renderSettings(container, navigate);
-        };
-    });
-
-    const exactRow = container.querySelector('#exactRow');
-    if (window.UedNotify && settings?.notificationPreferences?.enabled) window.UedNotify.exact().then((ok) => { exactRow.hidden = ok; }).catch(() => {});
-    container.querySelector('#btnExact').onclick = async () => {
-        if (!await allowExact()) return;
-        exactRow.hidden = true;
-        // Ghi lại cài đặt để lịch nhắc được đặt lại theo quyền mới.
-        await putItem('app_settings', await getSettings());
-        toast('Điện thoại sẽ báo đúng giờ.', 'success');
-    };
     container.querySelector('#btnPin')?.addEventListener('click', async () => {
         await syncWidget();
         if (!window.UedNative.pinWidget()) toast('Máy không cho thêm từ đây. Giữ ngón tay trên màn hình chính, chọn Tiện ích, tìm Student Hub.', 'warning', 8000);
     });
-    container.querySelector('#btnTestNotif').onclick = async () => {
-        // Trong app điện thoại, thử đúng đường thông báo của máy mà nhắc giờ dùng.
-        if (window.UedNotify) {
-            if (!await window.UedNotify.allow()) { toast('Máy chưa cho phép thông báo. Bật trong Cài đặt của điện thoại.', 'warning'); return; }
-            await window.UedNotify.show({ title: 'Nhắc giờ đã chạy', body: 'Điện thoại sẽ báo như thế này trước giờ học, giờ thi.', extra: { url: '#dashboard' } });
-            toast('Đã gửi. Kéo thanh thông báo xuống để xem.', 'success');
-            return;
-        }
-        if ('Notification' in window && Notification.permission === 'granted') {
-            try {
-                new Notification('UED Calculate — Thử thông báo', {
-                    body: 'Nhắc trước giờ vào lớp & giờ thi đã sẵn sàng (kèm khu nhà & tầng UED).',
-                    icon: '/static/ued-logo.png',
-                });
-                toast('Đã gửi thông báo thử ra hệ thống!', 'success');
-                return;
-            } catch (_e) { /* fallback */ }
-        }
-        toast('Thử thông báo trong app: Vào lớp sau 15 phút. Phòng A5-206 (Nhà Khuê Văn, tầng 2).', 'info', 4500, { force: true });
-    };
 
     const themePanel = container.querySelector('#settingsThemePanel');
     if (themePanel) {
