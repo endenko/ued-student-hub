@@ -1085,7 +1085,7 @@ def _table_from_words(words, mode, measure, engine, photo=False):
         return _build_handwriting_payload(words, engine)
     sure = sorted(w.get("conf", 1) for w in words if len(w["text"]) > 1)
     sure = sure[len(sure) // 2] if sure else 0
-    if sure < (.8 if photo else .7):  # đo trên bộ ảnh thử: dưới mức này hầu như không ô nào đúng
+    if sure and sure < (.8 if photo else .7):  # đo trên bộ ảnh thử: dưới mức này hầu như không ô nào đúng
         return {"success": False, "error": UNREADABLE, "retake": True}
     result = _build_table(tidy(words), mode, measure, engine, photo)
     if photo and mode != "cpa" and "rows" in result and not result["rows"] and not result.get("fields") and not result.get("summary"):

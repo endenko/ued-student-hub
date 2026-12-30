@@ -44,7 +44,7 @@ const student = [
             ['Chọn loại ảnh. Không chắc thì để **Tự nhận loại ảnh**.', '[data-mode=auto]'],
             ['Bấm **Chọn ảnh** để lấy ảnh có sẵn, chọn được nhiều ảnh một lần.', 'main label:has-text("Chọn ảnh"):not(:has(label))'],
             ['Hoặc bấm **Chụp ảnh**. Giữ máy thẳng, đủ sáng, thấy hết bảng.', 'main label:has-text("Chụp ảnh"):not(:has(label))'],
-        ] }], tips: ['Luôn soát lại kết quả trước khi lưu, nhất là mã phòng và điểm.', 'Ảnh chụp màn hình đọc chính xác hơn ảnh chụp giấy.', 'Lần quét đầu trên web tải khoảng 20 MB bộ đọc ảnh, nên dùng Wi-Fi.'] },
+        ] }], tips: ['Luôn soát lại kết quả trước khi lưu, nhất là mã phòng và điểm.', 'Ảnh chụp màn hình đọc đúng hơn ảnh chụp bằng máy ảnh. Dùng máy tính thì **Dán từ QLHT** là chắc nhất.', 'Phải chụp bằng máy ảnh thì bật sáng màn hình, để bảng đầy khung hình, thấy cả cột Thứ, giữ chắc tay.', 'Lần quét trước bị sai thì quét lại, app sửa các buổi cũ.', 'Lần quét đầu trên web tải khoảng 20 MB bộ đọc ảnh, nên dùng Wi-Fi.'] },
     { id: 'lich-thi', title: 'Lịch thi và hạn nộp', route: 'exams', also: ['reminders'], icon: 'clock-alert', why: 'Lịch thi, bài tập, tiểu luận nằm chung một danh sách theo ngày.', pics: [
         { at: 'exams', h: 920, steps: [
             ['Thêm một buổi thi: tên môn, ngày, giờ, phòng, số báo danh.', '#btnAddEx'],
@@ -344,6 +344,7 @@ const school = [
 
 /** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
 const log = [
+    { date: '2026-12-30', title: 'Quét ảnh chụp chính xác hơn, sửa giao diện bị đè', items: ['Ảnh chụp nghiêng, có sọc, ám vàng, ám xanh, chói hay lộn ngược được nắn lại trước khi đọc.', 'Ảnh rung tay hoặc quá tối thì app nói rõ cần chụp lại, không đưa ra bảng sai.', 'Quét lại thì sửa buổi học cũ thay vì thêm buổi mới chồng giờ. Có ô để bỏ các buổi đọc sai lần trước.', 'Quét bảng điểm lần nữa thì môn đang học nhận điểm mới.', 'Giờ, pin và ba nút của điện thoại không còn đè lên nút của app.'] },
     { date: '2026-12-30', title: 'Mở nhanh hơn, chuyển trang êm hơn', items: ['Bản web mở ngay từ bản lưu trên máy, kể cả khi mạng yếu hoặc mất mạng. Bản mới tải ở nền rồi báo để tải lại.', 'Chuyển trang không còn chớp chữ Đang mở.', 'Bấm Quay lại thì về đúng chỗ đang đọc.', 'Phông chữ nằm sẵn trong app nên không có mạng chữ vẫn đúng kiểu.', 'Tìm nhanh trả kết quả kịp theo tay gõ.'] },
     { date: '2026-12-30', title: 'Giáo án, tập giảng, tổng kết tuần', items: ['Soạn giáo án theo khung của Bộ cho tiểu học, THCS, THPT; in hoặc tải tệp Word.', 'Đồng hồ tập giảng theo từng hoạt động, lưu kết quả vào Sổ thực tập.', 'Tổng kết tuần và việc của tuần tới.', 'Tìm nhanh trong ghi chú môn học, Sổ thực tập và giáo án, gõ không dấu cũng được.'] },
     { date: '2026-12-30', title: 'Sáu công cụ mới cho sinh viên', items: ['Sổ môn học: mỗi môn một trang gom lịch, vắng, thi, hạn nộp, ghi chú, ảnh bảng và tài liệu.', 'Kế hoạch ôn thi tự chia buổi vào giờ rảnh, lỡ buổi thì xếp lại.', 'Thẻ nhớ tự hẹn ngày ôn lại.', 'Giờ rảnh chung: gửi liên kết cho bạn, app tìm giờ cả nhóm cùng rảnh.', 'Sổ thực tập sư phạm, in được thành nhật ký.', 'Sổ chi tiêu theo tháng.'] },

@@ -1,15 +1,15 @@
 /* UED Calculate Service Worker: mở app ngay từ bản lưu trên máy, tải bản mới ở nền, nhắc lịch.
  * Mỗi bản phát hành là một bộ tệp trọn vẹn: tăng số ở static/app/version.js và CACHE rồi chạy scripts/build_shell.py. */
-const VERSION = 'kt11';
-const CACHE = 'ued-calculate-static-v34';
+const VERSION = 'kt12';
+const CACHE = 'ued-calculate-static-v35';
 // Thiếu một tệp ở đây thì không cài bản mới, máy giữ nguyên bản cũ đang chạy được.
 const NEEDED = [
     '/',
-    '/static/css/ued-calculate.css?v=kt11',
-    '/static/css/portal.css?v=kt11',
+    '/static/css/ued-calculate.css?v=kt12',
+    '/static/css/portal.css?v=kt12',
     '/static/app/device.js',
     '/static/vendor/qrcode.js',
-    '/static/app/main.js?v=kt11',
+    '/static/app/main.js?v=kt12',
     '/static/app/db.js',
     '/static/app/ui.js',
     '/static/app/ued-campus.js',

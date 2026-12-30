@@ -132,6 +132,9 @@ export function applyTheme({ theme = 'light', accentId = 'ued_blue', customColor
     root.style.setProperty('--blue-bright', pal.bright);
     root.style.setProperty('--blue-light', resolvedMode === 'dark' ? pal.darkTint : pal.light);
 
+    // Trong app Android nền phía sau giờ và pin là nền của app: nền sáng thì chữ tối, nền tối thì chữ sáng.
+    window.Capacitor?.Plugins?.SystemBars?.setStyle({ style: resolvedMode === 'dark' ? 'DARK' : 'LIGHT' })?.catch?.(() => {});
+
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', pal.primary);
 

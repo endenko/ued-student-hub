@@ -70,6 +70,22 @@ const step = async (name, run) => {
     const logout = () => page.evaluate(async () => { Object.keys(localStorage).filter((k) => /session/i.test(k)).forEach((k) => localStorage.removeItem(k)); Object.keys(sessionStorage).forEach((k) => sessionStorage.removeItem(k)); location.hash = '#login'; location.reload(); });
 
     await step('mở app lần đầu', async () => { await start(); await wait(1500); shot('01-mo-app'); });
+    await step('thanh hệ thống không đè lên nút', async () => {
+        const got = await page.evaluate(() => {
+            const probe = document.createElement('div');
+            probe.style.cssText = 'position:fixed;padding:var(--safe-t) 0 var(--safe-b)';
+            document.body.append(probe);
+            const css = getComputedStyle(probe), top = parseFloat(css.paddingTop), bottom = parseFloat(css.paddingBottom);
+            probe.remove();
+            const menu = document.querySelector('#mobileMenu').getBoundingClientRect(), nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+            const low = Math.max(...[...document.querySelectorAll('.bn-item')].map((e) => e.getBoundingClientRect().bottom));
+            return { top, bottom, menu: menu.top, nav: nav.bottom, low, tall: innerHeight, screen: screen.height };
+        });
+        console.log('  chỗ của thanh hệ thống', JSON.stringify(got));
+        // WebView mới báo chỗ qua CSS, WebView cũ thì Capacitor thu nhỏ khung web: cách nào cũng không được đè nhau
+        assert.ok(got.top > 0 || got.tall < got.screen, 'App tràn màn hình mà không biết chỗ của thanh trạng thái');
+        assert.ok(got.menu >= got.top && got.low <= got.tall - got.bottom + 1 && Math.abs(got.nav - got.tall) <= 1);
+    });
     await step('gọi được máy chủ thật', async () => {
         const got = await page.evaluate(async () => Promise.all(['/api/hub/notices', '/api/hub/procedures'].map(async (u) => (await fetch(u)).status)));
         assert.deepEqual(got, [200, 200], origin);

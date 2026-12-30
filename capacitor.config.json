@@ -3,6 +3,9 @@
   "appName": "UED Student Hub",
   "webDir": "www",
   "plugins": {
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
+    },
     "LocalNotifications": {
       "smallIcon": "ic_stat_hub",
       "iconColor": "#2455D6"

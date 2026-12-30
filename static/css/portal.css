@@ -18,7 +18,7 @@ body[data-role="guest"] .pt-user .pt-avatar { display: none; }
 @media (min-width: 821px) {
   body[data-portal="lecturer"] .sidebar { display: none; }
   body[data-portal="lecturer"] .main-wrap { margin-left: 0; }
-  body[data-portal="lecturer"] .advisor-nav { display: flex; align-items: center; gap: 4px; padding: 0 24px; height: 60px; background: var(--navy); color: #fff; position: sticky; top: 0; z-index: 31; }
+  body[data-portal="lecturer"] .advisor-nav { display: flex; align-items: center; gap: 4px; padding: var(--safe-t) 24px 0; height: calc(60px + var(--safe-t)); background: var(--navy); color: #fff; position: sticky; top: 0; z-index: 31; }
   body[data-portal="lecturer"] .topbar { position: static; }
   .advisor-nav img { width: 34px; height: 34px; border-radius: 9px; background: #fff; padding: 2px; margin-right: 6px; }
   .advisor-nav > strong { margin-right: 18px; }
@@ -160,7 +160,7 @@ body[data-role="guest"] .pt-user .pt-avatar { display: none; }
 /* Mẫu xem thử đứng giữa ô xanh và thẻ sinh viên thì thẻ không trồi lên che nó */
 .demo-strip + .id-card, #noticeStrip:not([hidden]) + .id-card { margin-top: 0; }
 /* Đang mở hộp thoại thì thông báo hiện ở trên cùng, không che nút trong hộp */
-body:has(#activeModal) .toast-stack { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; }
+body:has(#activeModal) .toast-stack { top: calc(12px + var(--safe-t)); bottom: auto; }
 
 /* Trang Hướng dẫn */
 .gd-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -236,7 +236,7 @@ body:has(#activeModal) .toast-stack { top: calc(12px + env(safe-area-inset-top, 
 
 /* Giáo án, tập giảng, tổng kết tuần */
 .ls-card { flex-wrap: nowrap; } .ls-card > button:first-child { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; text-align: left; display: grid; gap: 4px; cursor: pointer; overflow-wrap: anywhere; } .ls-card .btn { flex: none; }
-.ls-time { position: sticky; top: 66px; z-index: 5; margin: 14px 0; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 14px; } .ls-time.over strong, .ls-time.over span { color: var(--red-text); }
+.ls-time { position: sticky; top: calc(var(--topbar-h) + 8px); z-index: 5; margin: 14px 0; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 14px; } .ls-time.over strong, .ls-time.over span { color: var(--red-text); }
 .ls-act { display: flex; align-items: center; gap: 10px; } .ls-act > .input { flex: 1; min-width: 0; font-weight: 700; }
 .ls-num { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--blue); color: #fff; font-weight: 700; }
 .ls-stage { text-align: center; } .ls-clock { font-size: clamp(64px, 20vw, 120px); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; } .ls-clock.over { color: #ffd2d2; }
