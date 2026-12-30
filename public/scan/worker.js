@@ -109,6 +109,10 @@ self.onmessage = ({ data }) => {
             t = performance.now();
             const grid = Grid.measure(page, words, columns);
             clock('grid', t);
+            // Nắn cột có thể đẩy chữ sát mép ra ngoài ảnh vài điểm: máy chủ chỉ nhận vị trí nằm trong ảnh.
+            const inside = (v, top) => Math.min(top, Math.max(0, v));
+            for (const w of words) { w.x = inside(w.x, page.cols); w.y = inside(w.y, page.rows); }
+            if (grid?.cols) grid.cols = grid.cols.map((edges) => edges.map((x) => inside(x, page.cols)));
             self.postMessage({ id, words, grid, photo: camera, width: page.cols, height: page.rows, times });
             page.delete();
         } catch (error) {

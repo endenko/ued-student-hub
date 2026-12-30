@@ -1,7 +1,7 @@
 /** Quét ảnh ngay trên máy sinh viên. Ảnh ở lại trên máy, máy chủ chỉ nhận chữ và vị trí để xếp thành bảng.
  *  Phần nặng nằm trong public/scan và chỉ tải khi quét lần đầu. */
 export const SCAN_VERSION = '2';
-const SIDE = (navigator.deviceMemory || 4) < 4 ? 3200 : 4000; // như PHOTO_SIDE trên máy chủ, máy ít RAM thì nhỏ hơn
+const SIDE = 3200;              // đo trên bộ ảnh thử: 4000 không đúng hơn mà tốn thêm bộ nhớ
 const PHOTO_SIDE = 2200;        // ảnh lớn cỡ này là ảnh chụp; nhỏ hơn thì bộ đọc tự xét, vì ảnh gửi qua Zalo bị thu nhỏ
 const QUIET = 180_000;          // máy yếu có thể đọc lâu, nhưng im quá mức này là đã treo
 const IDLE = 90_000;            // không quét nữa thì trả lại bộ nhớ
