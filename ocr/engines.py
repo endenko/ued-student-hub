@@ -445,6 +445,20 @@ def _get_rapid():
     return _rapid
 
 
+DET_PIXELS = int(os.environ.get("RAPID_DET_PIXELS", "1750000"))
+
+
+def _bound_detector(reader, path):
+    """Bước dò chữ tốn RAM theo số điểm ảnh: ảnh lớn thì dò trên bản nhỏ hơn, còn đọc chữ vẫn cắt từ bản lớn."""
+    from PIL import Image
+    if reader.text_det is None:  # rapidocr chỉ dựng bộ dò ở lần gọi đầu
+        reader(np.full((64, 64, 3), 255, np.uint8), use_rec=False)
+    with Image.open(path) as image:
+        width, height = image.size
+    scale = min(1.0, (DET_PIXELS / (width * height)) ** .5)
+    reader.text_det.limit_side_len = int(min(2600, scale * max(width, height)))
+
+
 def rapid_words(image_path):
     tmp_path = None
     try:
@@ -454,7 +468,9 @@ def rapid_words(image_path):
         # Ngưỡng mặc định 0,5 làm rơi dấu "x" nhỏ trong lưới tuần, mất hẳn một tuần học mà không báo.
         # Đọc với ngưỡng thấp hơn nhưng dưới 0,5 chỉ giữ lại dấu "x".
         with _rapid_lock:
-            r = _get_rapid()(path, text_score=0.2)
+            reader = _get_rapid()
+            _bound_detector(reader, path)
+            r = reader(path, use_det=True, use_rec=True, text_score=0.2)
         words = []
         if r is not None and r.boxes is not None:
             scores = getattr(r, 'scores', None)
