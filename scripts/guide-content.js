@@ -241,6 +241,47 @@ const student = [
             ['Lời bạn đã soạn hiện chữ to bên dưới.', '#rNote'],
         ] }],
         tips: ['Điện thoại rung khi còn một phút và khi hết giờ. Màn hình được giữ sáng.', 'Tập xong, lưu kết quả vào Sổ thực tập để so lần sau.', 'Khoa có thể dùng mẫu riêng, hỏi giảng viên trước khi nộp.'] },
+    { id: 'don-thu', title: 'Viết đơn, viết thư cho thầy cô', route: 'letters', icon: 'mail', why: 'Chọn mẫu, điền vài ô là có tờ đơn hoặc lá thư hoàn chỉnh.', pics: [
+        { at: 'letters', h: 940, steps: [
+            ['Chọn đơn cần in ra ký tên.', '[data-new=nghi-hoc]'],
+            ['Hoặc chọn thư gửi qua email.', '[data-new=hoi-diem]'],
+            ['Hoãn thi, phúc khảo, bảo lưu phải dùng mẫu của Trường. Kéo xuống cuối trang để tải.', ''],
+        ] }, { at: 'letters?new=nop-muon', h: 1180, act: fill({ '[data-f=what]': 'Tiểu luận cuối kỳ', '[data-f=to2]': '2026-11-25', '[data-f=why]': 'Máy tính hỏng, đang sửa' }), steps: [
+            ['Điền các ô. Chọn môn thì app tự điền tên thầy cô có trong lịch học.', '[data-f=what]'],
+            ['Muốn nói theo ý mình thì mở **Sửa lời văn**.', '#ltOwnBox summary'],
+        ] }], tips: ['Lời văn mẫu do nhóm làm app soạn, không phải mẫu chính thức của Trường.', 'App không tự gửi thư. Bạn chép hoặc mở hộp thư rồi tự gửi.'] },
+    { id: 'luyen-de', title: 'Luyện đề trắc nghiệm', route: 'quiz', icon: 'square-check-big', why: 'Dán đề cương có đáp án, app tách câu cho bạn làm thử và nhớ câu sai.', pics: [
+        { at: 'quiz', h: 760, act: async (p) => { await p.click('#qzNew'); await p.fill('#qeForm [name=text]', 'Câu 1: Thủ đô Việt Nam?\nA. Huế\nB. Hà Nội\nĐáp án: B\n\nCâu 2: 3 x 3 bằng mấy?\nA. 9\nB. 6\nĐáp án: A'); await p.waitForTimeout(400); }, steps: [
+            ['Bấm **Thêm bộ đề**, dán câu hỏi và đáp án vào đây.', '#qeForm [name=text]'],
+            ['App báo ngay đọc được bao nhiêu câu, câu nào thiếu đáp án.', '#qeSee'],
+        ] }, { at: 'quiz?id=demo_q1', h: 960, steps: [
+            ['Chọn **Luyện** để xem đáp án ngay, hoặc **Thi thử** có bấm giờ.', '#qdForm [name=mode]'],
+            ['Chỉ làm lại những câu lần trước sai.', '#qdWrong'],
+            ['Gửi bộ đề cho bạn cùng lớp bằng liên kết.', '#qdShare'],
+        ] }], tips: ['Trên máy tính, bấm phím A, B, C, D để chọn và phím mũi tên để sang câu.', 'Có thẻ nhớ rồi thì tạo đề từ thẻ nhớ.', 'Đáp án đúng hay sai là do đề bạn dán vào, app không tự giải.'] },
+    { id: 'khoa-luan', title: 'Làm khóa luận, tiểu luận', route: 'thesis', icon: 'book-marked', why: 'Biết tuần này phải xong phần nào, không quên góp ý của thầy cô.', pics: [
+        { at: 'thesis?id=demo_t1', h: 800, steps: [
+            ['Thêm đề tài với hạn nộp, app chia sẵn các mốc. Xong mốc nào thì đánh dấu.', '[data-done]'],
+            ['Đổi tên hoặc dời ngày của mốc.', '.th-step [data-edit]'],
+            ['Sau mỗi lần gặp thầy cô, ghi góp ý ở đây. Việc cần sửa tự thành mốc mới.', '[data-tab=meets]'],
+        ] }, { at: 'thesis?id=demo_t1&tab=sources', h: 920, steps: [
+            ['Chọn kiểu trích dẫn.', '[data-style=ieee]'],
+            ['Đọc tài liệu nào thì thêm vào ngay.', '#srNew'],
+            ['Chạm để chép phần trích trong bài.', '[data-cite]'],
+            ['Cuối cùng tải cả danh mục, đã xếp sẵn.', '#srWord'],
+        ] }], tips: ['Cách ghi theo Phụ lục III của Trường cho đề tài cấp Trường. Khoa có thể yêu cầu khác, hỏi người hướng dẫn trước khi nộp.'] },
+    { id: 'xin-viec', title: 'Theo dõi hồ sơ xin việc', route: 'jobs', icon: 'briefcase', why: 'Mỗi nơi ứng tuyển một thẻ, không lỡ hạn nộp hồ sơ.', pics: [
+        { at: 'jobs', h: 900, steps: [
+            ['Ghi nơi ứng tuyển cùng hạn nộp. Hạn tự vào Nhắc nhở.', '#jbNew'],
+            ['Chuẩn bị xong giấy tờ nào thì đánh dấu.', '[data-paper]'],
+            ['Nộp xong thì chuyển sang bước sau.', '[data-next]'],
+        ] }], tips: ['Mục **Thi viên chức giáo viên gồm những gì** ở cuối trang tóm tắt hai vòng thi. Mỗi nơi có thông báo riêng, luôn đọc thông báo đó.'] },
+    { id: 'thoi-quen', title: 'Giữ thói quen mỗi ngày', route: 'habits', icon: 'repeat', why: 'Đánh dấu mỗi ngày để thấy mình đã làm đều bao lâu.', pics: [
+        { at: 'habits', h: 760, steps: [
+            ['Thêm việc muốn làm đều, chọn ngày và giờ nhắc.', '#hbNew'],
+            ['Chạm vào ô của ngày khi đã làm.', '.hb-day.now'],
+            ['Chuỗi ngày và tỉ lệ làm được hiện ở dưới.', '.hb-card p:last-child'],
+        ] }], tips: ['Thói quen của hôm nay cũng hiện ở trang Tổng quan, chạm là xong.'] },
     { id: 'tong-ket', title: 'Tổng kết tuần', route: 'week', icon: 'calendar-check', why: 'Một trang cho biết tuần này đã làm được gì và tuần tới cần chuẩn bị gì.', pics: [
         { at: 'week', h: 900, steps: [
             ['Bốn ô: buổi học, việc đến hạn, thẻ nhớ đã ôn, tiền đã chi. Chạm để mở.', 'main .kpi-pair'],
@@ -451,6 +492,7 @@ const school = [
 
 /** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
 const log = [
+    { date: '2027-01-03', title: 'Đơn thư, luyện đề, khóa luận, xin việc, thói quen', items: ['Viết đơn, viết thư: mười mẫu như xin nghỉ học, hỏi điểm, xin nộp muộn, xin gặp thầy cô, thư xin việc. In, tải Word hoặc chép sang email.', 'Luyện đề trắc nghiệm: dán đề cương, luyện hoặc thi thử có bấm giờ, làm lại câu sai, gửi đề cho bạn.', 'Khóa luận, tiểu luận: chia mốc theo hạn nộp, ghi góp ý của thầy cô, danh mục tài liệu tham khảo kiểu APA hoặc IEEE.', 'Hồ sơ xin việc: theo dõi từng nơi ứng tuyển, giấy tờ, hạn nộp và ngày phỏng vấn.', 'Mục tiêu và thói quen: đánh dấu mỗi ngày, có giờ nhắc riêng.', 'Nút Quay lại của điện thoại từ một mục nay về đúng danh sách của nó, không nhảy ra trang khác.'] },
     { date: '2027-01-02', title: 'Đồng bộ hai máy, khảo sát, báo cáo cố vấn', items: ['Đồng bộ điện thoại và máy tính: điểm, lịch, nhắc nhở, ghi chú đi theo tài khoản. Dữ liệu được mã hóa trên máy bạn, máy chủ không đọc được.', 'Khảo sát: giảng viên và Nhà trường hỏi, sinh viên trả lời trong app, có thể ẩn danh, kết quả tự thành biểu đồ.', 'Báo cáo cố vấn học tập gom sẵn số liệu của lớp trong học kỳ để giảng viên thêm nhận xét và in.', 'Nút nhỏ trên điện thoại được làm to hơn cho dễ bấm.', 'Sửa các chỗ máy chủ báo lỗi khi nhận dữ liệu sai kiểu.'] },
     { date: '2027-01-02', title: 'Hoạt động và sự kiện', items: ['Sinh viên xem, đăng ký hoạt động của Trường, khoa, lớp ngay trong app. Hết chỗ thì vào danh sách chờ, có chỗ được báo.', 'App báo trước khi hoạt động trùng giờ học hoặc giờ thi, và tự nhắc gần tới giờ.', 'Điểm danh bằng mã đổi mỗi 40 giây hoặc mã QR. Dự xong thì hoạt động tự vào Hồ sơ năng lực và hiện trong phiếu rèn luyện.', 'Phòng ban, khoa và giảng viên đăng hoạt động, dán danh sách đã dự, tải kết quả, xem tổng hợp theo học kỳ.', 'Khi xác nhận hồ sơ, Nhà trường thấy ngay hoạt động nào đã có điểm danh.', 'Nhà trường xem được chuyên cần sinh hoạt lớp của từng lớp.'] },
     { date: '2026-12-31', title: 'Ghi nhanh, bài tập nhóm, điểm danh lớp', items: ['Ghi nhanh: gõ một câu như "nộp tiểu luận thứ 6 lúc 17h" thành hạn nộp, lịch thi hoặc khoản chi. Chia sẻ thẳng tin nhắn từ Zalo vào app.', 'Bài tập nhóm: chia việc, gửi nhau bằng liên kết hoặc mã QR, việc của bạn tự vào Nhắc nhở.', 'Nhắc nhở lặp lại mỗi ngày, tuần, tháng và có danh sách việc nhỏ bên trong.', 'Giảng viên mở điểm danh sinh hoạt lớp bằng mã đổi mỗi 40 giây, tải bảng tổng hợp. Sinh viên xem lại các buổi của mình.', 'Chọn cỡ chữ Thường, Lớn hoặc Rất lớn trong Cài đặt.'] },

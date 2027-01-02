@@ -3,6 +3,7 @@ import { deleteItem, getAll, getById, getProfile, putItem, uid } from '../db.js'
 import { confirmDialog, esc, icon, renderIcons, toast } from '../ui.js';
 import { fromIso, localIso } from './agenda.js';
 import { dateVn, printPaper } from './data.js';
+import { saveWord } from './doc-out.js';
 
 const act = (name, min) => ({ name, min, goal: '', content: '', product: '', steps: '' });
 export const FRAMES = {
@@ -78,15 +79,7 @@ function edit(root, navigate, p) {
         root.querySelector('#lBack').onclick = async () => { await flush(); navigate('lessons'); };
         root.querySelector('#lRun').onclick = async () => { await flush(); navigate('lessons', { id: p.planId, run: 1 }); };
         root.querySelector('#lPrint').onclick = async () => printPaper(lessonPaper(p, await getProfile()), 'Giao an');
-        root.querySelector('#lWord').onclick = async () => {
-            const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>@page{size:21cm 29.7cm;margin:2cm 2cm 2cm 3cm}body{font:13pt "Times New Roman"}h1{font-size:15pt;text-align:center}h2{font-size:13pt}h3{font-size:13pt;font-style:italic}</style></head><body>${lessonPaper(p, await getProfile())}</body></html>`;
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' }));
-            a.download = `Giao-an-${(p.title || 'moi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').replace(/[^a-z0-9]+/gi, '-').slice(0, 50)}.doc`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-            toast('Đã tải tệp Word. Mở bằng Word để chỉnh thêm.', 'success');
-        };
+        root.querySelector('#lWord').onclick = async () => saveWord(lessonPaper(p, await getProfile()), `Giao an ${p.title || 'moi'}`);
         root.querySelector('#lCopy').onclick = async () => { await flush(); const planId = uid('ls'); const { createdAt, ...rest } = structuredClone(p); await putItem('lesson_plans', { ...rest, planId, title: `${p.title || 'Giáo án'} (bản sao)`, date: localIso() }); navigate('lessons', { id: planId }); };
         root.querySelector('#lDel').onclick = async () => { if (!await confirmDialog('Xóa giáo án', `Xóa "${p.title || 'giáo án này'}"?`, 'Xóa', true)) return; clearTimeout(timer); await saving; await deleteItem('lesson_plans', p.planId); navigate('lessons'); };
     };

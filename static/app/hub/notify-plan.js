@@ -3,7 +3,7 @@ import { toMinutes } from '../calc-engine.js';
 import { addDays, buildAgenda, localIso } from './agenda.js';
 import { dueOf } from './srs.js';
 
-export const KINDS = [['class', 'Giờ vào lớp'], ['exam', 'Lịch thi'], ['task', 'Hạn nộp và việc cần làm'], ['people', 'Thầy cô, Nhà trường trả lời hoặc đăng tin']];
+export const KINDS = [['class', 'Giờ vào lớp'], ['exam', 'Lịch thi'], ['task', 'Hạn nộp và việc cần làm'], ['habit', 'Thói quen có đặt giờ'], ['people', 'Thầy cô, Nhà trường trả lời hoặc đăng tin']];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const time = (v, or) => (v === '' ? '' : HHMM.test(v || '') ? v : or);
 
@@ -64,7 +64,7 @@ export function keepQuiet(items, prefs, now = Date.now()) {
     const to = toMinutes(prefs.quietTo);
     const seen = new Set();
     return items.map((item) => {
-        if (['class', 'digest', 'snooze'].includes(item.kind)) return item;
+        if (['class', 'digest', 'snooze', 'habit'].includes(item.kind)) return item;
         const fire = new Date(item.at - item.lead);
         const min = fire.getHours() * 60 + fire.getMinutes();
         const inside = from < to ? min >= from && min < to : min >= from || min < to;

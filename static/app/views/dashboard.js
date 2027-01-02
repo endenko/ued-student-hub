@@ -15,6 +15,8 @@ import { attendanceOf, currentLogs } from '../hub/attendance.js';
 import { buildAgenda, classesOn, dayTitle, fromIso, lastClassWeek, localIso, nextClass, vnDate } from '../hub/agenda.js';
 import { bindHolidayCard, holidayCard, holidayToAsk } from '../hub/days-off.js';
 import { agendaDay, agendaRow, markClashes } from '../hub/agenda-view.js';
+import { habitStrip, toggleTick } from '../hub/habits.js';
+import { ticksOf } from '../hub/habits-core.js';
 import { isDue } from '../hub/srs.js';
 import { latestNotice } from '../hub/support.js';
 import { backupStrip, bindStart, demoStrip, startCard, startSteps, wantsBackup } from '../hub/start.js';
@@ -22,7 +24,7 @@ import { backupStrip, bindStart, demoStrip, startCard, startSteps, wantsBackup }
 let miniChart = null;
 
 export async function renderDashboard(container, navigate) {
-    const [profile, sem, settings, courses, classesAll, examsAll, reminders, studySessions, attLogs, cards] = await Promise.all([
+    const [profile, sem, settings, courses, classesAll, examsAll, reminders, studySessions, attLogs, cards, habits, ticks] = await Promise.all([
         getProfile(),
         getCurrentSemester(),
         getSettings(),
@@ -33,6 +35,8 @@ export async function renderDashboard(container, navigate) {
         getAll('study_sessions'),
         getAll('attendance_logs'),
         getAll('flashcards'),
+        getAll('habits'),
+        getAll('habit_ticks'),
     ]);
 
     const todayIso = localIso();
@@ -172,6 +176,7 @@ export async function renderDashboard(container, navigate) {
 
         ${holidayCard(holiday)}
 
+        ${habitStrip(habits, ticks, todayIso)}
         <section class="card ag-card">
             <div class="card-title"><span>7 ngày tới</span><span class="row"><button class="btn btn-sm btn-outline" data-nav="reminders" data-add="reminder">${icon('plus')} Hạn nộp</button><button class="btn btn-sm btn-soft" data-nav="exams">Tất cả</button></span></div>
             ${agenda.overdue.length ? `<section class="ag-day ag-overdue"><h3>Quá hạn, chưa đánh dấu xong</h3>${agenda.overdue.slice(0, 3).map((x) => agendaRow({ ...x, note: [vnDate(x.date), x.note].filter(Boolean).join(', ') })).join('')}</section>` : ''}
@@ -211,6 +216,11 @@ export async function renderDashboard(container, navigate) {
                     <button class="quick-btn" data-nav="week"><span class="quick-icon green">${icon('calendar-check')}</span>Tổng kết tuần</button>
                     <button class="quick-btn" data-nav="lessons"><span class="quick-icon orange">${icon('clipboard-pen')}</span>Giáo án, tập giảng</button>
                     <button class="quick-btn" data-nav="practice"><span class="quick-icon">${icon('presentation')}</span>Sổ thực tập</button>
+                    <button class="quick-btn" data-nav="letters"><span class="quick-icon ">${icon('mail')}</span>Viết đơn, thư</button>
+                    <button class="quick-btn" data-nav="quiz"><span class="quick-icon yellow">${icon('square-check-big')}</span>Luyện đề trắc nghiệm</button>
+                    <button class="quick-btn" data-nav="thesis"><span class="quick-icon green">${icon('book-marked')}</span>Khóa luận, tiểu luận</button>
+                    <button class="quick-btn" data-nav="jobs"><span class="quick-icon orange">${icon('briefcase')}</span>Hồ sơ xin việc</button>
+                    <button class="quick-btn" data-nav="habits"><span class="quick-icon green">${icon('repeat')}</span>Mục tiêu, thói quen</button>
                     <button class="quick-btn" data-nav="money"><span class="quick-icon yellow">${icon('wallet')}</span>Sổ chi tiêu</button>
                     <button class="quick-btn" data-nav="simulator"><span class="quick-icon">${icon('calculator')}</span>Tính điểm dự kiến</button>
                     <button class="quick-btn" data-nav="roadmap"><span class="quick-icon">${icon('map')}</span>Tiến độ học tập</button>
@@ -280,6 +290,17 @@ export async function renderDashboard(container, navigate) {
     });
 
     container.querySelector('#qkBar')?.addEventListener('submit', (e) => { e.preventDefault(); navigate('quick', { text: e.target.text.value.trim() }); });
+    container.querySelectorAll('[data-habit]').forEach((el) => {
+        el.addEventListener('click', async () => {
+            el.disabled = true;
+            const done = ticksOf(ticks).get(el.dataset.habit)?.has(todayIso);
+            await toggleTick(habits.find((h) => h.habitId === el.dataset.habit), todayIso, done);
+            const y = window.scrollY;
+            await renderDashboard(container, navigate);
+            window.scrollTo(0, y);
+            container.querySelector(`[data-habit="${CSS.escape(el.dataset.habit)}"]`)?.focus({ preventScroll: true });
+        });
+    });
     container.querySelectorAll('[data-nav]').forEach((el) => {
         el.addEventListener('click', () => {
             const route = el.dataset.nav;

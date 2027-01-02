@@ -50,6 +50,11 @@ import { renderEvents } from './hub/events.js';
 import { renderSurveys } from './hub/surveys.js';
 import { renderRollcall } from './hub/rollcall.js';
 import { renderInbox, startInbox, syncNotices } from './hub/inbox.js';
+import { renderLetters } from './hub/letters.js';
+import { renderQuiz } from './hub/quiz.js';
+import { renderThesis } from './hub/thesis.js';
+import { renderJobs } from './hub/jobs.js';
+import { renderHabits } from './hub/habits.js';
 import { startSync } from './hub/sync.js';
 import { checkUpdate, watchWebUpdate } from './hub/update.js';
 
@@ -90,6 +95,11 @@ const ROUTES = {
     rollcall: { title: 'Điểm danh lớp', render: renderRollcall },
     events: { title: 'Hoạt động và sự kiện', render: renderEvents },
     surveys: { title: 'Khảo sát', render: renderSurveys },
+    letters: { title: 'Viết đơn, thư', render: renderLetters },
+    quiz: { title: 'Luyện đề trắc nghiệm', render: renderQuiz },
+    thesis: { title: 'Khóa luận, tiểu luận', render: renderThesis },
+    jobs: { title: 'Hồ sơ xin việc', render: renderJobs },
+    habits: { title: 'Mục tiêu, thói quen', render: renderHabits },
     study: { title: 'Tự học & Tiện ích SV', render: renderStudyHub },
     campus: { title: 'Bản đồ & Phòng học UED', render: renderCampusMap },
     settings: { title: 'Cá nhân & Cài đặt', render: renderSettings },
@@ -131,12 +141,23 @@ let goingBack = false;
 let turn = 0; // lượt mở trang, 0 là chưa mở trang nào
 const scrolls = new Map();
 history.scrollRestoration = 'manual';
-history.replaceState({ n: 0 }, '');
+history.replaceState({ n: 0, params: history.state?.params }, '');
+// Mở một mục trong trang (một bộ đề, một giáo án) cũng là một bước, để nút Quay lại về danh sách.
+const pageOf = (p = {}) => [p.id, p.new, p.c].filter(Boolean).join('|');
+let activePage = '';
+let lastHash = location.hash;
+function follow() {
+    lastHash = location.hash;
+    const { route, params, hasParams } = parseHash();
+    const want = hasParams ? params : history.state?.params || {};
+    if (ROUTES[route] && (route !== activeRoute || hasParams || pageOf(want) !== activePage)) navigate(route, want, false);
+}
 window.addEventListener('popstate', (e) => {
     scrolls.set(entry, window.scrollY);
     goingBack = Number.isInteger(e.state?.n);
     entry = goingBack ? e.state.n : ++entries;
     if (!goingBack) history.replaceState({ n: entry }, '');
+    else if (location.hash === lastHash) follow(); // cùng địa chỉ thì trình duyệt không báo đổi trang
 });
 
 /** Giữ trang cũ trên màn hình cho tới khi trang mới vẽ xong (chờ tối đa 250 ms), rồi chuyển êm. */
@@ -155,12 +176,15 @@ function swap(paint) {
 async function navigate(route, params = {}, pushHash = true) {
     const key = ROUTES[route] ? route : 'dashboard';
     if (key !== activeRoute) closeModal();
+    const moved = key !== activeRoute || pageOf(params) !== activePage;
     activeRoute = key;
+    activePage = pageOf(params);
     activeTab = params.tab || '';
-    if (pushHash && location.hash !== `#${key}`) {
+    if (pushHash && (moved || location.hash !== `#${key}`)) {
         scrolls.set(entry, window.scrollY);
         entry = ++entries;
-        history.pushState({ n: entry }, '', `#${key}`); // nút Quay lại phải về trang trước, không thoát ứng dụng
+        history.pushState({ n: entry, params: activePage ? { id: params.id, new: params.new, c: params.c } : undefined }, '', `#${key}`);
+        lastHash = location.hash; // nút Quay lại phải về trang trước, không thoát ứng dụng
     }
     const top = !pushHash && goingBack ? scrolls.get(entry) || 0 : 0;
     goingBack = false;
@@ -218,7 +242,7 @@ function syncRemindersToSW() {
 }
 
 async function openGlobalSearch() {
-    const [courses, classes, exams, reminders, flashcards, notes, practice, lessons] = await Promise.all([
+    const [courses, classes, exams, reminders, flashcards, notes, practice, lessons, quizzes, theses, sources, jobs] = await Promise.all([
         getAll('student_courses'),
         getAll('timetables'),
         getAll('examinations'),
@@ -227,6 +251,10 @@ async function openGlobalSearch() {
         getAll('course_notes'),
         getAll('practice_logs'),
         getAll('lesson_plans'),
+        getAll('quizzes'),
+        getAll('theses'),
+        getAll('sources'),
+        getAll('jobs'),
     ]);
     // Giảng viên và cán bộ tìm trong mục của cổng mình, không tìm trong trang của sinh viên.
     const portal = portalOf();
@@ -244,6 +272,11 @@ async function openGlobalSearch() {
         { label: 'Sổ thực tập sư phạm', sub: 'Dự giờ, tập giảng, lên lớp', route: 'practice', ic: 'presentation' },
         { label: 'Giáo án và tập giảng', sub: 'Khung của Bộ, đồng hồ từng hoạt động', route: 'lessons', ic: 'clipboard-pen' },
         { label: 'Tổng kết tuần', sub: 'Đã làm gì, tuần tới có gì', route: 'week', ic: 'calendar-check' },
+        { label: 'Viết đơn, thư', sub: 'Xin nghỉ học, nộp muộn, gặp thầy cô, xin việc', route: 'letters', ic: 'mail' },
+        { label: 'Luyện đề trắc nghiệm', sub: 'Dán đề, thi thử có giờ, làm lại câu sai', route: 'quiz', ic: 'square-check-big' },
+        { label: 'Khóa luận, tiểu luận', sub: 'Mốc việc, góp ý của thầy cô, trích dẫn', route: 'thesis', ic: 'book-marked' },
+        { label: 'Hồ sơ xin việc', sub: 'Hạn nộp, giấy tờ, ngày phỏng vấn', route: 'jobs', ic: 'briefcase' },
+        { label: 'Mục tiêu, thói quen', sub: 'Đánh dấu mỗi ngày, xem chuỗi ngày', route: 'habits', ic: 'repeat' },
         { label: 'Sổ chi tiêu', sub: 'Mức chi mỗi tháng', route: 'money', ic: 'wallet' },
         { label: 'Tự học 40-20 & Khóa thông báo', sub: 'Focus Lock, âm nền, toàn màn hình', route: 'study', params: { tab: 'pomodoro' }, ic: 'timer' },
         { label: 'Thẻ nhớ ôn thi (Flashcards)', sub: 'Lật thẻ, trộn thẻ & nhập nhanh', route: 'study', params: { tab: 'flashcards' }, ic: 'layers' },
@@ -327,6 +360,10 @@ async function openGlobalSearch() {
                         notes.filter((n) => fold(n.text).includes(q)).slice(0, 5).forEach((n) => hits.push({ label: around(n.text), sub: classes.concat(courses).find((c) => courseKey(c) === n.courseKey)?.courseName || 'Sổ môn học', ic: n.kind === 'link' ? 'link' : 'notebook', badge: n.kind === 'link' ? 'Tài liệu' : 'Ghi chú', go: () => navigate('courses', { c: n.courseKey }) }));
                         practice.filter((x) => fold(`${x.title} ${x.good} ${x.fix} ${x.teacher}`).includes(q)).slice(0, 4).forEach((x) => hits.push({ label: x.title, sub: around(`${x.good || ''} ${x.fix || ''}`), ic: 'presentation', badge: 'Thực tập', go: () => navigate('practice') }));
                         lessons.filter((l) => fold(`${l.title} ${l.subject} ${l.cls}`).includes(q)).slice(0, 4).forEach((l) => hits.push({ label: l.title, sub: [l.subject, l.cls].filter(Boolean).join(', '), ic: 'clipboard-pen', badge: 'Giáo án', go: () => navigate('lessons', { id: l.planId }) }));
+                        quizzes.filter((x) => fold(`${x.title} ${x.course}`).includes(q) || x.qs.some((y) => fold(y.q).includes(q))).slice(0, 4).forEach((x) => hits.push({ label: x.title, sub: around(x.qs.find((y) => fold(y.q).includes(q))?.q || `${x.qs.length} câu`), ic: 'square-check-big', badge: 'Bộ đề', go: () => navigate('quiz', { id: x.quizId }) }));
+                        theses.filter((x) => fold(`${x.title} ${x.advisor} ${(x.meets || []).map((m) => m.note).join(' ')}`).includes(q)).slice(0, 3).forEach((x) => hits.push({ label: x.title, sub: x.advisor || '', ic: 'book-marked', badge: 'Đề tài', go: () => navigate('thesis', { id: x.thesisId }) }));
+                        sources.filter((x) => fold(`${x.title} ${x.authors}`).includes(q)).slice(0, 4).forEach((x) => hits.push({ label: x.title, sub: around(x.authors), ic: 'book-marked', badge: 'Tài liệu', go: () => navigate('thesis', { id: x.thesisId, tab: 'sources' }) }));
+                        jobs.filter((x) => fold(`${x.org} ${x.role} ${x.place} ${x.note}`).includes(q)).slice(0, 3).forEach((x) => hits.push({ label: x.org, sub: x.role || '', ic: 'briefcase', badge: 'Xin việc', go: () => navigate('jobs') }));
                     }
                     classes.filter((c) => fold(`${c.courseName} ${c.courseCode} ${c.classroom}`).includes(q)).slice(0, 4).forEach((c) => {
                         hits.push({ label: c.courseName, sub: `${c.classroom || '—'} · ${c.startTime || ''}`, ic: 'calendar-days', badge: 'Lịch học', go: () => navigate('timetable') });
@@ -497,16 +534,13 @@ async function boot() {
     // 7. Sync reminders whenever data changes
     window.addEventListener('uedcalc:data-changed', (ev) => {
         const s = ev.detail?.store;
-        if (s === 'examinations' || s === 'reminders' || s === 'timetables' || s === 'semesters' || s === 'app_settings' || s === 'flashcards' || s === '*') {
+        if (s === 'examinations' || s === 'reminders' || s === 'timetables' || s === 'semesters' || s === 'app_settings' || s === 'flashcards' || s === 'habits' || s === 'habit_ticks' || s === '*') {
             syncRemindersToSW();
         }
     });
 
     // 8. Hash routing
-    window.addEventListener('hashchange', () => {
-        const { route, params, hasParams } = parseHash();
-        if (ROUTES[route] && (route !== activeRoute || hasParams)) navigate(route, params, false);
-    });
+    window.addEventListener('hashchange', follow);
 
     // Ô chỉ toàn dấu cách coi như trống. Năm gõ nhầm kiểu 0026 bị chặn ngay ở ô ngày.
     document.addEventListener('change', (e) => { if (e.target.matches?.('input[type=text], input:not([type]), textarea') && e.target.value && !e.target.value.trim()) e.target.value = ''; }, true);
@@ -520,7 +554,7 @@ async function boot() {
     renderIcons(document);
     labelFields();
     new MutationObserver(labelSoon).observe(document.body, { childList: true, subtree: true });
-    await navigate(initial.route, initial.params, false);
+    await navigate(initial.route, initial.hasParams ? initial.params : history.state?.params || {}, false);
 
     // 9. Rà soát rủi ro học vụ khi mở app và sau mỗi lần dữ liệu đổi
     let riskTimer = null;
@@ -534,7 +568,7 @@ async function boot() {
     scheduleRisk(1500);
     setTimeout(checkUpdate, 3000);
     startInbox();
-    startSync(() => { const { params } = parseHash(); navigate(activeRoute, { ...params, ...(activeTab ? { tab: activeTab } : {}) }, false); });
+    startSync(() => { const { params } = parseHash(); navigate(activeRoute, { ...history.state?.params, ...params, ...(activeTab ? { tab: activeTab } : {}) }, false); });
 }
 
 boot();

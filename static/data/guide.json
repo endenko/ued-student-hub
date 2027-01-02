@@ -810,6 +810,148 @@
      ]
     },
     {
+     "id": "don-thu",
+     "title": "Viết đơn, viết thư cho thầy cô",
+     "route": "letters",
+     "icon": "mail",
+     "why": "Chọn mẫu, điền vài ô là có tờ đơn hoặc lá thư hoàn chỉnh.",
+     "tips": [
+      "Lời văn mẫu do nhóm làm app soạn, không phải mẫu chính thức của Trường.",
+      "App không tự gửi thư. Bạn chép hoặc mở hộp thư rồi tự gửi."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/don-thu-1.webp",
+       "w": 600,
+       "h": 1446,
+       "steps": [
+        "Chọn đơn cần in ra ký tên.",
+        "Hoặc chọn thư gửi qua email.",
+        "Hoãn thi, phúc khảo, bảo lưu phải dùng mẫu của Trường. Kéo xuống cuối trang để tải."
+       ]
+      },
+      {
+       "src": "/static/help/don-thu-2.webp",
+       "w": 600,
+       "h": 1815,
+       "steps": [
+        "Điền các ô. Chọn môn thì app tự điền tên thầy cô có trong lịch học.",
+        "Muốn nói theo ý mình thì mở **Sửa lời văn**."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "luyen-de",
+     "title": "Luyện đề trắc nghiệm",
+     "route": "quiz",
+     "icon": "square-check-big",
+     "why": "Dán đề cương có đáp án, app tách câu cho bạn làm thử và nhớ câu sai.",
+     "tips": [
+      "Trên máy tính, bấm phím A, B, C, D để chọn và phím mũi tên để sang câu.",
+      "Có thẻ nhớ rồi thì tạo đề từ thẻ nhớ.",
+      "Đáp án đúng hay sai là do đề bạn dán vào, app không tự giải."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/luyen-de-1.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Bấm **Thêm bộ đề**, dán câu hỏi và đáp án vào đây.",
+        "App báo ngay đọc được bao nhiêu câu, câu nào thiếu đáp án."
+       ]
+      },
+      {
+       "src": "/static/help/luyen-de-2.webp",
+       "w": 600,
+       "h": 1477,
+       "steps": [
+        "Chọn **Luyện** để xem đáp án ngay, hoặc **Thi thử** có bấm giờ.",
+        "Chỉ làm lại những câu lần trước sai.",
+        "Gửi bộ đề cho bạn cùng lớp bằng liên kết."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "khoa-luan",
+     "title": "Làm khóa luận, tiểu luận",
+     "route": "thesis",
+     "icon": "book-marked",
+     "why": "Biết tuần này phải xong phần nào, không quên góp ý của thầy cô.",
+     "tips": [
+      "Cách ghi theo Phụ lục III của Trường cho đề tài cấp Trường. Khoa có thể yêu cầu khác, hỏi người hướng dẫn trước khi nộp."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/khoa-luan-1.webp",
+       "w": 600,
+       "h": 1231,
+       "steps": [
+        "Thêm đề tài với hạn nộp, app chia sẵn các mốc. Xong mốc nào thì đánh dấu.",
+        "Đổi tên hoặc dời ngày của mốc.",
+        "Sau mỗi lần gặp thầy cô, ghi góp ý ở đây. Việc cần sửa tự thành mốc mới."
+       ]
+      },
+      {
+       "src": "/static/help/khoa-luan-2.webp",
+       "w": 600,
+       "h": 1415,
+       "steps": [
+        "Chọn kiểu trích dẫn.",
+        "Đọc tài liệu nào thì thêm vào ngay.",
+        "Chạm để chép phần trích trong bài.",
+        "Cuối cùng tải cả danh mục, đã xếp sẵn."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "xin-viec",
+     "title": "Theo dõi hồ sơ xin việc",
+     "route": "jobs",
+     "icon": "briefcase",
+     "why": "Mỗi nơi ứng tuyển một thẻ, không lỡ hạn nộp hồ sơ.",
+     "tips": [
+      "Mục **Thi viên chức giáo viên gồm những gì** ở cuối trang tóm tắt hai vòng thi. Mỗi nơi có thông báo riêng, luôn đọc thông báo đó."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/xin-viec-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Ghi nơi ứng tuyển cùng hạn nộp. Hạn tự vào Nhắc nhở.",
+        "Chuẩn bị xong giấy tờ nào thì đánh dấu.",
+        "Nộp xong thì chuyển sang bước sau."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "thoi-quen",
+     "title": "Giữ thói quen mỗi ngày",
+     "route": "habits",
+     "icon": "repeat",
+     "why": "Đánh dấu mỗi ngày để thấy mình đã làm đều bao lâu.",
+     "tips": [
+      "Thói quen của hôm nay cũng hiện ở trang Tổng quan, chạm là xong."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/thoi-quen-1.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Thêm việc muốn làm đều, chọn ngày và giờ nhắc.",
+        "Chạm vào ô của ngày khi đã làm.",
+        "Chuỗi ngày và tỉ lệ làm được hiện ở dưới."
+       ]
+      }
+     ]
+    },
+    {
      "id": "tong-ket",
      "title": "Tổng kết tuần",
      "route": "week",
@@ -1529,6 +1671,18 @@
   }
  ],
  "log": [
+  {
+   "date": "2027-01-03",
+   "title": "Đơn thư, luyện đề, khóa luận, xin việc, thói quen",
+   "items": [
+    "Viết đơn, viết thư: mười mẫu như xin nghỉ học, hỏi điểm, xin nộp muộn, xin gặp thầy cô, thư xin việc. In, tải Word hoặc chép sang email.",
+    "Luyện đề trắc nghiệm: dán đề cương, luyện hoặc thi thử có bấm giờ, làm lại câu sai, gửi đề cho bạn.",
+    "Khóa luận, tiểu luận: chia mốc theo hạn nộp, ghi góp ý của thầy cô, danh mục tài liệu tham khảo kiểu APA hoặc IEEE.",
+    "Hồ sơ xin việc: theo dõi từng nơi ứng tuyển, giấy tờ, hạn nộp và ngày phỏng vấn.",
+    "Mục tiêu và thói quen: đánh dấu mỗi ngày, có giờ nhắc riêng.",
+    "Nút Quay lại của điện thoại từ một mục nay về đúng danh sách của nó, không nhảy ra trang khác."
+   ]
+  },
   {
    "date": "2027-01-02",
    "title": "Đồng bộ hai máy, khảo sát, báo cáo cố vấn",

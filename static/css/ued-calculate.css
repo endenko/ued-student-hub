@@ -288,6 +288,7 @@ img { max-width: 100%; display: block; }
   font-weight: 700;
 }
 .hero-pill-btn:hover { background: rgba(255, 255, 255, 0.28); }
+.hero-pill-btn svg { width: 18px; height: 18px; }
 
 /* Horizontal 6h-18h day bar inside dashboard hero */
 .day-timeline-bar {

@@ -68,7 +68,7 @@ const errors = [];
         // Lịch thi: xếp chung theo ngày, đánh dấu xong
         await go('exams', '.exam-card');
         const order = await page.locator('.exam-group, .exam-open strong').allInnerTexts();
-        assert.deepEqual(order, ['Quá hạn, chưa đánh dấu xong', 'Báo cáo quá hạn', '7 ngày tới', 'Xác suất thống kê', 'Tiểu luận nhóm', 'Nộp bài tập thực hành Lab 4', 'Cấu trúc dữ liệu và giải thuật', 'Sau đó', 'Đóng học phí học kỳ này', 'Tiếng Anh II']);
+        assert.deepEqual(order, ['Quá hạn, chưa đánh dấu xong', 'Báo cáo quá hạn', '7 ngày tới', 'Xác suất thống kê', 'Tiểu luận nhóm', 'Nộp bài tập thực hành Lab 4', 'Cấu trúc dữ liệu và giải thuật', 'Sau đó', 'Đóng học phí học kỳ này', 'Tiếng Anh II', 'Viết xong cơ sở lý luận', 'Khảo sát ở trường thực tập', 'Nộp bản chính']);
         await shot('exams');
         await page.locator('[data-done-rm]').first().click();
         await page.waitForFunction(() => !document.querySelector('main').innerText.includes('Báo cáo quá hạn'));

@@ -62,7 +62,7 @@ const errors = [];
         assert.match(await page.evaluate(() => window.printed), /KẾ HOẠCH BÀI DẠY[\s\S]*PHÉP CỘNG <B>CÓ NHỚ<\/B>[\s\S]*Yêu cầu cần đạt[\s\S]*Điều chỉnh sau bài dạy/);
         await page.evaluate(() => document.querySelector('.print-paper')?.remove());
         const [file] = await Promise.all([page.waitForEvent('download'), page.click('#lWord')]);
-        assert.equal(file.suggestedFilename(), 'Giao-an-Phep-cong-b-co-nho-b-.doc');
+        assert.equal(file.suggestedFilename(), 'Giao-an-Phep-cong-b-co-nho-b.doc');
         assert.match(fs.readFileSync(await file.path(), 'utf8'), /charset="utf-8"[\s\S]*Dòng một<br>Dòng hai/);
 
         // Tập giảng: giờ chạy đúng kể cả khi đồng hồ trang ngủ, tạm dừng không tính

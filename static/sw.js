@@ -1,15 +1,15 @@
 /* UED Calculate Service Worker: mở app ngay từ bản lưu trên máy, tải bản mới ở nền, nhắc lịch.
  * Mỗi bản phát hành là một bộ tệp trọn vẹn: tăng số ở static/app/version.js và CACHE rồi chạy scripts/build_shell.py. */
-const VERSION = 'kt19';
-const CACHE = 'ued-calculate-static-v42';
+const VERSION = 'kt20';
+const CACHE = 'ued-calculate-static-v43';
 // Thiếu một tệp ở đây thì không cài bản mới, máy giữ nguyên bản cũ đang chạy được.
 const NEEDED = [
     '/',
-    '/static/css/ued-calculate.css?v=kt19',
-    '/static/css/portal.css?v=kt19',
+    '/static/css/ued-calculate.css?v=kt20',
+    '/static/css/portal.css?v=kt20',
     '/static/app/device.js',
     '/static/vendor/qrcode.js',
-    '/static/app/main.js?v=kt19',
+    '/static/app/main.js?v=kt20',
     '/static/app/db.js',
     '/static/app/ui.js',
     '/static/app/ued-campus.js',
@@ -57,11 +57,17 @@ const NEEDED = [
     '/static/app/hub/surveys.js',
     '/static/app/hub/rollcall.js',
     '/static/app/hub/inbox.js',
+    '/static/app/hub/letters.js',
+    '/static/app/hub/quiz.js',
+    '/static/app/hub/thesis.js',
+    '/static/app/hub/jobs.js',
+    '/static/app/hub/habits.js',
     '/static/app/hub/sync.js',
     '/static/app/hub/update.js',
     '/static/app/calc-engine.js',
     '/static/app/hub/agenda.js',
     '/static/app/icons.js',
+    '/static/app/hub/habits-core.js',
     '/static/app/hub/notify-plan.js',
     '/static/app/hub/risk-engine.js',
     '/static/app/hub/attendance.js',
@@ -97,9 +103,13 @@ const NEEDED = [
     '/static/app/hub/surveys-admin.js',
     '/static/app/hub/school-people.js',
     '/static/app/hub/busy.js',
+    '/static/app/hub/doc-out.js',
     '/static/app/hub/money-text.js',
     '/static/app/hub/team-core.js',
     '/static/app/hub/events-core.js',
+    '/static/app/hub/letters-core.js',
+    '/static/app/hub/quiz-core.js',
+    '/static/app/hub/cite-core.js',
     '/static/app/hub/sync-core.js',
     '/static/app/hub/holidays.js',
     '/static/app/hub/transcript-import.js',

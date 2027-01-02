@@ -4,6 +4,7 @@
 import { ICONS } from './icons.js';
 import { decodeUedRoom } from './ued-campus.js';
 import { addDays, classesOn, localIso, vnDate } from './hub/agenda.js';
+import { habitNotices } from './hub/habits-core.js';
 import { digestItems, keepQuiet, notifyPrefs } from './hub/notify-plan.js';
 
 export function setFocusLock(active, untilMs = 0, allowUrgent = true) {
@@ -266,11 +267,11 @@ export function reminderItems({ exams = [], reminders = [], classes = [], sem = 
 }
 
 /** Mọi thông báo sắp tới theo cài đặt của người dùng, sớm trước. */
-export function planNotices({ exams = [], reminders = [], settings = null, classes = [], sem = null, cards = [], days = 14, now = Date.now() }) {
+export function planNotices({ exams = [], reminders = [], settings = null, classes = [], sem = null, cards = [], habits = [], ticks = [], days = 14, now = Date.now() }) {
     const prefs = notifyPrefs(settings);
     const on = (kind) => !prefs.off.includes(kind);
     const items = reminderItems({ exams: on('exam') ? exams : [], reminders: on('task') ? reminders : [], classes: on('class') ? classes : [], sem, classLeads: prefs.classLeads, days, now });
-    return keepQuiet([...items, ...digestItems({ classes, exams, reminders, cards, sem, prefs, days: Math.min(days, 7), now })].sort((a, b) => (a.at - a.lead) - (b.at - b.lead)), prefs, now);
+    return keepQuiet([...items, ...(on('habit') ? habitNotices({ habits, ticks, days: Math.min(days, 7), now }) : []), ...digestItems({ classes, exams, reminders, cards, sem, prefs, days: Math.min(days, 7), now })].sort((a, b) => (a.at - a.lead) - (b.at - b.lead)), prefs, now);
 }
 
 let webItems = null;

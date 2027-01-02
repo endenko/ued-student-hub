@@ -8,7 +8,7 @@ import { notifyPrefs } from './notify-plan.js';
 import { getSession } from './session.js';
 
 const DAY = 86400000;
-const LOOK = { exam: 'clock-alert', task: 'list-checks', snooze: 'list-checks', risk: 'shield-alert', case: 'message-circle', meet: 'calendar-clock', ticket: 'message-circle', cv: 'badge-check', drl: 'clipboard-check', roll: 'hand', event: 'calendar-heart', survey: 'clipboard-list', notice: 'megaphone', class: 'calendar-days', digest: 'sun' };
+const LOOK = { exam: 'clock-alert', task: 'list-checks', snooze: 'list-checks', risk: 'shield-alert', case: 'message-circle', meet: 'calendar-clock', ticket: 'message-circle', cv: 'badge-check', drl: 'clipboard-check', roll: 'hand', event: 'calendar-heart', survey: 'clipboard-list', notice: 'megaphone', class: 'calendar-days', digest: 'sun', habit: 'repeat' };
 const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const list = async (now = Date.now()) => (await getAll('inbox')).filter((x) => x.at <= now).sort((a, b) => b.at - a.at);
 
@@ -20,8 +20,8 @@ export async function refreshBadge() {
 }
 
 async function plan() {
-    const [exams, reminders, settings, classes, sem, cards] = await Promise.all([getAll('examinations'), getAll('reminders'), getSettings(), getAll('timetables'), getCurrentSemester(), getAll('flashcards')]);
-    return { items: planNotices({ exams, reminders, settings, classes, sem, cards }), settings, reminders };
+    const [exams, reminders, settings, classes, sem, cards, habits, ticks] = await Promise.all([getAll('examinations'), getAll('reminders'), getSettings(), getAll('timetables'), getCurrentSemester(), getAll('flashcards'), getAll('habits'), getAll('habit_ticks')]);
+    return { items: planNotices({ exams, reminders, settings, classes, sem, cards, habits, ticks }), settings, reminders };
 }
 
 /** Đặt lại lịch báo của máy và ghi trước các lời nhắc vào hộp: tới giờ thì tự hiện, kể cả khi app đang đóng lúc đó. */

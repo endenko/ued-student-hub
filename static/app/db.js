@@ -4,7 +4,7 @@
  * Zero account required; migrates legacy localStorage keys safely without destroying them.
  */
 const DB_NAME = 'ued_calculate_db';
-const DB_VERSION = 10;
+const DB_VERSION = 11;
 
 import { currentWeekNumber, vnDayFromDate } from './calc-engine.js';
 import { localIso } from './hub/agenda.js';
@@ -36,6 +36,14 @@ export const STORES = [
     'lesson_plans',
     'inbox',
     'teams',
+    'letters',
+    'quizzes',
+    'quiz_runs',
+    'theses',
+    'sources',
+    'jobs',
+    'habits',
+    'habit_ticks',
 ];
 
 export const KEY_PATHS = {
@@ -65,6 +73,14 @@ export const KEY_PATHS = {
     lesson_plans: 'planId',
     inbox: 'noticeId',
     teams: 'teamId',
+    letters: 'letterId',
+    quizzes: 'quizId',
+    quiz_runs: 'runId',
+    theses: 'thesisId',
+    sources: 'sourceId',
+    jobs: 'jobId',
+    habits: 'habitId',
+    habit_ticks: 'tickId',
 };
 
 let dbPromise = null;
@@ -115,6 +131,14 @@ export function openDB() {
             mk('lesson_plans', 'planId');
             mk('inbox', 'noticeId');
             mk('teams', 'teamId');
+            mk('letters', 'letterId');
+            mk('quizzes', 'quizId');
+            mk('quiz_runs', 'runId');
+            mk('theses', 'thesisId');
+            mk('sources', 'sourceId');
+            mk('jobs', 'jobId');
+            mk('habits', 'habitId');
+            mk('habit_ticks', 'tickId');
         };
         req.onsuccess = () => {
             // Thẻ trình duyệt khác mở bản mới hơn: nhường để bản đó nâng cấp được dữ liệu.
@@ -713,6 +737,29 @@ export async function loadDemoData() {
     const spend = [['food', 35000, 'Cơm trưa'], ['move', 50000, 'Đổ xăng'], ['study', 42000, 'In tài liệu'], ['food', 28000, 'Bún bò'], ['fun', 75000, 'Xem phim'], ['rent', 1300000, 'Tiền trọ']];
     await bulkPut('expenses', spend.map(([cat, amount, note], i) => ({ expenseId: `demo_m${i}`, date: addDays(-Math.min(i, now.getDate() - 1)), amount, kind: 'out', cat, note })), true);
 
+    await bulkPut('quizzes', [{
+        quizId: 'demo_q1', title: 'Ôn cây nhị phân, sắp xếp', course: cs.courseName, last: { b: 0, c: 1 }, qs: [
+            { id: 'a', q: 'Duyệt giữa cây nhị phân tìm kiếm cho kết quả gì?', o: ['Dãy khóa tăng dần', 'Dãy khóa giảm dần', 'Các nút lá', 'Thứ tự thêm vào'], a: 0, why: 'Con trái nhỏ hơn gốc, con phải lớn hơn gốc.' },
+            { id: 'b', q: 'Độ phức tạp trung bình của sắp xếp nhanh là bao nhiêu?', o: ['O(n)', 'O(n log n)', 'O(n²)', 'O(log n)'], a: 1, why: 'Mỗi lần chia dãy thành hai phần, có khoảng log n tầng.' },
+            { id: 'c', q: 'Ngăn xếp lấy phần tử theo thứ tự nào?', o: ['Vào trước ra trước', 'Vào sau ra trước', 'Ngẫu nhiên'], a: 1, why: '' },
+            { id: 'd', q: 'Tìm kiếm nhị phân cần điều kiện gì?', o: ['Dãy đã sắp xếp', 'Dãy có số phần tử chẵn', 'Dãy không trùng nhau'], a: 0, why: '' },
+        ],
+    }], true);
+    await bulkPut('quiz_runs', [{ runId: 'demo_u1', quizId: 'demo_q1', at: `${addDays(-2)}T13:00:00.000Z`, date: addDays(-2), total: 2, right: 1, score: 5, secs: 95, mode: 'learn' }], true);
+    const th = { thesisId: 'demo_t1', title: 'Dạy học chủ đề mạng máy tính qua dự án ở lớp 10' };
+    await bulkPut('theses', [{ ...th, kind: 'kltn', advisor: 'ThS. Nguyễn Văn An', start: addDays(-30), due: addDays(90), style: 'apa', parts: [{ n: 'Mở đầu', state: 2 }, { n: 'Chương 1. Cơ sở lý luận', state: 1 }, { n: 'Chương 2. Nội dung, phương pháp', state: 0 }, { n: 'Chương 3. Kết quả', state: 0 }, { n: 'Kết luận, kiến nghị', state: 0 }], meets: [{ id: 'demo_mt1', date: addDays(-6), note: 'Thu hẹp phạm vi còn một chủ đề. Thêm bảng so sánh hai cách dạy ở chương 1.' }] }], true);
+    await bulkPut('reminders', [['Chốt đề tài với thầy cô', -20, true], ['Nộp đề cương', -8, true], ['Viết xong cơ sở lý luận', 15, false], ['Khảo sát ở trường thực tập', 42, false], ['Nộp bản chính', 90, false]].map(([title, n, isCompleted], i) => ({ reminderId: `demo_th${i}`, thesisId: th.thesisId, title, description: '', subject: th.title, category: 'assignment', dueDate: `${addDays(n)}T23:59`, priority: 'medium', isCompleted, notificationSettings: { leads: ['3d', '1d'] } })), true);
+    await bulkPut('sources', [
+        { sourceId: 'demo_s1', thesisId: th.thesisId, order: 1, type: 'book', authors: 'Trần Thị Bình\nLê Văn Cường', year: '2021', title: 'Dạy học theo dự án ở trường phổ thông', publisher: 'Nhà xuất bản Mẫu', city: 'Đà Nẵng' },
+        { sourceId: 'demo_s2', thesisId: th.thesisId, order: 2, type: 'article', authors: 'John Smith', year: '2022', title: 'Project work in computer science classes', inside: 'Sample Journal of Education', volume: '12', issue: '3', pages: '45-60' },
+    ], true);
+    await bulkPut('jobs', [
+        { jobId: 'demo_j1', org: 'Trường THPT Mẫu', role: 'Giáo viên Tin học', place: 'Đà Nẵng', state: 'prep', due: addDays(12), meetAt: '', link: '', note: 'Nộp trực tiếp tại văn thư.', papers: [{ t: 'Phiếu đăng ký dự tuyển', done: true }, { t: 'Bảng điểm', done: false }, { t: 'Giấy tốt nghiệp tạm thời', done: false }] },
+        { jobId: 'demo_j2', org: 'Trung tâm Tin học Mẫu', role: 'Trợ giảng', place: 'Liên Chiểu', state: 'sent', due: addDays(-3), meetAt: '', link: '', note: '', papers: [] },
+    ], true);
+    await bulkPut('habits', [{ habitId: 'demo_h1', name: 'Học từ vựng 15 phút', days: [], at: '20:30', start: addDays(-12), stopped: '' }, { habitId: 'demo_h2', name: 'Tập thể dục', days: [1, 3, 5], at: '', start: addDays(-12), stopped: '' }], true);
+    await bulkPut('habit_ticks', [-12, -11, -10, -8, -7, -6, -5, -4, -3, -2, -1].map((n) => ({ tickId: `demo_h1_${addDays(n)}`, habitId: 'demo_h1', date: addDays(n) })), true);
+
     emitChange('*', 'loadDemo');
 }
 
@@ -720,7 +767,7 @@ export async function loadDemoData() {
 export async function clearDemoData() {
     const settings = await getSettings();
     const before = settings.demo;
-    for (const [store, key] of [['student_courses', 'recordId'], ['timetables', 'timetableId'], ['examinations', 'examId'], ['reminders', 'reminderId'], ['course_notes', 'noteId'], ['practice_logs', 'logId'], ['expenses', 'expenseId'], ['flashcards', 'cardId'], ['lesson_plans', 'planId']]) {
+    for (const [store, key] of [['student_courses', 'recordId'], ['timetables', 'timetableId'], ['examinations', 'examId'], ['reminders', 'reminderId'], ['course_notes', 'noteId'], ['practice_logs', 'logId'], ['expenses', 'expenseId'], ['flashcards', 'cardId'], ['lesson_plans', 'planId'], ['quizzes', 'quizId'], ['quiz_runs', 'runId'], ['theses', 'thesisId'], ['sources', 'sourceId'], ['jobs', 'jobId'], ['habits', 'habitId'], ['habit_ticks', 'tickId']]) {
         for (const row of await getAll(store)) if (/^demo_/.test(row[key])) await deleteItem(store, row[key], true);
     }
     if (before) {

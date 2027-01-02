@@ -159,3 +159,14 @@ Hộp thông báo (`#inbox`): `static/app/hub/notify-plan.js` tính lịch báo 
 - Khảo sát: `hub_surveys.py`. Ẩn danh dùng hai sổ không nối được với nhau: `hub_survey_done` (ai đã trả lời) và `hub_survey_answers` (câu trả lời, `_id` ngẫu nhiên, không giờ gửi). Dưới 5 người trả lời thì không hiện kết quả.
 - Báo cáo cố vấn: `static/app/hub/advisor-report.js`, chỉ gom số liệu sẵn có. Mẫu in do dự án soạn, chưa phải mẫu chính thức của Trường.
 - Bài kiểm: `tests/sync_check.mjs`, `tests/test_hub_sync.py`, `tests/test_hub_surveys.py`, `tests/test_hub_garbage.py`, `tests/browser_sync.js`, `tests/browser_surveys.js`.
+
+## Đơn thư, luyện đề, khóa luận, xin việc, thói quen (kt20)
+
+- Năm trang chạy trên máy, không gọi máy chủ: `letters.js`, `quiz.js`, `thesis.js`, `jobs.js`, `habits.js`. Phần tính toán tách ở các tệp `*-core.js`. IndexedDB bản 11 thêm tám kho, đồng bộ và sao lưu tự nhận vì đọc từ `KEY_PATHS`.
+- Lời văn đơn, thư do dự án soạn. Việc đã có mẫu của Trường thì dẫn sang Thủ tục, không tự soạn mẫu khác.
+- `quiz-core.js` đọc đề dán vào. Gặp kiểu đề mới thì thêm ca vào `tests/study_check.mjs`. Đề ngắn gửi bằng liên kết `#quiz?d=`, đề dài gửi bằng tệp JSON. Dữ liệu nhận về đi qua `cleanQuiz`.
+- Mốc khóa luận là bản ghi trong `reminders` có `thesisId`, chỉ có một nơi lưu. Hạn nộp và ngày phỏng vấn của `jobs` là `reminders` mã `<jobId>_han`, `<jobId>_hen`.
+- Trích dẫn theo Phụ lục III của Trường (đề tài cấp Trường). Chưa có quy định riêng cho khóa luận của từng khoa.
+- Thi tuyển viên chức: Nghị định 93/2026/NĐ-CP, tra ngày 03/01/2027. Luật đổi thì sửa cuối `jobs.js`.
+- `main.js`: mở một mục (`id`, `new`, `c`) cũng là một bước trong lịch sử, tham số nằm ở `history.state.params`.
+- Thử: `tests/study_check.mjs`, `tests/browser_study.js`.

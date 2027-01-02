@@ -53,6 +53,8 @@ export async function renderQuick(root, navigate, params = {}) {
     // Bạn cùng nhóm gửi liên kết nhóm rồi chia sẻ thẳng vào app: mở nhóm luôn.
     const team = params.text?.match(/#team\?d=([\w-]+)/)?.[1];
     if (team) { navigate('team', { d: team }); return; }
+    const quiz = params.text?.match(/#quiz\?d=([\w-]+)/)?.[1];
+    if (quiz) { navigate('quiz', { d: quiz }); return; }
     let items = [];
     root.innerHTML = `<section class="hero-blue"><h1 class="hero-title">Ghi nhanh</h1><p class="small" style="margin:6px 0 0;opacity:.92;">Gõ như nói, hoặc dán tin nhắn của lớp. App tách việc, ngày giờ và môn học ngay trên máy bạn.</p></section>
         <form id="qkForm" class="stack"><section class="card stack"><textarea class="textarea" id="qkText" rows="3" maxlength="4000" aria-label="Nội dung ghi nhanh" placeholder="Nộp tiểu luận thứ 6 tuần sau lúc 17h">${esc(params.text || '')}</textarea>

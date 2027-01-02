@@ -53,15 +53,19 @@ async function pipe(bytes, stream, limit = Infinity) {
     return out;
 }
 
+/** Đóng gói dữ liệu bất kỳ vào liên kết, dùng chung cho nhóm và bộ đề. */
+export const packJson = async (v) => b64(await pipe(new TextEncoder().encode(JSON.stringify(v)), new CompressionStream('deflate')));
+export const unpackJson = async (code, most = 20000) => JSON.parse(new TextDecoder().decode(await pipe(unb64(String(code).slice(0, most)), new DecompressionStream('deflate'), 200000)));
+
 export async function packTeam(team) {
     const t = cleanTeam(team);
     const list = [2, t.teamId, t.name, t.course, t.due, t.at, t.members, t.tasks.map((x) => [x.id, x.t, t.members.indexOf(x.who), x.due, (x.done ? 1 : 0) + (x.gone ? 2 : 0), x.at])];
-    return b64(await pipe(new TextEncoder().encode(JSON.stringify(list)), new CompressionStream('deflate')));
+    return packJson(list);
 }
 
 export async function unpackTeam(code) {
     try {
-        const raw = JSON.parse(new TextDecoder().decode(await pipe(unb64(String(code).slice(0, 20000)), new DecompressionStream('deflate'), 200000)));
+        const raw = await unpackJson(code);
         if (raw[0] !== 2) return null;
         const [, teamId, name, course, due, at, members, tasks] = raw;
         return cleanTeam({ teamId, name, course, due, at, members, tasks: tasks.map(([id, t, who, d, flags, when]) => ({ id, t, who: members[who] || '', due: d, done: Boolean(flags & 1), gone: Boolean(flags & 2), at: when })) });
