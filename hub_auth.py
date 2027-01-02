@@ -19,7 +19,7 @@ from flask import g, jsonify, request
 from flask_limiter.util import get_remote_address
 
 import student_directory
-from hub_core import OFFICES, HubError, _body, _col, _digest, _iso, _new, _now, _text, hub
+from hub_core import OFFICES, HubError, _body, _col, _digest, _iso, _new, _now, _text, hub, one_of
 
 ROLES = {"student": "Sinh viên", "lecturer": "Giảng viên", "staff": "Chuyên viên", "admin": "Quản trị Nhà trường"}
 SESSION_HOURS = {"student": 24 * 30, "lecturer": 12, "staff": 12, "admin": 8}
@@ -118,7 +118,7 @@ def _open_session(account) -> str:
 def create_account(data: dict) -> tuple[dict, str]:
     """Tạo tài khoản, trả kèm mật khẩu tạm. Mật khẩu tạm chỉ hiện đúng lần này."""
     role = data.get("role")
-    if role not in ROLES:
+    if not one_of(role, ROLES):
         raise HubError("Chọn vai trò của tài khoản.")
     login = _text(data, "login", "tên đăng nhập", 60, True).lower()
     student_id, known = "", None
@@ -166,7 +166,7 @@ def classes_without_students(classes) -> list:
 
 
 def _unit(data) -> str:
-    if data.get("unit") not in OFFICES:
+    if not one_of(data.get("unit"), OFFICES):
         raise HubError("Chọn đơn vị của chuyên viên.")
     return data["unit"]
 

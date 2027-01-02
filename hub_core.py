@@ -32,6 +32,9 @@ _INDEXES = {
     "hub_roll_tries": [([("key", 1)], {})],
     "hub_events": [([("end", 1)], {}), ([("accountId", 1), ("start", -1)], {})],
     "hub_event_regs": [([("eventId", 1), ("at", 1)], {}), ([("studentId", 1)], {})],
+    "hub_surveys": [([("createdAt", -1)], {}), ([("accountId", 1)], {})],
+    "hub_survey_answers": [([("surveyId", 1)], {})],
+    "hub_survey_done": [([("studentId", 1)], {}), ([("surveyId", 1)], {})],
     "hub_slots": [([("accountId", 1), ("at", 1)], {})],
 }
 VN = timezone(timedelta(hours=7))
@@ -122,6 +125,11 @@ def _text(data, key, label, limit, required=False) -> str:
     if len(value) > limit:
         raise HubError(f"{label[:1].upper()}{label[1:]} dài quá {limit} ký tự.")
     return value
+
+
+def one_of(value, options) -> bool:
+    """Giá trị gửi lên có thể là danh sách hoặc nhóm, tra thẳng vào từ điển thì máy chủ báo lỗi."""
+    return isinstance(value, str) and value in options
 
 
 def _new(col, doc, days=None) -> None:

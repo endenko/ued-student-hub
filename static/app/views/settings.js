@@ -9,6 +9,7 @@ import {
 } from '../db.js';
 import { bindProgramFields, loadPrograms, programFields, removeDemo } from '../hub/start.js';
 import { notifySettings, wireNotifySettings } from '../hub/notify-settings.js';
+import { syncCard, wireSync } from '../hub/sync.js';
 import { canPin, syncWidget } from '../hub/widget.js';
 import { ruleForCohort, ruleLabel } from '../calc-engine.js';
 import {
@@ -20,7 +21,9 @@ import { bindThemeControls, renderThemeControlsHtml } from '../theme.js';
 import { openCalendarSyncModal } from './timetable.js';
 
 export async function renderSettings(container, navigate, params = {}) {
-    const [profile, settings, programs] = await Promise.all([getProfile(), getSettings(), loadPrograms()]);
+    const given = String(params.sync || '');
+    if (given) history.replaceState(history.state, '', '#settings'); // mã không nằm lại trên thanh địa chỉ
+    const [profile, settings, programs, sync] = await Promise.all([getProfile(), getSettings(), loadPrograms(), syncCard()]);
     const currentRule = ruleForCohort(profile?.cohort);
 
     container.innerHTML = `
@@ -32,7 +35,7 @@ export async function renderSettings(container, navigate, params = {}) {
                 </div>
                 <span class="badge badge-yellow">${icon('shield-check')} Lưu trên máy</span>
             </div>
-            <div class="small" style="opacity:0.9;margin-top:6px;">Điểm và lịch chỉ nằm trên máy này. Đổi máy thì lưu tệp dự phòng ở cuối trang.</div>
+            <div class="small" style="opacity:0.9;margin-top:6px;">Điểm và lịch nằm trên máy này. Dùng thêm máy khác thì bật đồng bộ ở dưới.</div>
         </section>
 
         <nav class="me-links" aria-label="Các trang khác">
@@ -73,6 +76,7 @@ export async function renderSettings(container, navigate, params = {}) {
 
             <!-- Backup, Restore & Preferences -->
             <div class="stack">
+                ${sync}
                 ${notifySettings(settings)}
                 <section class="card stack">
                     <div class="card-title" style="margin-bottom:4px;"><span>Giao diện</span></div>
@@ -130,6 +134,7 @@ export async function renderSettings(container, navigate, params = {}) {
         renderSettings(container, navigate);
     };
 
+    wireSync(container, navigate, () => { if (container.isConnected) renderSettings(container, navigate); }, given);
     wireNotifySettings(container, settings, () => renderSettings(container, navigate));
     if (params.at === 'notify') setTimeout(() => container.querySelector('#notify')?.scrollIntoView({ block: 'start' }), 60);
 

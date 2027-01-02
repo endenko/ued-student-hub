@@ -13,7 +13,7 @@ const student = [
             ['Bấm **Bật nhắc** để điện thoại báo trước giờ học, giờ thi.', '[data-start=bell]'],
             ['Chưa có dữ liệu thì bấm **Xem thử**. App tạo một sinh viên mẫu, xóa lại được bất cứ lúc nào.', '[data-start=demo]'],
         ] }],
-        tips: ['Điểm và lịch chỉ nằm trên máy bạn. Đổi máy thì xem bài Sao lưu và chuyển máy.'] },
+        tips: ['Điểm và lịch nằm trên máy bạn. Dùng cả điện thoại và máy tính thì xem bài Đồng bộ hai máy.'] },
     { id: 'cai-app', title: 'Cài app lên điện thoại', icon: 'smartphone', route: '', why: 'Cài xong thì mở được cả khi không có mạng và nhận được nhắc giờ.', pics: [], list: [
         '**Android:** mở [tệp cài đặt APK](https://github.com/endenko/ued-student-hub/releases/download/apk-thu-nghiem/ued-student-hub.apk) bằng Chrome trên điện thoại và tải về.',
         'Mở tệp vừa tải. Nếu máy hỏi, cho phép Chrome **cài ứng dụng từ nguồn này**, rồi bấm **Cài đặt**. Đây là bản thử nghiệm chưa lên Google Play nên máy sẽ hỏi như vậy.',
@@ -151,6 +151,13 @@ const student = [
             ['Nhập 6 số trên màn hình của giảng viên.', '#rcForm [name=code]'],
             ['Bấm **Điểm danh**. Hiện **Bạn đã có mặt** là xong.', '#rcForm .btn-primary'],
         ] }], tips: ['Mã đổi sau mỗi 40 giây. Báo sai thì nhìn lại mã mới.', 'Các buổi đã đóng nằm bên dưới để bạn đối chiếu khi chấm rèn luyện.', 'Quên điện thoại hoặc hết pin thì nhờ giảng viên ghi có mặt giúp.'] },
+    { id: 'khao-sat', title: 'Trả lời khảo sát', route: 'surveys', icon: 'clipboard-list', why: 'Góp ý cho giảng viên và Nhà trường ngay trong app.', pics: [
+        { at: 'surveys', as: 'an', h: 560, steps: [
+            ['Bấm vào khảo sát đang chờ. Có khảo sát mới thì chuông cũng báo.', '[data-sv]'],
+        ] }, { at: 'surveys', as: 'an', h: 860, act: async (p) => { await p.click('[data-sv]:has-text("Góp ý")'); await p.waitForSelector('#svForm'); }, steps: [
+            ['Xem khảo sát có ẩn danh không trước khi trả lời.', '.sv-paper .ok-strip'],
+            ['Chọn mức, chọn ý, rồi bấm **Gửi câu trả lời**. Câu có dấu sao thì cần trả lời.', '.sv-scale'],
+        ] }], tips: ['Khảo sát ẩn danh chỉ ghi là bạn đã trả lời, không ghi bạn trả lời gì, nên gửi rồi thì không sửa được.', 'Khảo sát có tên thì sửa được tới khi đóng.', 'Viết dở thì app giữ nháp trên máy.'] },
     { id: 'su-kien', title: 'Đăng ký hoạt động, sự kiện', route: 'events', icon: 'calendar-heart', why: 'Đăng ký trong app, điểm danh tại chỗ. Dự xong thì hoạt động tự vào Hồ sơ năng lực.', pics: [
         { at: 'events', as: 'an', h: 860, steps: [
             ['Chọn **Sắp tới**, **Tôi đăng ký** hoặc **Đã dự**.', '[data-list=mine]'],
@@ -161,7 +168,7 @@ const student = [
             ['Không đi được thì hủy để nhường chỗ.', '[data-do=leave]'],
         ] }], tips: ['Hết chỗ thì bạn vào danh sách chờ. Có chỗ trống, app báo và chuyển bạn vào theo thứ tự.', 'Chưa đăng ký mà có mặt vẫn điểm danh được.', 'Đã dự mà chưa được ghi nhận thì nhờ ban tổ chức ghi bổ sung.'] },
     { id: 'thong-bao', title: 'Xem thông báo', route: 'inbox', icon: 'bell', why: 'Lời nhắc, cảnh báo học vụ và tin của thầy cô nằm chung một chỗ. Bấm hình chuông ở góc trên để mở, số trên chuông là số tin chưa đọc.', pics: [
-        { at: 'inbox', as: 'an', h: 1260, steps: [
+        { at: 'inbox', as: 'an', h: 1420, steps: [
             ['Bấm vào một tin để mở đúng chỗ cần xem.', '#inboxList .nt-main'],
             ['Phần **Sắp báo** cho biết điện thoại sẽ báo gì, lúc nào.', '.card:has(#ntOn) .card-title'],
         ] }], tips: ['Việc cần làm có nút **Đã xong** và **Nhắc lại sau 1 giờ**, cả trong app lẫn trên thanh thông báo.', 'Xong hoặc xóa một việc thì lời nhắc của việc đó tự mất.', 'Tin của thầy cô không hiện nội dung ra màn hình khóa.'] },
@@ -181,7 +188,7 @@ const student = [
         'Chạm vào ô lịch để mở app.',
     ], tips: ['Ô này hiện ba việc sắp tới, hết việc hôm nay thì chuyển sang ngày kế tiếp. Máy làm mới khoảng nửa giờ một lần.', 'App ghi sẵn lịch cho 14 ngày. Lâu không mở app thì mở một lần để cập nhật.'] },
     { id: 'tu-hoc', title: 'Tự học, chuyên cần, học phí', route: 'study', also: ['study/pomodoro', 'study/attendance', 'study/tuition'], icon: 'timer', why: 'Bấm giờ học, đếm số tiết đã vắng, dự toán học phí.', pics: [
-        { at: 'study?tab=attendance', h: 700, steps: [
+        { at: 'study?tab=attendance', h: 760, steps: [
             ['Chọn công cụ ở hàng này. Vuốt ngang để thấy hết.', '[data-tab=attendance]'],
             ['Nghỉ buổi nào thì bấm **Vắng 1 buổi**. App báo khi gần chạm mức tối đa.', '[data-abs-quick]'],
         ] }] },
@@ -252,7 +259,14 @@ const student = [
             ['App chỉ khu nhà, tầng và đường đi từ cổng.', 'main .card:has(#roomNoteInput)'],
             ['Phòng trong lịch của bạn có sẵn ở đây, chạm là tìm.', '[data-pick-room]'],
         ] }] },
-    { id: 'sao-luu', title: 'Sao lưu và chuyển máy', route: 'settings', icon: 'hard-drive-download', why: 'Dữ liệu chỉ nằm trên máy bạn. Mất máy hoặc gỡ app là mất theo.', pics: [
+    { id: 'dong-bo', title: 'Đồng bộ điện thoại và máy tính', route: 'settings', icon: 'refresh-cw', why: 'Nhập điểm, lịch trên máy tính rồi mở điện thoại là thấy. Dữ liệu được mã hóa trên máy bạn nên máy chủ không đọc được.', pics: [
+        { at: 'settings', as: 'an', h: 420, top: '#syncCard', steps: [
+            ['Đăng nhập tài khoản sinh viên, vào **Cá nhân**, bấm **Bật đồng bộ**.', '[data-sync=on]'],
+        ] }, { at: 'settings', as: 'an', h: 860, act: async (p) => { await p.evaluate(async () => { const m = await import('/static/app/db.js'); await m.putItem('app_settings', { ...await m.getSettings(), demo: false }); await m.putItem('student_profile', { ...await m.getProfile(), studentId: '' }); }); await p.click('[data-sync=on], [data-sync=code]'); await p.waitForSelector('.sync-code'); }, steps: [
+            ['Ghi lại mã này. Trên máy kia, đăng nhập cùng tài khoản, bấm **Bật đồng bộ** rồi nhập mã.', '.sync-code'],
+            ['Máy kia dùng bản web thì quét mã QR cũng được.', '#syQr'],
+        ] }], tips: ['Từ đó sửa ở máy nào thì máy kia tự có, chậm nhất vài phút, hoặc ngay khi bạn mở lại app.', 'Mất hết máy mà không có mã thì không ai mở lại được dữ liệu, kể cả Nhà trường.', 'Ảnh ghi chú môn học và giao diện sáng tối ở lại từng máy.', 'Hai máy cùng sửa một mục thì giữ lần sửa sau.'] },
+    { id: 'sao-luu', title: 'Sao lưu và chuyển máy', route: 'settings', icon: 'hard-drive-download', why: 'Nếu chưa bật đồng bộ, dữ liệu chỉ nằm trên máy bạn. Mất máy hoặc gỡ app là mất theo.', pics: [
         { at: 'settings', h: 560, top: '.card-title:has-text("Sao lưu")', steps: [
             ['Bấm **Lưu tệp dự phòng**, cất tệp vào Google Drive hoặc gửi cho chính mình.', 'button:has-text("Lưu tệp dự phòng")'],
             ['Trên máy mới, bấm **Khôi phục từ tệp** và chọn tệp đó.', 'main :is(label,button):has-text("Khôi phục từ tệp")'],
@@ -313,6 +327,22 @@ const lecturer = [
             ['Bấm vào hoạt động để xem ai đăng ký và mở điểm danh.', '[data-ev]'],
             ['Xem sinh viên nào đã dự bao nhiêu hoạt động trong học kỳ.', '#evSum'],
         ] }], tips: ['Bạn chỉ đăng được cho lớp mình phụ trách.', 'Đổi giờ, đổi nơi hoặc hủy thì người đã đăng ký được báo.'] },
+    { id: 'gv-khao-sat', title: 'Hỏi ý kiến lớp', route: 'advisor', tab: 'surveys', icon: 'clipboard-list', why: 'Biết lớp cần gì mà không phải gom tin nhắn. Kết quả tự cộng.', pics: [
+        { at: 'advisor?tab=surveys', as: 'gv', h: 520, steps: [
+            ['Bấm **Đăng khảo sát**. Có mẫu góp ý học phần, nhu cầu hỗ trợ và chọn lịch sinh hoạt để dùng ngay.', '#svNew'],
+            ['Bấm vào khảo sát để xem kết quả.', '[data-sv]'],
+        ] }, { at: 'advisor?tab=surveys', as: 'gv', h: 820, act: async (p) => { await p.click('[data-sv]'); await p.waitForSelector('.sv-result'); }, steps: [
+            ['Biểu đồ cập nhật theo số người đã trả lời.', '.sv-result'],
+            ['Nhắc người chưa trả lời, mỗi ngày một lần.', '#svRemind'],
+            ['Tải kết quả thành bảng.', '#svCsv'],
+        ] }], tips: ['Khảo sát ẩn danh: bạn không thấy ai trả lời gì, và kết quả chỉ hiện khi có từ 5 người.', 'Đã có người trả lời thì không sửa câu hỏi được nữa.'] },
+    { id: 'gv-bao-cao', title: 'In báo cáo cố vấn học tập', route: 'advisor', tab: 'report', icon: 'file-text', why: 'Số liệu học vụ, tư vấn, sinh hoạt lớp và rèn luyện được gom sẵn, bạn chỉ thêm nhận xét.', pics: [
+        { at: 'advisor?tab=report', as: 'gv', h: 980, steps: [
+            ['Chọn lớp và khoảng ngày. App gợi ý theo học kỳ hiện tại.', '#rpF'],
+            ['Xem số liệu và những em cần quan tâm đã được liên hệ hay chưa.', '#rpBody .pt-tiles'],
+            ['Viết nhận xét. Nháp được giữ trên máy này.', '#rp-good'],
+            ['In hoặc lưu thành PDF.', '#rpPrint'],
+        ] }], tips: ['Mẫu này do app soạn, chưa phải mẫu chính thức của Trường.', 'Chỉ những việc làm trong app mới được đếm.'] },
     { id: 'gv-ren-luyen', title: 'Duyệt phiếu rèn luyện', route: 'advisor', tab: 'conduct', icon: 'clipboard-check', why: 'Lớp trưởng chấm xong thì phiếu về đây.', pics: [
         { at: 'advisor?tab=conduct', as: 'gv', h: 560, steps: [
             ['Bấm **Mở phiếu** để xem từng mục, sửa điểm hoặc trả lại kèm lý do.', '[data-sheet]'],
@@ -399,6 +429,11 @@ const school = [
         ] }, { at: 'school?tab=events&view=sum', as: 'ctsv', h: 560, steps: [
             ['**Tổng hợp tham gia** đếm số hoạt động của từng sinh viên và tỷ lệ của từng lớp theo học kỳ.', '#esRows'],
         ] }], tips: ['Khi sinh viên xin xác nhận hồ sơ, hoạt động có điểm danh được hệ thống ghi chú sẵn để bạn duyệt nhanh.', 'Khoa chỉ thấy hoạt động do khoa mình đăng.'] },
+    { id: 'nt-khao-sat', title: 'Lấy ý kiến sinh viên', route: 'school', tab: 'surveys', icon: 'clipboard-list', why: 'Hỏi toàn trường, một khoa hoặc vài lớp, kết quả tự cộng thành biểu đồ.', pics: [
+        { at: 'school?tab=surveys', as: 'ctsv', h: 520, steps: [
+            ['Bấm **Đăng khảo sát**, soạn câu hỏi hoặc lấy từ mẫu, chọn ẩn danh nếu cần.', '#svNew'],
+            ['Bấm vào khảo sát để xem kết quả, nhắc, đóng hoặc tải bảng.', '[data-sv]'],
+        ] }], tips: ['Ẩn danh là thật: hệ thống không lưu sinh viên nào trả lời gì, nên không tra lại được.', 'Mỗi đơn vị chỉ thấy khảo sát mình đăng. Quản trị thấy tất cả.'] },
     { id: 'nt-chuyen-can', title: 'Xem chuyên cần sinh hoạt lớp', route: 'school', tab: 'rolls', icon: 'hand', why: 'Biết lớp nào sinh hoạt đều, lớp nào vắng nhiều.', pics: [
         { at: 'school?tab=rolls', as: 'ctsv', h: 420, steps: [
             ['Lớp có tỷ lệ thấp đứng trước. Cột cuối là số sinh viên vắng từ hai buổi.', 'main table'],
@@ -416,6 +451,7 @@ const school = [
 
 /** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
 const log = [
+    { date: '2027-01-02', title: 'Đồng bộ hai máy, khảo sát, báo cáo cố vấn', items: ['Đồng bộ điện thoại và máy tính: điểm, lịch, nhắc nhở, ghi chú đi theo tài khoản. Dữ liệu được mã hóa trên máy bạn, máy chủ không đọc được.', 'Khảo sát: giảng viên và Nhà trường hỏi, sinh viên trả lời trong app, có thể ẩn danh, kết quả tự thành biểu đồ.', 'Báo cáo cố vấn học tập gom sẵn số liệu của lớp trong học kỳ để giảng viên thêm nhận xét và in.', 'Nút nhỏ trên điện thoại được làm to hơn cho dễ bấm.', 'Sửa các chỗ máy chủ báo lỗi khi nhận dữ liệu sai kiểu.'] },
     { date: '2027-01-02', title: 'Hoạt động và sự kiện', items: ['Sinh viên xem, đăng ký hoạt động của Trường, khoa, lớp ngay trong app. Hết chỗ thì vào danh sách chờ, có chỗ được báo.', 'App báo trước khi hoạt động trùng giờ học hoặc giờ thi, và tự nhắc gần tới giờ.', 'Điểm danh bằng mã đổi mỗi 40 giây hoặc mã QR. Dự xong thì hoạt động tự vào Hồ sơ năng lực và hiện trong phiếu rèn luyện.', 'Phòng ban, khoa và giảng viên đăng hoạt động, dán danh sách đã dự, tải kết quả, xem tổng hợp theo học kỳ.', 'Khi xác nhận hồ sơ, Nhà trường thấy ngay hoạt động nào đã có điểm danh.', 'Nhà trường xem được chuyên cần sinh hoạt lớp của từng lớp.'] },
     { date: '2026-12-31', title: 'Ghi nhanh, bài tập nhóm, điểm danh lớp', items: ['Ghi nhanh: gõ một câu như "nộp tiểu luận thứ 6 lúc 17h" thành hạn nộp, lịch thi hoặc khoản chi. Chia sẻ thẳng tin nhắn từ Zalo vào app.', 'Bài tập nhóm: chia việc, gửi nhau bằng liên kết hoặc mã QR, việc của bạn tự vào Nhắc nhở.', 'Nhắc nhở lặp lại mỗi ngày, tuần, tháng và có danh sách việc nhỏ bên trong.', 'Giảng viên mở điểm danh sinh hoạt lớp bằng mã đổi mỗi 40 giây, tải bảng tổng hợp. Sinh viên xem lại các buổi của mình.', 'Chọn cỡ chữ Thường, Lớn hoặc Rất lớn trong Cài đặt.'] },
     { date: '2026-12-31', title: 'Hộp thông báo và nhắc việc theo ý bạn', items: ['Chuông ở góc trên gom lời nhắc, cảnh báo học vụ và tin của thầy cô, có số tin chưa đọc.', 'Buổi sáng tóm tắt việc trong ngày, buổi tối báo trước việc ngày mai và số thẻ cần ôn. Đổi giờ hoặc tắt được.', 'Báo khi giảng viên nhắn, hẹn gặp, giao việc; khi phòng ban trả lời; khi phiếu rèn luyện và hồ sơ được duyệt. App Android báo được cả lúc đang đóng.', 'Bấm Đã xong hoặc Nhắc lại sau 1 giờ ngay trên thông báo.', 'Giờ yên tĩnh ban đêm, chọn loại tin muốn nhận.', 'Bản web trước đây hay lỡ lời nhắc khi trang mở lâu, nay đã sửa.', 'Giảng viên có chuông báo khi sinh viên nhắn hoặc trả lời lịch hẹn.'] },

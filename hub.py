@@ -19,13 +19,15 @@ import threading
 from flask import jsonify, make_response, render_template, request
 
 from hub_auth import audit, class_key, current, log_in_limits, require
-from hub_core import (OFFICES, RETENTION_DAYS, HubError, _body, _col, _digest, _iso, _load, _new, _public, _text, hub,
+from hub_core import (OFFICES, RETENTION_DAYS, HubError, _body, _col, _digest, _iso, _load, _new, _public, _text, hub, one_of,
                       storage_ready, working_days)
 from hub_conduct import RUBRIC_CAPS, read_discipline, read_scores
 import hub_advising  # noqa: F401  giờ tiếp sinh viên, việc cần làm, tra cứu, theo dõi giảng viên
 import hub_inbox  # noqa: F401  hộp thông báo
 import hub_rollcall  # noqa: F401  điểm danh sinh hoạt lớp
 import hub_events  # noqa: F401  hoạt động, sự kiện
+import hub_surveys  # noqa: F401  khảo sát, lấy ý kiến
+import hub_sync  # noqa: F401  đồng bộ giữa các máy, máy chủ không đọc được
 import hub_people  # noqa: F401  đăng ký các đường dẫn của giảng viên và Nhà trường
 import student_directory
 from limits_config import per_student
@@ -206,7 +208,7 @@ def ticket_create():
         raise HubError("Viết rõ câu hỏi hơn một chút, ít nhất 10 ký tự.")
     doc = {
         "id": secrets.token_urlsafe(9), "kind": "ticket", "status": "open",
-        "office": data.get("office") if data.get("office") in OFFICES else "khac",
+        "office": data.get("office") if one_of(data.get("office"), OFFICES) else "khac",
         "question": question, "anonymous": anonymous,
         "name": "" if anonymous else account["name"] if signed else _text(data, "name", "họ và tên", 80),
         "studentId": "" if anonymous else account["studentId"] if signed else _text(data, "studentId", "mã sinh viên", 20),
@@ -360,7 +362,7 @@ def staff_ticket_move(item_id):
     data = _body()
     doc = _ticket_for(account, item_id)
     office = data.get("office")
-    if office not in OFFICES or office == doc["office"]:
+    if not one_of(office, OFFICES) or office == doc["office"]:
         raise HubError("Chọn đơn vị khác để chuyển.")
     if doc["status"] != "open":
         raise HubError("Câu hỏi đã được trả lời nên không chuyển nữa.", 409)

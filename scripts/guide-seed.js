@@ -51,6 +51,12 @@ async function seed(base) {
     await post(`events/${visit.id}/register`, ha.token, {});
     const live = await post(`events/${fair.id}`, ctsv.token, { checkin: 120 });
     await post(`events/${fair.id}/checkin`, ha.token, { code: live.code });
+    const ask = (title, kind, options) => ({ kind, title, required: kind !== 'text', ...(options ? { options } : {}) });
+    const need = await post('surveys', gv.token, { title: 'Sinh viên đang cần hỗ trợ gì?', text: 'Cô dùng câu trả lời để liên hệ giúp từng bạn.', until: day(7), classes: ['24SPT1'],
+        questions: [ask('Bạn đang gặp khó khăn ở đâu?', 'many', ['Học tập, nợ môn', 'Học phí, chi tiêu', 'Định hướng nghề', 'Không có']), ask('Bạn hài lòng với giờ tiếp sinh viên tới mức nào?', 'scale'), ask('Kể thêm nếu bạn muốn', 'text')] });
+    await post(`surveys/${need.id}/answer`, ha.token, { answers: { q1: [0, 2], q2: 4, q3: 'Em muốn có thêm giờ tiếp buổi chiều.' } });
+    await post('surveys', ctsv.token, { title: 'Góp ý về thủ tục sinh viên', text: 'Giúp Nhà trường rút gọn giấy tờ.', until: day(14), anonymous: true, share: true,
+        questions: [ask('Bạn hài lòng với việc xin giấy xác nhận tới mức nào?', 'scale'), ask('Thủ tục nào nên làm trên mạng?', 'many', ['Giấy xác nhận', 'Hoãn thi', 'Bảo lưu'])] });
     await post('tickets', an.token, { office: 'ctsv', question: 'Em xin giấy xác nhận vay vốn ở đâu ạ?' });
     await post('tickets', ha.token, { office: 'ctsv', question: 'Thẻ sinh viên của em bị mất thì làm lại thế nào ạ?' });
     await post('cv', an.token, { name: NAMES[0], studentId: 'SVPT10', items: [{ type: 'volunteer', title: 'Mùa hè xanh 2026', org: 'Đoàn Trường', role: 'Thành viên', date: '07/2026' }] });

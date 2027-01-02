@@ -38,7 +38,7 @@ export const STORES = [
     'teams',
 ];
 
-const KEY_PATHS = {
+export const KEY_PATHS = {
     student_profile: 'profileId',
     academic_years: 'academicYearId',
     semesters: 'semesterId',
@@ -234,6 +234,28 @@ export async function clearAllStores() {
     });
 }
 
+/** Ghi kết quả đồng bộ, giữ nguyên giờ sửa. Bản ghi vừa bị sửa trong lúc chờ mạng thì bỏ qua, lần sau gộp tiếp. Trả số bản ghi đã đổi. */
+export async function applySync(put, drop) {
+    if (!put.length && !drop.length) return 0;
+    const db = await openDB();
+    let done = 0;
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORES, 'readwrite');
+        tx.oncomplete = resolve;
+        tx.onerror = tx.onabort = () => reject(tx.error || Error('Máy hết chỗ lưu.'));
+        const change = (store, id, was, write) => {
+            const os = tx.objectStore(store);
+            const req = os.get(id);
+            req.onsuccess = () => { if (req.result?.updatedAt === was) { write(os); done += 1; } };
+        };
+        put.forEach((p) => change(p.store, p.row[KEY_PATHS[p.store]], p.was, (os) => os.put(p.row)));
+        drop.forEach((d) => change(d.store, d.id, d.was, (os) => os.delete(d.id)));
+    });
+    bootstrapped = null;
+    emitChange('*', 'sync');
+    return done;
+}
+
 export async function exportAllData() {
     const dump = {
         app: 'UED Calculate',
@@ -244,6 +266,8 @@ export async function exportAllData() {
     for (const s of STORES) {
         dump.stores[s] = await getAll(s);
     }
+    // Mã đồng bộ mở được dữ liệu trên tài khoản nên không đưa vào tệp.
+    dump.stores.app_settings = dump.stores.app_settings.filter((r) => r.settingId !== 'sync');
     return dump;
 }
 
@@ -253,6 +277,8 @@ export async function importAllData(dump, mode = 'replace') {
     }
     const rows = Object.fromEntries(STORES.map((s) => [s, (Array.isArray(dump.stores[s]) ? dump.stores[s] : []).filter((r) => r && typeof r === 'object' && !Array.isArray(r))]));
     if (!Object.values(rows).some((list) => list.length)) throw new Error('Tệp sao lưu không có dữ liệu nào. Dữ liệu trên máy được giữ nguyên.');
+    rows.app_settings = rows.app_settings.filter((r) => r.settingId !== 'sync');
+    const link = await getById('app_settings', 'sync');
     const db = await openDB();
     const stamp = nowIso();
     // Xóa và ghi trong cùng một giao dịch: tệp hỏng giữa chừng thì dữ liệu cũ còn nguyên.
@@ -268,6 +294,7 @@ export async function importAllData(dump, mode = 'replace') {
                 if (mode === 'replace') os.clear();
                 for (const r of rows[s]) os.put({ ...r, [KEY_PATHS[s]]: r[KEY_PATHS[s]] || uid(s.slice(0, 3)), createdAt: r.createdAt || stamp, updatedAt: stamp });
             }
+            if (link) tx.objectStore('app_settings').put(link); // khôi phục tệp không làm mất liên kết đồng bộ của máy
         } catch (_e) {
             tx.abort();
         }

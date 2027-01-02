@@ -359,3 +359,38 @@ body:has(#activeModal) .toast-stack { top: calc(12px + var(--safe-t)); bottom: a
 .pt-split.ev-live > .rc-stage { order: -1; }
 .ev-live .rc-code { font-size: clamp(52px, 7vw, 96px); }
 @media (max-width: 900px) { .pt-split.ev-live { grid-template-columns: minmax(0, 1fr); } }
+.sync-code { font-size: clamp(17px, 5.6vw, 28px); letter-spacing: .03em; white-space: nowrap; color: var(--blue); user-select: all; }
+.sync-input { text-align: center; font-size: 19px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.pt-acts { flex-wrap: wrap; }
+.sv-q, .sv-edit { margin: 0; padding: 0; border: 0; min-width: 0; }
+.sv-q > legend { padding: 0 0 8px; font-weight: 700; }
+.sv-q.miss { outline: 2px solid var(--red); outline-offset: 8px; border-radius: 6px; }
+.sv-must { color: var(--red); }
+.sv-opts { display: grid; gap: 8px; }
+.sv-opts label, .sv-flag { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; }
+.sv-opts input, .sv-flag input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--blue); }
+.sv-opts label:has(:checked) { border-color: var(--blue); background: var(--blue-light); }
+.sv-scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 420px; }
+.sv-scale label { position: relative; cursor: pointer; }
+.sv-scale input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.sv-scale span { display: grid; place-items: center; height: 48px; border: 1px solid var(--border); border-radius: 12px; font-weight: 700; font-size: 17px; }
+.sv-scale :checked + span { background: var(--blue); border-color: var(--blue); color: #fff; }
+.sv-scale :focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+.sv-ends { display: flex; justify-content: space-between; max-width: 420px; margin-top: 6px; }
+.sv-paper { max-width: 760px; margin: 12px auto 0; gap: 18px; }
+.sv-edit { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.sv-edit legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
+.sv-result h3 { margin: 6px 0 2px; font-size: 16px; }
+.sv-texts { display: grid; gap: 8px; max-height: 360px; overflow: auto; }
+.sv-texts p { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rp-list { max-height: 340px; overflow: auto; margin-top: 8px; }
+@media print { .print-paper .rp-head td { border: 0; text-align: center; width: 50%; } .print-paper h3 { margin: 12px 0 4px; font-size: 12pt; break-after: avoid; } .print-paper p { margin: 4px 0; } }
+@media (max-width: 700px) { .pt-acts-tab [data-head] { display: none; } }
+/* Điện thoại: nút nhỏ đủ to để bấm trúng bằng ngón tay. */
+@media (pointer: coarse), (max-width: 700px) {
+  .btn-sm, .seg-btn, .chip { min-height: 38px; }
+  .btn-icon { min-width: 40px; min-height: 40px; }
+  .pt-link { padding-block: 9px; }
+  .room-chip { min-height: 38px; }
+  .room-go { min-height: 34px; }
+}

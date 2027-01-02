@@ -6,11 +6,13 @@ import { bulkForm, lateTasks, planBlock, printCase, slotsTab, templateField, wir
 import { hubApi } from './data.js';
 import { bandOf, DISCIPLINES, RUBRICS, rubricItems, scoreForm } from './drl-rubric.js';
 import { eventsTab } from './events-admin.js';
+import { reportTab } from './advisor-report.js';
+import { surveysTab } from './surveys-admin.js';
 import { barRows, card, empty, errorCard, kpi, LEVELS, levelBadge, levelRows, meetingLine, meetingLive, noticeLine, SHEET, sheetBadge, thread, untilField, whenVn } from './portal-ui.js';
 import { rollTab } from './rollcall.js';
 import { getSession } from './session.js';
 
-const TABS = [['home', 'Tổng quan'], ['class', 'Sinh viên'], ['cases', 'Tư vấn'], ['slots', 'Giờ tiếp'], ['rollcall', 'Điểm danh'], ['events', 'Hoạt động'], ['conduct', 'Rèn luyện'], ['notices', 'Thông báo']];
+const TABS = [['home', 'Tổng quan'], ['class', 'Sinh viên'], ['cases', 'Tư vấn'], ['slots', 'Giờ tiếp'], ['rollcall', 'Điểm danh'], ['events', 'Hoạt động'], ['conduct', 'Rèn luyện'], ['notices', 'Thông báo'], ['surveys', 'Khảo sát'], ['report', 'Báo cáo']];
 
 export async function renderAdvisor(root, navigate, params = {}) {
     const session = getSession();
@@ -26,11 +28,12 @@ export async function renderAdvisor(root, navigate, params = {}) {
     const cutoff = Date.now() - data.contactDays * 864e5;
     const contacted = (s) => Boolean(s.contactedAt) && Date.parse(s.contactedAt) > cutoff;
     const waiting = data.cases.filter((c) => c.status === 'open' && c.waiting === 'lecturer');
-    root.innerHTML = `<div class="pt-head"><div><h1>${{ home: `Chào ${esc(session.account.name)}`, class: 'Sinh viên của tôi', cases: 'Tư vấn và hỗ trợ', slots: 'Giờ tiếp sinh viên', rollcall: 'Điểm danh sinh hoạt lớp', events: 'Hoạt động của lớp', conduct: 'Phiếu rèn luyện', notices: 'Thông báo cho lớp' }[tab]}</h1><p class="muted">${data.classes.length ? `Phụ trách ${data.classes.map(esc).join(', ')}` : 'Bạn chưa được phân lớp. Hãy nhờ quản trị Nhà trường phân lớp.'}</p></div>
-        <button class="btn btn-primary" id="newCase" ${data.students.length ? '' : 'disabled'}>${icon('message-square-plus')} Mở tư vấn</button></div><div id="ptBody"></div>`;
+    root.innerHTML = `<div class="pt-head"><div><h1>${{ home: `Chào ${esc(session.account.name)}`, class: 'Sinh viên của tôi', cases: 'Tư vấn và hỗ trợ', slots: 'Giờ tiếp sinh viên', rollcall: 'Điểm danh sinh hoạt lớp', events: 'Hoạt động của lớp', conduct: 'Phiếu rèn luyện', notices: 'Thông báo cho lớp', surveys: 'Khảo sát lớp', report: 'Báo cáo cố vấn học tập' }[tab]}</h1><p class="muted">${data.classes.length ? `Phụ trách ${data.classes.map(esc).join(', ')}` : 'Bạn chưa được phân lớp. Hãy nhờ quản trị Nhà trường phân lớp.'}</p></div>
+        <div class="row pt-acts ${tab === 'home' ? '' : 'pt-acts-tab'}"><button class="btn btn-soft" data-head="surveys">${icon('clipboard-list')} Khảo sát</button><button class="btn btn-soft" data-head="report">${icon('file-text')} Báo cáo</button><button class="btn btn-primary" id="newCase" ${data.students.length ? '' : 'disabled'}>${icon('message-square-plus')} Mở tư vấn</button></div></div><div id="ptBody"></div>`;
     const body = root.querySelector('#ptBody');
+    root.querySelectorAll('[data-head]').forEach((b) => { b.onclick = () => go(b.dataset.head); });
     root.querySelector('#newCase').onclick = () => openCaseForm();
-    ({ home, class: classTab, cases: casesTab, slots: () => slotsTab(body, go), rollcall: () => rollTab(body, go, data, params), events: () => eventsTab(body, go, { classes: data.classes, params }).catch((e) => errorCard(body, e)), conduct: conductTab, notices: noticesTab })[tab]();
+    ({ home, class: classTab, cases: casesTab, slots: () => slotsTab(body, go), rollcall: () => rollTab(body, go, data, params), events: () => eventsTab(body, go, { classes: data.classes, params }).catch((e) => errorCard(body, e)), conduct: conductTab, notices: noticesTab, surveys: () => surveysTab(body, go, { classes: data.classes, params }).catch((e) => errorCard(body, e)), report: () => reportTab(body, go, data, session.account.name).catch((e) => errorCard(body, e)) })[tab]();
     renderIcons(root);
 
     function home() {

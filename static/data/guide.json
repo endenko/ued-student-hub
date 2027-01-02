@@ -11,7 +11,7 @@
      "icon": "rocket",
      "why": "Bốn bước, làm một lần. Không cần tài khoản.",
      "tips": [
-      "Điểm và lịch chỉ nằm trên máy bạn. Đổi máy thì xem bài Sao lưu và chuyển máy."
+      "Điểm và lịch nằm trên máy bạn. Dùng cả điện thoại và máy tính thì xem bài Đồng bộ hai máy."
      ],
      "pics": [
       {
@@ -494,6 +494,37 @@
      ]
     },
     {
+     "id": "khao-sat",
+     "title": "Trả lời khảo sát",
+     "route": "surveys",
+     "icon": "clipboard-list",
+     "why": "Góp ý cho giảng viên và Nhà trường ngay trong app.",
+     "tips": [
+      "Khảo sát ẩn danh chỉ ghi là bạn đã trả lời, không ghi bạn trả lời gì, nên gửi rồi thì không sửa được.",
+      "Khảo sát có tên thì sửa được tới khi đóng.",
+      "Viết dở thì app giữ nháp trên máy."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/khao-sat-1.webp",
+       "w": 600,
+       "h": 862,
+       "steps": [
+        "Bấm vào khảo sát đang chờ. Có khảo sát mới thì chuông cũng báo."
+       ]
+      },
+      {
+       "src": "/static/help/khao-sat-2.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Xem khảo sát có ẩn danh không trước khi trả lời.",
+        "Chọn mức, chọn ý, rồi bấm **Gửi câu trả lời**. Câu có dấu sao thì cần trả lời."
+       ]
+      }
+     ]
+    },
+    {
      "id": "su-kien",
      "title": "Đăng ký hoạt động, sự kiện",
      "route": "events",
@@ -541,7 +572,7 @@
       {
        "src": "/static/help/thong-bao-1.webp",
        "w": 600,
-       "h": 1938,
+       "h": 2185,
        "steps": [
         "Bấm vào một tin để mở đúng chỗ cần xem.",
         "Phần **Sắp báo** cho biết điện thoại sẽ báo gì, lúc nào."
@@ -610,7 +641,7 @@
       {
        "src": "/static/help/tu-hoc-1.webp",
        "w": 600,
-       "h": 1077,
+       "h": 1169,
        "steps": [
         "Chọn công cụ ở hàng này. Vuốt ngang để thấy hết.",
         "Nghỉ buổi nào thì bấm **Vắng 1 buổi**. App báo khi gần chạm mức tối đa."
@@ -839,11 +870,43 @@
      ]
     },
     {
+     "id": "dong-bo",
+     "title": "Đồng bộ điện thoại và máy tính",
+     "route": "settings",
+     "icon": "refresh-cw",
+     "why": "Nhập điểm, lịch trên máy tính rồi mở điện thoại là thấy. Dữ liệu được mã hóa trên máy bạn nên máy chủ không đọc được.",
+     "tips": [
+      "Từ đó sửa ở máy nào thì máy kia tự có, chậm nhất vài phút, hoặc ngay khi bạn mở lại app.",
+      "Mất hết máy mà không có mã thì không ai mở lại được dữ liệu, kể cả Nhà trường.",
+      "Ảnh ghi chú môn học và giao diện sáng tối ở lại từng máy.",
+      "Hai máy cùng sửa một mục thì giữ lần sửa sau."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/dong-bo-1.webp",
+       "w": 600,
+       "h": 646,
+       "steps": [
+        "Đăng nhập tài khoản sinh viên, vào **Cá nhân**, bấm **Bật đồng bộ**."
+       ]
+      },
+      {
+       "src": "/static/help/dong-bo-2.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Ghi lại mã này. Trên máy kia, đăng nhập cùng tài khoản, bấm **Bật đồng bộ** rồi nhập mã.",
+        "Máy kia dùng bản web thì quét mã QR cũng được."
+       ]
+      }
+     ]
+    },
+    {
      "id": "sao-luu",
      "title": "Sao lưu và chuyển máy",
      "route": "settings",
      "icon": "hard-drive-download",
-     "why": "Dữ liệu chỉ nằm trên máy bạn. Mất máy hoặc gỡ app là mất theo.",
+     "why": "Nếu chưa bật đồng bộ, dữ liệu chỉ nằm trên máy bạn. Mất máy hoặc gỡ app là mất theo.",
      "tips": [
       "Khôi phục nhầm thì bấm **Hoàn tác khôi phục**.",
       "Nên lưu lại mỗi khi có điểm mới."
@@ -1034,6 +1097,64 @@
         "Bấm **Đăng hoạt động**, ghi giờ, nơi và lớp được đăng ký.",
         "Bấm vào hoạt động để xem ai đăng ký và mở điểm danh.",
         "Xem sinh viên nào đã dự bao nhiêu hoạt động trong học kỳ."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-khao-sat",
+     "title": "Hỏi ý kiến lớp",
+     "route": "advisor",
+     "tab": "surveys",
+     "icon": "clipboard-list",
+     "why": "Biết lớp cần gì mà không phải gom tin nhắn. Kết quả tự cộng.",
+     "tips": [
+      "Khảo sát ẩn danh: bạn không thấy ai trả lời gì, và kết quả chỉ hiện khi có từ 5 người.",
+      "Đã có người trả lời thì không sửa câu hỏi được nữa."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-khao-sat-1.webp",
+       "w": 1400,
+       "h": 700,
+       "steps": [
+        "Bấm **Đăng khảo sát**. Có mẫu góp ý học phần, nhu cầu hỗ trợ và chọn lịch sinh hoạt để dùng ngay.",
+        "Bấm vào khảo sát để xem kết quả."
+       ]
+      },
+      {
+       "src": "/static/help/gv-khao-sat-2.webp",
+       "w": 1400,
+       "h": 1104,
+       "steps": [
+        "Biểu đồ cập nhật theo số người đã trả lời.",
+        "Nhắc người chưa trả lời, mỗi ngày một lần.",
+        "Tải kết quả thành bảng."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-bao-cao",
+     "title": "In báo cáo cố vấn học tập",
+     "route": "advisor",
+     "tab": "report",
+     "icon": "file-text",
+     "why": "Số liệu học vụ, tư vấn, sinh hoạt lớp và rèn luyện được gom sẵn, bạn chỉ thêm nhận xét.",
+     "tips": [
+      "Mẫu này do app soạn, chưa phải mẫu chính thức của Trường.",
+      "Chỉ những việc làm trong app mới được đếm."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-bao-cao-1.webp",
+       "w": 1400,
+       "h": 1319,
+       "steps": [
+        "Chọn lớp và khoảng ngày. App gợi ý theo học kỳ hiện tại.",
+        "Xem số liệu và những em cần quan tâm đã được liên hệ hay chưa.",
+        "Viết nhận xét. Nháp được giữ trên máy này.",
+        "In hoặc lưu thành PDF."
        ]
       }
      ]
@@ -1332,6 +1453,29 @@
      ]
     },
     {
+     "id": "nt-khao-sat",
+     "title": "Lấy ý kiến sinh viên",
+     "route": "school",
+     "tab": "surveys",
+     "icon": "clipboard-list",
+     "why": "Hỏi toàn trường, một khoa hoặc vài lớp, kết quả tự cộng thành biểu đồ.",
+     "tips": [
+      "Ẩn danh là thật: hệ thống không lưu sinh viên nào trả lời gì, nên không tra lại được.",
+      "Mỗi đơn vị chỉ thấy khảo sát mình đăng. Quản trị thấy tất cả."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nt-khao-sat-1.webp",
+       "w": 1400,
+       "h": 700,
+       "steps": [
+        "Bấm **Đăng khảo sát**, soạn câu hỏi hoặc lấy từ mẫu, chọn ẩn danh nếu cần.",
+        "Bấm vào khảo sát để xem kết quả, nhắc, đóng hoặc tải bảng."
+       ]
+      }
+     ]
+    },
+    {
      "id": "nt-chuyen-can",
      "title": "Xem chuyên cần sinh hoạt lớp",
      "route": "school",
@@ -1385,6 +1529,17 @@
   }
  ],
  "log": [
+  {
+   "date": "2027-01-02",
+   "title": "Đồng bộ hai máy, khảo sát, báo cáo cố vấn",
+   "items": [
+    "Đồng bộ điện thoại và máy tính: điểm, lịch, nhắc nhở, ghi chú đi theo tài khoản. Dữ liệu được mã hóa trên máy bạn, máy chủ không đọc được.",
+    "Khảo sát: giảng viên và Nhà trường hỏi, sinh viên trả lời trong app, có thể ẩn danh, kết quả tự thành biểu đồ.",
+    "Báo cáo cố vấn học tập gom sẵn số liệu của lớp trong học kỳ để giảng viên thêm nhận xét và in.",
+    "Nút nhỏ trên điện thoại được làm to hơn cho dễ bấm.",
+    "Sửa các chỗ máy chủ báo lỗi khi nhận dữ liệu sai kiểu."
+   ]
+  },
   {
    "date": "2027-01-02",
    "title": "Hoạt động và sự kiện",

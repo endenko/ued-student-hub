@@ -11,7 +11,7 @@ from flask import jsonify, request
 
 import student_directory
 from hub_auth import audit, class_key, require
-from hub_core import HubError, _body, _col, _iso, _new, _now, _public, _text, hub, vn_today, working_days
+from hub_core import HubError, _body, _col, _iso, _new, _now, _public, _text, hub, one_of, vn_today, working_days
 from hub_people import (CASE_DAYS, LATE_DAYS, LEVELS, TOPICS, _case_for, _date, _free_slot, _meeting_passed, _message,
                         _show_case, _vn_minute, contacts, overlaps, plain, recent, student_row)
 
@@ -30,7 +30,7 @@ def cases_bulk():
     ids = data.get("studentIds")
     if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_BULK or not all(isinstance(i, str) for i in ids):
         raise HubError(f"Chọn từ 1 đến {MAX_BULK} sinh viên.")
-    if data.get("topic") not in TOPICS:
+    if not one_of(data.get("topic"), TOPICS):
         raise HubError("Chọn chủ đề.")
     message = _message(account, {"text": data.get("text")})
     ids = list(dict.fromkeys(student_directory.student_key(i) for i in ids))
@@ -156,7 +156,7 @@ def slots_delete(slot_id):
 def slots_book(slot_id):
     account = require("student")
     data = _body()
-    if data.get("topic") not in TOPICS:
+    if not one_of(data.get("topic"), TOPICS):
         raise HubError("Chọn chủ đề.")
     message = _message(account, data)
     slot = _col("hub_slots").find_one({"id": slot_id}, {"_id": 0})

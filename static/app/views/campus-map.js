@@ -77,7 +77,7 @@ export async function renderCampusMap(container, navigate, params = {}) {
                     </a>
                 </div>
                 <div class="row" style="margin-top:12px;gap:8px;flex-wrap:nowrap;">
-                    <input class="input" id="campusRoomInput" value="${esc(state.query)}"
+                    <input class="input" id="campusRoomInput" aria-label="Mã phòng" value="${esc(state.query)}"
                         placeholder="Nhập mã phòng: A5-206, B3-102, D5-404, TC-207, Thư viện..."
                         style="background:#FFFFFF;color:#182230;border:none;flex:1;" />
                     ${state.query ? `<button class="btn btn-yellow btn-sm" id="btnClearCampus">Xóa</button>` : ''}

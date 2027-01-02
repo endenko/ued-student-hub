@@ -14,7 +14,7 @@ from flask import jsonify, request
 from hub_auth import ROLES, audit, class_key, current, require
 import student_directory
 from hub_conduct import sheet_row
-from hub_core import OFFICES, VN, HubError, _body, _col, _iso, _new, _now, _public, _text, hub, vn_today, working_days
+from hub_core import OFFICES, VN, HubError, _body, _col, _iso, _new, _now, _public, _text, hub, one_of, vn_today, working_days
 
 LEVELS = ("critical", "high", "medium", "ok", "unknown")
 TOPICS = {"hoc-tap": "Học tập", "tam-ly": "Tâm lý, sức khỏe", "tai-chinh": "Tài chính, học phí", "huong-nghiep": "Thực tập, việc làm",
@@ -226,7 +226,7 @@ def cases_list():
     flt = {"studentId": account["studentId"]} if account["role"] == "student" else _scope(account)
     if account["role"] != "student" and request.args.get("student"):
         flt = {**flt, "studentId": request.args["student"][:20]}
-    rows = _col("hub_cases").find(flt, {"_id": 0}).sort("updatedAt", -1).limit(200)
+    rows = _col("hub_cases").find(flt, {"_id": 0}).sort("updatedAt", -1).limit(3000 if request.args.get("all") else 200)
     out = {"cases": [_show_case(c, account) for c in rows], "topics": TOPICS}
     if account["role"] == "student":
         name = class_key(student_row(account["studentId"]).get("className"))
@@ -240,7 +240,7 @@ def cases_list():
 def cases_create():
     account = require("student", "lecturer")
     data = _body()
-    if data.get("topic") not in TOPICS:
+    if not one_of(data.get("topic"), TOPICS):
         raise HubError("Chọn chủ đề.")
     student_id = account["studentId"] if account["role"] == "student" else student_directory.student_key(_text(data, "studentId", "mã sinh viên", 20, True))
     row = student_row(student_id)

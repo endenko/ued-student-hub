@@ -152,3 +152,10 @@ Hộp thông báo (`#inbox`): `static/app/hub/notify-plan.js` tính lịch báo 
 - Có điểm danh không tự thành xác nhận của Trường: cán bộ vẫn phải duyệt hồ sơ, hệ thống chỉ ghi chú `event` cho từng mục.
 - Nhà trường xem chuyên cần sinh hoạt lớp qua `GET /api/hub/admin/rolls`, gồm số tổng và tên sinh viên vắng từ hai buổi.
 - Thử: `tests/test_hub_events.py`, `tests/events_check.mjs`, `tests/browser_events.js`.
+
+## Đồng bộ hai máy, khảo sát, báo cáo cố vấn (kt19)
+
+- Đồng bộ: `hub_sync.py` giữ một khối đã mã hóa cho mỗi sinh viên, số bản `rev` chống ghi đè, `tag` nhận ra mã. Trình duyệt tạo mã 16 ký tự (80 bit), dẫn khóa bằng PBKDF2, mã hóa AES-GCM trong `static/app/hub/sync.js`. Quy tắc gộp nằm riêng ở `sync-core.js`: bản ghi sửa sau thắng, xóa lan sang máy kia, ghi lại y nguyên không tính là sửa, lần đầu vào thì bản trên tài khoản thắng. Giao diện, hộp thông báo, ảnh ghi chú ở lại từng máy.
+- Khảo sát: `hub_surveys.py`. Ẩn danh dùng hai sổ không nối được với nhau: `hub_survey_done` (ai đã trả lời) và `hub_survey_answers` (câu trả lời, `_id` ngẫu nhiên, không giờ gửi). Dưới 5 người trả lời thì không hiện kết quả.
+- Báo cáo cố vấn: `static/app/hub/advisor-report.js`, chỉ gom số liệu sẵn có. Mẫu in do dự án soạn, chưa phải mẫu chính thức của Trường.
+- Bài kiểm: `tests/sync_check.mjs`, `tests/test_hub_sync.py`, `tests/test_hub_surveys.py`, `tests/test_hub_garbage.py`, `tests/browser_sync.js`, `tests/browser_surveys.js`.

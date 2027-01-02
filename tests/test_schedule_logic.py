@@ -6,7 +6,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize("script", ["schedule_check.mjs", "student_check.mjs", "notify_check.mjs", "quick_check.mjs", "team_check.mjs", "events_check.mjs"])
+@pytest.mark.parametrize("script", ["schedule_check.mjs", "student_check.mjs", "notify_check.mjs", "quick_check.mjs", "team_check.mjs", "events_check.mjs", "sync_check.mjs"])
 def test_student_logic(script):
     """Cùng một mã mà ứng dụng chạy, gọi bằng node với giờ Việt Nam."""
     import os

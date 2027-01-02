@@ -47,8 +47,10 @@ import { parseMany } from './hub/quick-parse.js';
 import { renderQuick } from './hub/quick-add.js';
 import { renderTeam } from './hub/team.js';
 import { renderEvents } from './hub/events.js';
+import { renderSurveys } from './hub/surveys.js';
 import { renderRollcall } from './hub/rollcall.js';
 import { renderInbox, startInbox, syncNotices } from './hub/inbox.js';
+import { startSync } from './hub/sync.js';
 import { checkUpdate, watchWebUpdate } from './hub/update.js';
 
 const ROUTES = {
@@ -87,6 +89,7 @@ const ROUTES = {
     team: { title: 'Bài tập nhóm', render: renderTeam },
     rollcall: { title: 'Điểm danh lớp', render: renderRollcall },
     events: { title: 'Hoạt động và sự kiện', render: renderEvents },
+    surveys: { title: 'Khảo sát', render: renderSurveys },
     study: { title: 'Tự học & Tiện ích SV', render: renderStudyHub },
     campus: { title: 'Bản đồ & Phòng học UED', render: renderCampusMap },
     settings: { title: 'Cá nhân & Cài đặt', render: renderSettings },
@@ -233,6 +236,7 @@ async function openGlobalSearch() {
         { label: 'Ghi nhanh', sub: 'Gõ một câu thành hạn nộp, lịch thi, khoản chi', route: 'quick', ic: 'zap' },
         { label: 'Bài tập nhóm', sub: 'Chia việc, gửi nhau bằng liên kết', route: 'team', ic: 'users-round' },
         { label: 'Hoạt động và sự kiện', sub: 'Đăng ký, điểm danh, vào hồ sơ', route: 'events', ic: 'calendar-heart' },
+        { label: 'Khảo sát', sub: 'Trả lời, góp ý cho Nhà trường và giảng viên', route: 'surveys', ic: 'clipboard-list' },
         { label: 'Điểm danh lớp', sub: 'Nhập mã giảng viên đọc', route: 'rollcall', ic: 'hand' },
         { label: 'Sổ môn học', sub: 'Ghi chú, ảnh bảng, tài liệu từng môn', route: 'courses', ic: 'notebook' },
         { label: 'Kế hoạch ôn thi', sub: 'Tự chia buổi ôn vào giờ rảnh', route: 'study', params: { tab: 'exam_prep' }, ic: 'sparkles' },
@@ -530,6 +534,7 @@ async function boot() {
     scheduleRisk(1500);
     setTimeout(checkUpdate, 3000);
     startInbox();
+    startSync(() => { const { params } = parseHash(); navigate(activeRoute, { ...params, ...(activeTab ? { tab: activeTab } : {}) }, false); });
 }
 
 boot();

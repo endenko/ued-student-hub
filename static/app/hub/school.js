@@ -5,20 +5,21 @@ import { downloadCsv } from './conduct.js';
 import { dateVn, hubApi, loadProcedures } from './data.js';
 import { bandOf, RUBRICS } from './drl-rubric.js';
 import { eventsTab, rollsReport } from './events-admin.js';
+import { surveysTab } from './surveys-admin.js';
 import { barRows, card, empty, errorCard, kpi, LEVELS, levelRows, noticeLine, sheetBadge, untilField, weekColumns, whenVn } from './portal-ui.js';
 import { getSession, ROLE_NAMES } from './session.js';
 import { advisorsTab, lecturerPaste, printReport, studentsTab } from './school-people.js';
 import { cvTab, scanTab, ticketTab } from './staff.js';
 
 const OFFICES = { 'dao-tao': 'Phòng Đào tạo', ctsv: 'Phòng Công tác sinh viên', 'tai-chinh': 'Phòng Kế hoạch – Tài chính', 'khao-thi': 'Phòng Khảo thí', khoa: 'Khoa quản lý sinh viên', khac: 'Nơi khác' };
-const TITLES = { home: 'Báo cáo toàn trường', data: 'Dữ liệu học vụ', students: 'Tra cứu sinh viên', advisors: 'Theo dõi giảng viên', process: 'Quy trình và thủ tục', tickets: 'Câu hỏi sinh viên', cv: 'Xác nhận hồ sơ năng lực', notices: 'Thông báo toàn trường', accounts: 'Tài khoản và phân quyền', audit: 'Nhật ký thao tác', conduct: 'Điểm rèn luyện', events: 'Hoạt động và sự kiện', rolls: 'Chuyên cần sinh hoạt lớp' };
+const TITLES = { home: 'Báo cáo toàn trường', data: 'Dữ liệu học vụ', students: 'Tra cứu sinh viên', advisors: 'Theo dõi giảng viên', process: 'Quy trình và thủ tục', tickets: 'Câu hỏi sinh viên', cv: 'Xác nhận hồ sơ năng lực', notices: 'Thông báo toàn trường', accounts: 'Tài khoản và phân quyền', audit: 'Nhật ký thao tác', conduct: 'Điểm rèn luyện', surveys: 'Khảo sát, lấy ý kiến', events: 'Hoạt động và sự kiện', rolls: 'Chuyên cần sinh hoạt lớp' };
 const STATES = { open: 'Đang nhận tại phòng', online: 'Nhận trực tuyến', paused: 'Tạm ngừng' };
 
 export async function renderSchool(root, navigate, params = {}) {
     const session = getSession();
     const role = session?.account.role;
     if (!['staff', 'admin'].includes(role)) { navigate('login', { role: 'school' }); return; }
-    const allowed = role === 'admin' ? Object.keys(TITLES) : ['tickets', 'process', ...(session.account.unit === 'ctsv' ? ['cv', 'conduct', 'events', 'rolls'] : session.account.unit === 'khoa' ? ['events'] : [])];
+    const allowed = role === 'admin' ? Object.keys(TITLES) : ['tickets', 'process', 'surveys', ...(session.account.unit === 'ctsv' ? ['cv', 'conduct', 'events', 'rolls'] : session.account.unit === 'khoa' ? ['events'] : [])];
     const tab = allowed.includes(params.tab) ? params.tab : allowed[0];
     document.querySelectorAll('.sidebar [data-route="school"], .bottom-nav [data-route="school"]').forEach((b) => { b.classList.toggle('active', b.dataset.tab === tab); b.hidden = !allowed.includes(b.dataset.tab) || (role === 'admin' && b.matches('.bottom-nav [data-tab="conduct"]')); });
     root.innerHTML = `<div class="pt-head"><div><h1>${TITLES[tab]}</h1>${role === 'staff' ? `<p class="muted">${esc(OFFICES[session.account.unit])}</p>` : ''}</div></div><div id="ptBody"><div class="card" role="status">Đang tải…</div></div>`;
@@ -28,7 +29,7 @@ export async function renderSchool(root, navigate, params = {}) {
         try { const r = await hubApi(path, { method, body: payload }); if (done) toast(done, 'success'); return r; } catch (e) { toast(e.message, 'error'); return null; }
     };
     try {
-        await ({ home, data: () => scanTab(body, { upload, grant }), students: () => studentsTab(body, params, navigate), advisors: () => advisorsTab(body, { navigate, save, reload }), process: procedures, tickets: () => queue(ticketTab, 'tickets'), cv: () => queue(cvTab, 'cv'), notices, accounts, audit, conduct, events: () => eventsTab(body, (t, more = {}) => navigate('school', { tab: t, ...more }), { params }), rolls: () => rollsReport(body) })[tab]();
+        await ({ home, data: () => scanTab(body, { upload, grant }), students: () => studentsTab(body, params, navigate), advisors: () => advisorsTab(body, { navigate, save, reload }), process: procedures, tickets: () => queue(ticketTab, 'tickets'), cv: () => queue(cvTab, 'cv'), notices, accounts, audit, conduct, surveys: () => surveysTab(body, (t, more = {}) => navigate('school', { tab: t, ...more }), { params }), events: () => eventsTab(body, (t, more = {}) => navigate('school', { tab: t, ...more }), { params }), rolls: () => rollsReport(body) })[tab]();
     } catch (e) { errorCard(body, e); }
     renderIcons(root);
 
