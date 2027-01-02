@@ -99,6 +99,8 @@ def _match_filter(doc: dict, flt: dict | None) -> bool:
                     return False
                 if op == "$in" and val not in (target or []):
                     return False
+                if op in ("$gte", "$lt") and (val is None or (val < target) == (op == "$gte")):
+                    return False
                 if op == "$exists":
                     exists = k in doc
                     if bool(target) != exists:

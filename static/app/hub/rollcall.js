@@ -104,6 +104,28 @@ export function table(rolls) {
         })];
 }
 
+export const codeStage = (hint) => `<div class="rc-code tabular" id="rcCode" aria-label="Mã điểm danh"></div><div class="rc-left"><i id="rcLeft"></i></div><img id="rcQr" class="fr-qr" alt="Mã QR để điểm danh"><p class="small muted" style="margin:0;">${hint}</p>`;
+
+/** Hiện mã, thanh thời gian còn lại và mã QR của mã đó. */
+export function showCode(box, { code, left, step }, link) {
+    const el = box.querySelector('#rcCode');
+    if (!el || !code) return;
+    el.textContent = spaced(code);
+    const bar = box.querySelector('#rcLeft');
+    bar.style.transition = 'none';
+    bar.style.width = `${(left / step) * 100}%`;
+    void bar.offsetWidth;
+    bar.style.transition = `width ${left}s linear`;
+    bar.style.width = '0';
+    const img = box.querySelector('#rcQr');
+    if (!window.qrcode || img.dataset.code === code) return;
+    const q = window.qrcode(0, 'M');
+    q.addData(`${webOrigin()}/${link}`);
+    q.make();
+    img.src = q.createDataURL(5, 12);
+    img.dataset.code = code;
+}
+
 function live(body, go, roll) {
     let filter = 'all';
     let timer = 0;
@@ -114,7 +136,7 @@ function live(body, go, roll) {
     function paint() {
         body.innerHTML = `<button class="btn btn-soft btn-sm" id="rcBack">${icon('arrow-left')} Mọi buổi</button><div class="pt-split rc-live" style="margin-top:12px;"><section class="card rc-stage">
                 <strong>${esc(roll.title)}</strong><span class="small muted">Lớp ${esc(roll.className)}, ${whenVn(roll.createdAt)}</span>
-                ${roll.open ? `<div class="rc-code tabular" id="rcCode" aria-label="Mã điểm danh"></div><div class="rc-left"><i id="rcLeft"></i></div><img id="rcQr" class="fr-qr" alt="Mã QR để điểm danh"><p class="small muted" style="margin:0;">Mở app, vào Điểm danh lớp rồi nhập mã, hoặc quét mã QR bằng máy ảnh.</p>` : '<p class="muted">Buổi này đã đóng.</p>'}
+                ${roll.open ? codeStage('Mở app, vào Điểm danh lớp rồi nhập mã, hoặc quét mã QR bằng máy ảnh.') : '<p class="muted">Buổi này đã đóng.</p>'}
                 <p class="rc-count"><b class="tabular" id="rcN">${roll.present}</b> trên ${roll.total} có mặt</p>
                 <div class="row" style="justify-content:center;"><button class="btn btn-outline btn-sm" id="rcMore">${roll.open ? 'Thêm 5 phút' : 'Mở lại 5 phút'}</button>${roll.open ? '<button class="btn btn-primary btn-sm" id="rcShut">Đóng điểm danh</button>' : '<button class="btn btn-danger btn-sm" id="rcDel">Xóa buổi này</button>'}</div></section>
             <section class="card"><div class="qk-kinds" role="group" aria-label="Lọc">${[['all', 'Tất cả'], ...Object.entries(STATE).map(([k, [n]]) => [k, n])].map(([k, n]) => `<button class="chip ${filter === k ? 'active' : ''}" data-filter="${k}">${n} <span data-n="${k}"></span></button>`).join('')}</div><p class="small muted">Bấm vào một bạn để ghi tay.</p><div id="rcRows"></div></section></div>`;
@@ -130,24 +152,13 @@ function live(body, go, roll) {
         renderIcons(body);
         tick();
     }
-    let shown = '';
     function fill() {
         body.querySelector('#rcN').textContent = roll.present;
         body.querySelectorAll('[data-n]').forEach((el) => { el.textContent = el.dataset.n === 'all' ? roll.total : roll[el.dataset.n]; });
         const list = body.querySelector('#rcRows');
         list.innerHTML = rows();
         list.querySelectorAll('[data-who]').forEach((b) => { b.onclick = () => mark(roll.people.find((p) => p.studentId === b.dataset.who)); });
-        const code = body.querySelector('#rcCode');
-        if (!roll.open || !code) return;
-        code.textContent = spaced(roll.code);
-        const bar = body.querySelector('#rcLeft');
-        bar.style.transition = 'none';
-        bar.style.width = `${(roll.left / roll.step) * 100}%`;
-        void bar.offsetWidth;
-        bar.style.transition = `width ${roll.left}s linear`;
-        bar.style.width = '0';
-        const img = body.querySelector('#rcQr');
-        if (window.qrcode && (shown !== roll.code || !img.src)) { const q = window.qrcode(0, 'M'); q.addData(`${webOrigin()}/#rollcall?code=${roll.code}`); q.make(); img.src = q.createDataURL(5, 12); shown = roll.code; }
+        if (roll.open) showCode(body, roll, `#rollcall?code=${roll.code}`);
     }
     // Hỏi lại mỗi 5 giây, và ngay khi mã vừa đổi. Rời trang thì dừng.
     function tick() {

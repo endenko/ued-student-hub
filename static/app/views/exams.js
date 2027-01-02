@@ -366,7 +366,7 @@ export async function renderExams(container, navigate, params = {}) {
             })),
         ].sort((a, b) => ((a.date || '9999') + (a.time || '99')).localeCompare((b.date || '9999') + (b.time || '99')));
         const groups = [
-            ['Quá hạn, chưa đánh dấu xong', rows.filter((x) => x.kind === 'task' && x.cd.past)],
+            ['Quá hạn, chưa đánh dấu xong', rows.filter((x) => x.kind === 'task' && !x.t.eventId && x.cd.past)],
             ['7 ngày tới', rows.filter((x) => !x.done && !x.cd.past && x.date && daysUntil(x.date) <= 7)],
             ['Sau đó', rows.filter((x) => !x.done && !x.cd.past && (!x.date || daysUntil(x.date) > 7))],
             ['Đã thi', rows.filter((x) => x.kind === 'exam' && (x.done || x.cd.past)).reverse()],

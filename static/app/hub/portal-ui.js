@@ -12,7 +12,7 @@ export const card = (title, body, action = '', cls = '') => `<section class="car
 
 /** Thanh ngang: nhãn, thanh, con số. Mỗi dòng có chữ và số nên không phải đọc bằng màu. */
 export function barRows(rows, { suffix = '' } = {}) {
-    const max = Math.max(1, ...rows.map((r) => r.value));
+    const max = suffix === '%' ? 100 : Math.max(1, ...rows.map((r) => r.value));
     return `<div class="pt-bars" role="table">${rows.map((r) => `<div class="pt-bar" role="row" tabindex="0" ${r.tip ? `data-tip="${esc(r.tip)}"` : ''}><span role="cell" class="pt-bar-label">${esc(r.label)}</span><span class="pt-bar-track"><i style="width:${(r.value / max) * 100}%;${r.color ? `background:var(--st-${r.color});` : ''}"></i></span><strong role="cell" class="tabular">${r.value}${suffix}</strong></div>`).join('')}</div>`;
 }
 

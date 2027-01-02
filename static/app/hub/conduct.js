@@ -2,6 +2,7 @@
 import { getAll, getById, getCurrentSemester, getProfile, putItem } from '../db.js';
 import { calculateAcademicStats } from '../calc-engine.js';
 import { confirmDialog, esc, icon, renderIcons, semesterFullLabel, toast } from '../ui.js';
+import { syncEvents } from './events.js';
 import { dateVn, hubApi, printPaper, shareLink, webOrigin } from './data.js';
 import { conductPaper } from './drl-paper.js';
 import { bandOf, DISCIPLINES, RUBRICS, defaultRubric, rubricItems, scoreForm, suggestB01 } from './drl-rubric.js';
@@ -131,7 +132,9 @@ export async function renderConduct(root, navigate, params = {}) {
             evidence(true);
         };
     });
-    form.querySelector('#suggest')?.addEventListener('click', () => {
+    form.querySelector('#suggest')?.addEventListener('click', async () => {
+        // Hoạt động vừa điểm danh có thể chưa kịp vào hồ sơ trên máy này.
+        if (await syncEvents().catch(() => 0)) activities.splice(0, activities.length, ...await getAll('activities'));
         const gpa = calculateAcademicStats(courses.filter((c) => c.semesterId === sem.semesterId), { cohort: profile.cohort }).semesters[0]?.gpa ?? null;
         const inTerm = activities.filter((a) => a.semesterId === sem.semesterId);
         const tips = suggestB01(gpa, inTerm);
@@ -285,6 +288,7 @@ export async function renderConductReview(root, navigate, params = {}) {
         : sheet.status === 'returned' ? `<div class="warn-strip">${icon('info')}<span>${esc(sheet.returned.by)} trả lại để chấm lại: ${esc(sheet.returned.note)}</span></div>`
         : sheet.review ? `<div class="ok-strip">${icon('check-circle-2')}<span>Phiếu này đã chấm ngày ${dateVn(sheet.review.at)}. Gửi lại sẽ thay bản cũ.</span></div>` : ''}
         <div class="card"><strong>Minh chứng sinh viên khai</strong><p style="margin:6px 0 0;">${sheet.evidence.length ? sheet.evidence.map(esc).join('<br>') : 'Không khai minh chứng nào.'}</p><p class="xs muted" style="margin:6px 0 0;">Đối chiếu bản gốc khi họp lớp.</p></div>
+        ${sheet.events?.length ? `<div class="ok-strip">${icon('badge-check')}<span><strong>Hệ thống ghi nhận đã tham gia ${sheet.events.length} hoạt động trong học kỳ:</strong> ${sheet.events.map((x) => esc(x.title)).join(', ')}.</span></div>` : ''}
         ${RUBRICS[sheet.rubric].groups.map((g, i) => `<section class="card stack"><div class="score-head"><strong>${esc(g.title)}</strong><span class="xs muted">Lớp chấm</span><span class="xs muted">Tự chấm</span></div>
             ${g.items.map((it) => `<div class="score-row3"><span>${esc(it.label)} <span class="muted small">(tối đa ${it.max})</span></span>${scoreInput(it, it.id, start[it.id], sheet.rubric, sheet.status === 'approved')}<output class="tabular">${sheet.student[it.id]}</output></div>`).join('')}
             <div class="score-row3 fw-800"><span>Cộng</span><output id="r${i}" class="tabular"></output><output class="tabular">${mine.groups[i]}</output></div></section>`).join('')}

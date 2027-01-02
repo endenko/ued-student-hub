@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from flask import jsonify
 
+import hub_events
 from hub_auth import class_key, current
 from hub_core import _col, _iso, _now, hub
 from hub_people import _scope, student_row, visible_notices
@@ -48,6 +49,7 @@ def _student(account, since) -> list:
     for r in _col("hub_rolls").find({"className": name}, {"_id": 0}).sort("createdAt", -1).limit(1) if name else []:
         if r["until"] > _iso() and not _col("hub_roll_marks").find_one({"id": f"{r['id']}:{account['studentId']}"}):
             out.append(_event("roll", r["id"], r["createdAt"], "Lớp đang điểm danh", "Mở app để nhập mã giảng viên đang chiếu.", "#rollcall"))
+    out += [_event("event", f"{what}:{key}", at, title, body, f"#events?id={key}") for what, key, at, title, body in hub_events.news(account, since)]
     mine = {"accountId": account["id"]}
     for t in _col("hub_tickets").find({**mine, "status": "answered"}, {"_id": 0}).sort("createdAt", -1).limit(30):
         out.append(_event("ticket", t["id"], t["answer"]["at"], "Câu hỏi của bạn đã có trả lời", "Mở mục Trợ lý để đọc.", "#assistant"))

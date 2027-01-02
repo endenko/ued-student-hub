@@ -17,10 +17,10 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-vietnamese-400.woff2" />
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-latin-700.woff2" />
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-vietnamese-700.woff2" />
-  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=kt17" />
-  <link rel="stylesheet" href="/static/css/portal.css?v=kt17" />
+  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=kt18" />
+  <link rel="stylesheet" href="/static/css/portal.css?v=kt18" />
   <!-- modulepreload -->
-  <link rel="modulepreload" href="/static/app/main.js?v=kt17" />
+  <link rel="modulepreload" href="/static/app/main.js?v=kt18" />
   <link rel="modulepreload" href="/static/app/db.js" />
   <link rel="modulepreload" href="/static/app/ui.js" />
   <link rel="modulepreload" href="/static/app/ued-campus.js" />
@@ -64,6 +64,7 @@
   <link rel="modulepreload" href="/static/app/hub/quick-parse.js" />
   <link rel="modulepreload" href="/static/app/hub/quick-add.js" />
   <link rel="modulepreload" href="/static/app/hub/team.js" />
+  <link rel="modulepreload" href="/static/app/hub/events.js" />
   <link rel="modulepreload" href="/static/app/hub/rollcall.js" />
   <link rel="modulepreload" href="/static/app/hub/inbox.js" />
   <link rel="modulepreload" href="/static/app/hub/update.js" />
@@ -100,10 +101,12 @@
   <link rel="modulepreload" href="/static/app/hub/assistant-brain.js" />
   <link rel="modulepreload" href="/static/app/hub/portal-ui.js" />
   <link rel="modulepreload" href="/static/app/hub/advising.js" />
+  <link rel="modulepreload" href="/static/app/hub/events-admin.js" />
   <link rel="modulepreload" href="/static/app/hub/school-people.js" />
   <link rel="modulepreload" href="/static/app/hub/busy.js" />
   <link rel="modulepreload" href="/static/app/hub/money-text.js" />
   <link rel="modulepreload" href="/static/app/hub/team-core.js" />
+  <link rel="modulepreload" href="/static/app/hub/events-core.js" />
   <link rel="modulepreload" href="/static/app/hub/holidays.js" />
   <link rel="modulepreload" href="/static/app/hub/transcript-import.js" />
   <!-- /modulepreload -->
@@ -179,6 +182,7 @@
       <button class="nav-item" data-route="portfolio"><i data-lucide="id-card"></i> Hồ sơ năng lực &amp; CV</button>
       <button class="nav-item" data-route="assistant"><i data-lucide="message-circle"></i> Trợ lý hỏi đáp</button>
       <button class="nav-item" data-route="support"><i data-lucide="users"></i> Giảng viên đồng hành</button>
+      <button class="nav-item" data-route="events"><i data-lucide="calendar-heart"></i> Hoạt động, sự kiện</button>
       <button class="nav-item" data-route="rollcall"><i data-lucide="hand"></i> Điểm danh lớp</button>
       <button class="nav-item" data-route="news"><i data-lucide="newspaper"></i> Tin tức UED</button>
 
@@ -210,6 +214,7 @@
         <button class="nav-item" data-route="advisor" data-tab="cases"><i data-lucide="messages-square"></i> Tư vấn</button>
         <button class="nav-item" data-route="advisor" data-tab="slots"><i data-lucide="calendar-clock"></i> Giờ tiếp sinh viên</button>
         <button class="nav-item" data-route="advisor" data-tab="rollcall"><i data-lucide="hand"></i> Điểm danh</button>
+        <button class="nav-item" data-route="advisor" data-tab="events"><i data-lucide="calendar-heart"></i> Hoạt động</button>
         <button class="nav-item" data-route="advisor" data-tab="conduct"><i data-lucide="clipboard-check"></i> Rèn luyện</button>
         <button class="nav-item" data-route="advisor" data-tab="notices"><i data-lucide="megaphone"></i> Thông báo</button>
       </div>
@@ -222,6 +227,8 @@
         <button class="nav-item" data-route="school" data-tab="tickets"><i data-lucide="inbox"></i> Câu hỏi sinh viên</button>
         <button class="nav-item" data-route="school" data-tab="cv"><i data-lucide="badge-check"></i> Xác nhận hồ sơ</button>
         <button class="nav-item" data-route="school" data-tab="conduct"><i data-lucide="clipboard-check"></i> Điểm rèn luyện</button>
+        <button class="nav-item" data-route="school" data-tab="events"><i data-lucide="calendar-heart"></i> Hoạt động, sự kiện</button>
+        <button class="nav-item" data-route="school" data-tab="rolls"><i data-lucide="hand"></i> Chuyên cần lớp</button>
         <button class="nav-item" data-route="school" data-tab="notices"><i data-lucide="megaphone"></i> Thông báo</button>
         <button class="nav-item" data-route="school" data-tab="accounts"><i data-lucide="user-cog"></i> Tài khoản</button>
         <button class="nav-item" data-route="school" data-tab="audit"><i data-lucide="history"></i> Nhật ký</button>
@@ -241,7 +248,7 @@
     <!-- Main Column -->
     <div class="main-wrap">
       <!-- Thanh điều hướng của giảng viên trên màn hình rộng -->
-      <nav class="advisor-nav" data-for="lecturer" aria-label="Cổng Giảng viên"><img src="/static/ued-logo.png" alt="" /><strong>Student Hub</strong><button class="an-item" data-route="advisor" data-tab="home"><i data-lucide="layout-dashboard"></i> Tổng quan</button><button class="an-item" data-route="advisor" data-tab="class"><i data-lucide="users"></i> Sinh viên</button><button class="an-item" data-route="advisor" data-tab="cases"><i data-lucide="messages-square"></i> Tư vấn</button><button class="an-item" data-route="advisor" data-tab="slots"><i data-lucide="calendar-clock"></i> Giờ tiếp</button><button class="an-item" data-route="advisor" data-tab="rollcall"><i data-lucide="hand"></i> Điểm danh</button><button class="an-item" data-route="advisor" data-tab="conduct"><i data-lucide="clipboard-check"></i> Rèn luyện</button><button class="an-item" data-route="advisor" data-tab="notices"><i data-lucide="megaphone"></i> Thông báo</button><button class="an-item an-user" data-route="login"><span class="pt-avatar" data-account-initials></span> <span data-account></span></button></nav>
+      <nav class="advisor-nav" data-for="lecturer" aria-label="Cổng Giảng viên"><img src="/static/ued-logo.png" alt="" /><strong>Student Hub</strong><button class="an-item" data-route="advisor" data-tab="home"><i data-lucide="layout-dashboard"></i> Tổng quan</button><button class="an-item" data-route="advisor" data-tab="class"><i data-lucide="users"></i> Sinh viên</button><button class="an-item" data-route="advisor" data-tab="cases"><i data-lucide="messages-square"></i> Tư vấn</button><button class="an-item" data-route="advisor" data-tab="slots"><i data-lucide="calendar-clock"></i> Giờ tiếp</button><button class="an-item" data-route="advisor" data-tab="rollcall"><i data-lucide="hand"></i> Điểm danh</button><button class="an-item" data-route="advisor" data-tab="events"><i data-lucide="calendar-heart"></i> Hoạt động</button><button class="an-item" data-route="advisor" data-tab="conduct"><i data-lucide="clipboard-check"></i> Rèn luyện</button><button class="an-item" data-route="advisor" data-tab="notices"><i data-lucide="megaphone"></i> Thông báo</button><button class="an-item an-user" data-route="login"><span class="pt-avatar" data-account-initials></span> <span data-account></span></button></nav>
       <header class="topbar">
         <div class="row">
           <div class="mobile-brand">
@@ -298,6 +305,6 @@
 
   <script src="/static/app/device.js"></script>
   <script defer src="/static/vendor/qrcode.js"></script>
-  <script type="module" src="/static/app/main.js?v=kt17"></script>
+  <script type="module" src="/static/app/main.js?v=kt18"></script>
 </body>
 </html>

@@ -151,8 +151,17 @@ const student = [
             ['Nhập 6 số trên màn hình của giảng viên.', '#rcForm [name=code]'],
             ['Bấm **Điểm danh**. Hiện **Bạn đã có mặt** là xong.', '#rcForm .btn-primary'],
         ] }], tips: ['Mã đổi sau mỗi 40 giây. Báo sai thì nhìn lại mã mới.', 'Các buổi đã đóng nằm bên dưới để bạn đối chiếu khi chấm rèn luyện.', 'Quên điện thoại hoặc hết pin thì nhờ giảng viên ghi có mặt giúp.'] },
+    { id: 'su-kien', title: 'Đăng ký hoạt động, sự kiện', route: 'events', icon: 'calendar-heart', why: 'Đăng ký trong app, điểm danh tại chỗ. Dự xong thì hoạt động tự vào Hồ sơ năng lực.', pics: [
+        { at: 'events', as: 'an', h: 860, steps: [
+            ['Chọn **Sắp tới**, **Tôi đăng ký** hoặc **Đã dự**.', '[data-list=mine]'],
+            ['Chạm vào một hoạt động để xem và đăng ký. Trùng giờ học hay giờ thi thì app báo trước.', '.ev-row'],
+        ] }, { at: 'events', as: 'an', h: 860, act: async (p) => { await p.click('.ev-row:has-text("Nghiệp vụ")'); await p.waitForSelector('#evCode'); }, steps: [
+            ['Tới nơi, nhập 6 số ban tổ chức đang chiếu, hoặc quét mã QR bằng máy ảnh.', '#evCode [name=code]'],
+            ['Bấm **Điểm danh**.', '#evCode .btn-primary'],
+            ['Không đi được thì hủy để nhường chỗ.', '[data-do=leave]'],
+        ] }], tips: ['Hết chỗ thì bạn vào danh sách chờ. Có chỗ trống, app báo và chuyển bạn vào theo thứ tự.', 'Chưa đăng ký mà có mặt vẫn điểm danh được.', 'Đã dự mà chưa được ghi nhận thì nhờ ban tổ chức ghi bổ sung.'] },
     { id: 'thong-bao', title: 'Xem thông báo', route: 'inbox', icon: 'bell', why: 'Lời nhắc, cảnh báo học vụ và tin của thầy cô nằm chung một chỗ. Bấm hình chuông ở góc trên để mở, số trên chuông là số tin chưa đọc.', pics: [
-        { at: 'inbox', as: 'an', h: 1000, steps: [
+        { at: 'inbox', as: 'an', h: 1260, steps: [
             ['Bấm vào một tin để mở đúng chỗ cần xem.', '#inboxList .nt-main'],
             ['Phần **Sắp báo** cho biết điện thoại sẽ báo gì, lúc nào.', '.card:has(#ntOn) .card-title'],
         ] }], tips: ['Việc cần làm có nút **Đã xong** và **Nhắc lại sau 1 giờ**, cả trong app lẫn trên thanh thông báo.', 'Xong hoặc xóa một việc thì lời nhắc của việc đó tự mất.', 'Tin của thầy cô không hiện nội dung ra màn hình khóa.'] },
@@ -298,6 +307,12 @@ const lecturer = [
             ['Bấm vào một bạn để ghi có mặt, có phép hoặc vắng.', '[data-who]'],
             ['Đủ người thì đóng.', '#rcShut'],
         ] }], tips: ['Mã đổi liên tục nên khó gửi cho bạn vắng, nhưng không chặn được hẳn. Nên đếm nhanh số người trong phòng.', 'Mỗi lớp chỉ mở một buổi một lúc. Đóng rồi vẫn mở lại thêm 5 phút được.'] },
+    { id: 'gv-su-kien', title: 'Đăng hoạt động cho lớp', route: 'advisor', tab: 'events', icon: 'calendar-heart', why: 'Sinh viên lớp bạn đăng ký và điểm danh trong app. Người đã dự hiện ngay khi chấm rèn luyện.', pics: [
+        { at: 'advisor?tab=events', as: 'gv', h: 520, steps: [
+            ['Bấm **Đăng hoạt động**, ghi giờ, nơi và lớp được đăng ký.', '#evNew'],
+            ['Bấm vào hoạt động để xem ai đăng ký và mở điểm danh.', '[data-ev]'],
+            ['Xem sinh viên nào đã dự bao nhiêu hoạt động trong học kỳ.', '#evSum'],
+        ] }], tips: ['Bạn chỉ đăng được cho lớp mình phụ trách.', 'Đổi giờ, đổi nơi hoặc hủy thì người đã đăng ký được báo.'] },
     { id: 'gv-ren-luyen', title: 'Duyệt phiếu rèn luyện', route: 'advisor', tab: 'conduct', icon: 'clipboard-check', why: 'Lớp trưởng chấm xong thì phiếu về đây.', pics: [
         { at: 'advisor?tab=conduct', as: 'gv', h: 560, steps: [
             ['Bấm **Mở phiếu** để xem từng mục, sửa điểm hoặc trả lại kèm lý do.', '[data-sheet]'],
@@ -372,6 +387,22 @@ const school = [
             ['Bấm vào lớp để xem từng sinh viên.', '[data-cls]'],
             ['Tải bảng tổng hợp để nộp hoặc lưu.', '#csv'],
         ] }] },
+    { id: 'nt-su-kien', title: 'Tổ chức hoạt động, sự kiện', route: 'school', tab: 'events', icon: 'calendar-heart', why: 'Phòng Công tác sinh viên và các khoa đăng hoạt động, điểm danh bằng mã, rồi tải kết quả.', pics: [
+        { at: 'school?tab=events', as: 'ctsv', h: 620, steps: [
+            ['Bấm **Đăng hoạt động**. Chọn toàn trường, một khoa hoặc một số lớp.', '#evNew'],
+            ['Bấm vào hoạt động để mở danh sách và điểm danh.', '[data-ev]'],
+        ] }, { at: 'school?tab=events', as: 'ctsv', h: 960, act: async (p) => { await p.click('[data-ev]:has-text("Nghiệp vụ")'); await p.waitForSelector('#rcQr[src]'); }, steps: [
+            ['Chiếu mã này cho sinh viên nhập hoặc quét. Mã tự đổi sau mỗi 40 giây.', '#rcCode'],
+            ['Đã có danh sách giấy thì dán mã sinh viên vào đây.', '#evPaste'],
+            ['Bấm vào tên để ghi hoặc bỏ tham gia.', '#evPeople .pt-row'],
+            ['Tải danh sách để nộp hoặc lưu.', '#evCsv'],
+        ] }, { at: 'school?tab=events&view=sum', as: 'ctsv', h: 560, steps: [
+            ['**Tổng hợp tham gia** đếm số hoạt động của từng sinh viên và tỷ lệ của từng lớp theo học kỳ.', '#esRows'],
+        ] }], tips: ['Khi sinh viên xin xác nhận hồ sơ, hoạt động có điểm danh được hệ thống ghi chú sẵn để bạn duyệt nhanh.', 'Khoa chỉ thấy hoạt động do khoa mình đăng.'] },
+    { id: 'nt-chuyen-can', title: 'Xem chuyên cần sinh hoạt lớp', route: 'school', tab: 'rolls', icon: 'hand', why: 'Biết lớp nào sinh hoạt đều, lớp nào vắng nhiều.', pics: [
+        { at: 'school?tab=rolls', as: 'ctsv', h: 420, steps: [
+            ['Lớp có tỷ lệ thấp đứng trước. Cột cuối là số sinh viên vắng từ hai buổi.', 'main table'],
+        ] }] },
     { id: 'nt-thong-bao', title: 'Thông báo và nhật ký', route: 'school', tab: 'notices', also: ['school/audit'], icon: 'megaphone', why: 'Gửi cho toàn trường, một lớp hoặc riêng giảng viên.', pics: [
         { at: 'school?tab=notices', as: 'admin', h: 640, steps: [
             ['Chọn nơi nhận.', '#na'],
@@ -385,6 +416,7 @@ const school = [
 
 /** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
 const log = [
+    { date: '2027-01-02', title: 'Hoạt động và sự kiện', items: ['Sinh viên xem, đăng ký hoạt động của Trường, khoa, lớp ngay trong app. Hết chỗ thì vào danh sách chờ, có chỗ được báo.', 'App báo trước khi hoạt động trùng giờ học hoặc giờ thi, và tự nhắc gần tới giờ.', 'Điểm danh bằng mã đổi mỗi 40 giây hoặc mã QR. Dự xong thì hoạt động tự vào Hồ sơ năng lực và hiện trong phiếu rèn luyện.', 'Phòng ban, khoa và giảng viên đăng hoạt động, dán danh sách đã dự, tải kết quả, xem tổng hợp theo học kỳ.', 'Khi xác nhận hồ sơ, Nhà trường thấy ngay hoạt động nào đã có điểm danh.', 'Nhà trường xem được chuyên cần sinh hoạt lớp của từng lớp.'] },
     { date: '2026-12-31', title: 'Ghi nhanh, bài tập nhóm, điểm danh lớp', items: ['Ghi nhanh: gõ một câu như "nộp tiểu luận thứ 6 lúc 17h" thành hạn nộp, lịch thi hoặc khoản chi. Chia sẻ thẳng tin nhắn từ Zalo vào app.', 'Bài tập nhóm: chia việc, gửi nhau bằng liên kết hoặc mã QR, việc của bạn tự vào Nhắc nhở.', 'Nhắc nhở lặp lại mỗi ngày, tuần, tháng và có danh sách việc nhỏ bên trong.', 'Giảng viên mở điểm danh sinh hoạt lớp bằng mã đổi mỗi 40 giây, tải bảng tổng hợp. Sinh viên xem lại các buổi của mình.', 'Chọn cỡ chữ Thường, Lớn hoặc Rất lớn trong Cài đặt.'] },
     { date: '2026-12-31', title: 'Hộp thông báo và nhắc việc theo ý bạn', items: ['Chuông ở góc trên gom lời nhắc, cảnh báo học vụ và tin của thầy cô, có số tin chưa đọc.', 'Buổi sáng tóm tắt việc trong ngày, buổi tối báo trước việc ngày mai và số thẻ cần ôn. Đổi giờ hoặc tắt được.', 'Báo khi giảng viên nhắn, hẹn gặp, giao việc; khi phòng ban trả lời; khi phiếu rèn luyện và hồ sơ được duyệt. App Android báo được cả lúc đang đóng.', 'Bấm Đã xong hoặc Nhắc lại sau 1 giờ ngay trên thông báo.', 'Giờ yên tĩnh ban đêm, chọn loại tin muốn nhận.', 'Bản web trước đây hay lỡ lời nhắc khi trang mở lâu, nay đã sửa.', 'Giảng viên có chuông báo khi sinh viên nhắn hoặc trả lời lịch hẹn.'] },
     { date: '2026-12-31', title: 'Tự kiểm thử, trợ lý hiểu nhiều câu hơn', items: ['Trợ lý trả lời được việc sắp đến hạn, buổi ôn hôm nay, tiền đã chi, đường tới phòng học, lịch của một ngày bất kỳ và của cả tuần.', 'Câu hỏi nợ môn khớp với trang Cảnh báo: có cả thể chất, quốc phòng; môn đã đạt rồi học cải thiện bị F không tính là nợ.', 'Ô chỉ gõ dấu cách, năm gõ nhầm, ngày nghỉ ngoài học kỳ và ngày bắt đầu sai năm học đều bị chặn, không lưu nhầm.', 'Hai bạn cùng gửi giờ rảnh mà không ghi tên không còn đè lên nhau.', 'Máy không cho chép tự động thì app hiện liên kết để bạn tự chép.'] },

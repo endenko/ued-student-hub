@@ -298,6 +298,10 @@ const HANDLERS = {
         return { text: `Bạn còn ${list.length} môn chưa đạt, ${list.reduce((a, o) => a + Number(o.course.credits), 0)} tín chỉ:\n${list.map((o) => `- ${nameOf(o.course)} (${o.course.credits} tín chỉ)${o.studying ? ', đang học lại' : ''}`).join('\n')}`, actions: [go('Xếp môn học lại', 'planner'), ask('Học lại thì tính điểm nào?')] };
     },
 
+    events() {
+        return { text: 'Các hoạt động đang nhận đăng ký nằm ở mục Hoạt động và sự kiện. Bạn đăng ký ở đó, tới nơi thì nhập mã điểm danh, hoạt động tự vào Hồ sơ năng lực và được tính khi chấm rèn luyện.', actions: [go('Xem hoạt động', 'events'), go('Mở hồ sơ năng lực', 'portfolio')] };
+    },
+
     scholarship(q, d) {
         if (!d.courses.length) return NO_GRADES;
         const s = scholarship(d.stats);
@@ -507,6 +511,7 @@ function detect(q, d) {
     if (/\b(tieu|chi tieu|xai|da chi|chi (het|bao nhieu))\b/.test(s) && /(bao nhieu|may|het|thang nay|hom nay)/.test(s) && !/(chi tieu tuyen|muc tieu|tieu (chi|chuan|luan|hoc|de))/.test(s)) return 'money';
     if (/\bcon\b.*\btien\b/.test(s) && mine && !/(ho tro|hoc phi|hoc bong|boi hoan)/.test(s)) return 'money';
     if (/\b(hom nay|toi nay)\b/.test(s) && /\b(on|the nho|flashcard)\b/.test(s)) return 'review';
+    if (/(hoat dong|su kien) (nao|gi|sap toi|sap dien ra)|(co|dang ky|tham gia|xem) (cac )?(hoat dong|su kien)/.test(s) && !/(ren luyen|diem|cau lac bo|clb|hoc phan|mon)/.test(s)) return 'events';
     if (/hoc bong/.test(s)) return (mine || /(ky nay|ky truoc|du khong|duoc khong|dat khong)/.test(s)) && !/(dieu kien|dang ky|thu tuc|nop)/.test(s) ? 'scholarship' : null;
     if ((/\b(neu|gia su|lo ma|nho ma)\b/.test(s) || (q.accented && says(q, 'thử'))) && (letter || nums.length || /\brot\b/.test(s)) && (course || /(ky nay|toan|deu|tat ca)/.test(s)) && !/cuoi ky/.test(s)) return 'whatif';
     if (/\brot\b/.test(s) && course && /(cpa|gpa|tich luy|con bao nhieu)/.test(s)) return 'whatif';

@@ -46,6 +46,7 @@ import { renderMoney } from './hub/money.js';
 import { parseMany } from './hub/quick-parse.js';
 import { renderQuick } from './hub/quick-add.js';
 import { renderTeam } from './hub/team.js';
+import { renderEvents } from './hub/events.js';
 import { renderRollcall } from './hub/rollcall.js';
 import { renderInbox, startInbox, syncNotices } from './hub/inbox.js';
 import { checkUpdate, watchWebUpdate } from './hub/update.js';
@@ -85,6 +86,7 @@ const ROUTES = {
     quick: { title: 'Ghi nhanh', render: renderQuick },
     team: { title: 'Bài tập nhóm', render: renderTeam },
     rollcall: { title: 'Điểm danh lớp', render: renderRollcall },
+    events: { title: 'Hoạt động và sự kiện', render: renderEvents },
     study: { title: 'Tự học & Tiện ích SV', render: renderStudyHub },
     campus: { title: 'Bản đồ & Phòng học UED', render: renderCampusMap },
     settings: { title: 'Cá nhân & Cài đặt', render: renderSettings },
@@ -230,6 +232,7 @@ async function openGlobalSearch() {
         { label: 'Thông báo', sub: 'Lời nhắc, tin của thầy cô', route: 'inbox', ic: 'bell' },
         { label: 'Ghi nhanh', sub: 'Gõ một câu thành hạn nộp, lịch thi, khoản chi', route: 'quick', ic: 'zap' },
         { label: 'Bài tập nhóm', sub: 'Chia việc, gửi nhau bằng liên kết', route: 'team', ic: 'users-round' },
+        { label: 'Hoạt động và sự kiện', sub: 'Đăng ký, điểm danh, vào hồ sơ', route: 'events', ic: 'calendar-heart' },
         { label: 'Điểm danh lớp', sub: 'Nhập mã giảng viên đọc', route: 'rollcall', ic: 'hand' },
         { label: 'Sổ môn học', sub: 'Ghi chú, ảnh bảng, tài liệu từng môn', route: 'courses', ic: 'notebook' },
         { label: 'Kế hoạch ôn thi', sub: 'Tự chia buổi ôn vào giờ rảnh', route: 'study', params: { tab: 'exam_prep' }, ic: 'sparkles' },

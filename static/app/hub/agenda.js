@@ -163,7 +163,8 @@ export function buildAgenda({ classes = [], exams = [], reminders = [], sem = nu
     }
     return {
         days,
-        overdue: entries.filter((x) => x.kind === 'task' && isPast(x)).sort(byTime),
+        // Hoạt động đã qua giờ thì thôi, không phải việc còn nợ.
+        overdue: entries.filter((x) => x.kind === 'task' && !x.raw.eventId && isPast(x)).sort(byTime),
         later: open.filter((x) => daysUntil(x.date, now) >= span),
         open,
     };

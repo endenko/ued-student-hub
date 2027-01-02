@@ -5,11 +5,12 @@ import { downloadCsv, scoreInput } from './conduct.js';
 import { bulkForm, lateTasks, planBlock, printCase, slotsTab, templateField, wirePlan, wireTemplates } from './advising.js';
 import { hubApi } from './data.js';
 import { bandOf, DISCIPLINES, RUBRICS, rubricItems, scoreForm } from './drl-rubric.js';
+import { eventsTab } from './events-admin.js';
 import { barRows, card, empty, errorCard, kpi, LEVELS, levelBadge, levelRows, meetingLine, meetingLive, noticeLine, SHEET, sheetBadge, thread, untilField, whenVn } from './portal-ui.js';
 import { rollTab } from './rollcall.js';
 import { getSession } from './session.js';
 
-const TABS = [['home', 'Tổng quan'], ['class', 'Sinh viên'], ['cases', 'Tư vấn'], ['slots', 'Giờ tiếp'], ['rollcall', 'Điểm danh'], ['conduct', 'Rèn luyện'], ['notices', 'Thông báo']];
+const TABS = [['home', 'Tổng quan'], ['class', 'Sinh viên'], ['cases', 'Tư vấn'], ['slots', 'Giờ tiếp'], ['rollcall', 'Điểm danh'], ['events', 'Hoạt động'], ['conduct', 'Rèn luyện'], ['notices', 'Thông báo']];
 
 export async function renderAdvisor(root, navigate, params = {}) {
     const session = getSession();
@@ -25,11 +26,11 @@ export async function renderAdvisor(root, navigate, params = {}) {
     const cutoff = Date.now() - data.contactDays * 864e5;
     const contacted = (s) => Boolean(s.contactedAt) && Date.parse(s.contactedAt) > cutoff;
     const waiting = data.cases.filter((c) => c.status === 'open' && c.waiting === 'lecturer');
-    root.innerHTML = `<div class="pt-head"><div><h1>${{ home: `Chào ${esc(session.account.name)}`, class: 'Sinh viên của tôi', cases: 'Tư vấn và hỗ trợ', slots: 'Giờ tiếp sinh viên', rollcall: 'Điểm danh sinh hoạt lớp', conduct: 'Phiếu rèn luyện', notices: 'Thông báo cho lớp' }[tab]}</h1><p class="muted">${data.classes.length ? `Phụ trách ${data.classes.map(esc).join(', ')}` : 'Bạn chưa được phân lớp. Hãy nhờ quản trị Nhà trường phân lớp.'}</p></div>
+    root.innerHTML = `<div class="pt-head"><div><h1>${{ home: `Chào ${esc(session.account.name)}`, class: 'Sinh viên của tôi', cases: 'Tư vấn và hỗ trợ', slots: 'Giờ tiếp sinh viên', rollcall: 'Điểm danh sinh hoạt lớp', events: 'Hoạt động của lớp', conduct: 'Phiếu rèn luyện', notices: 'Thông báo cho lớp' }[tab]}</h1><p class="muted">${data.classes.length ? `Phụ trách ${data.classes.map(esc).join(', ')}` : 'Bạn chưa được phân lớp. Hãy nhờ quản trị Nhà trường phân lớp.'}</p></div>
         <button class="btn btn-primary" id="newCase" ${data.students.length ? '' : 'disabled'}>${icon('message-square-plus')} Mở tư vấn</button></div><div id="ptBody"></div>`;
     const body = root.querySelector('#ptBody');
     root.querySelector('#newCase').onclick = () => openCaseForm();
-    ({ home, class: classTab, cases: casesTab, slots: () => slotsTab(body, go), rollcall: () => rollTab(body, go, data, params), conduct: conductTab, notices: noticesTab })[tab]();
+    ({ home, class: classTab, cases: casesTab, slots: () => slotsTab(body, go), rollcall: () => rollTab(body, go, data, params), events: () => eventsTab(body, go, { classes: data.classes, params }).catch((e) => errorCard(body, e)), conduct: conductTab, notices: noticesTab })[tab]();
     renderIcons(root);
 
     function home() {
@@ -194,6 +195,7 @@ export async function renderAdvisor(root, navigate, params = {}) {
             ${d.returned ? `<div class="warn-strip">${esc(d.returned.by)} trả lại lúc ${whenVn(d.returned.at)}: ${esc(d.returned.note)}</div>` : ''}
             ${d.review ? `<p style="margin:0;">${esc(d.review.reviewer)} chấm lúc ${whenVn(d.review.at)}.${d.review.note ? ` Ghi chú: ${esc(d.review.note)}` : ''}</p>` : '<div class="warn-strip">Lớp chưa chấm phiếu này. Cột kết quả đang lấy điểm sinh viên tự chấm.</div>'}
             <p class="small muted" style="margin:0;">Minh chứng sinh viên khai: ${d.evidence.length ? d.evidence.map(esc).join(', ') : 'không có'}.</p>
+            ${d.events.length ? `<div class="ok-strip">${icon('badge-check')}<span><strong>Hệ thống ghi nhận đã tham gia ${d.events.length} hoạt động trong học kỳ:</strong> ${d.events.map((x) => esc(x.title)).join(', ')}.</span></div>` : ''}
             <div class="table-wrap"><table class="data-table pt-table pt-sheet"><thead><tr><th>Nội dung</th><th>Tối đa</th><th>Tự chấm</th><th>Lớp</th><th>Kết quả</th></tr></thead><tbody>${RUBRICS[d.rubric].groups.map((g) => `<tr><th colspan="5">${esc(g.title)}</th></tr>${g.items.map((it) => `<tr><td>${esc(it.label)}</td><td class="tabular">${it.max}</td><td class="tabular">${d.student[it.id]}</td><td class="tabular ${d.review && d.review.scores[it.id] !== d.student[it.id] ? 'differs' : ''}">${d.review ? d.review.scores[it.id] : ''}</td><td>${scoreInput(it, it.id, start[it.id], d.rubric, locked)}</td></tr>`).join('')}`).join('')}</tbody></table></div>
             <div class="form-grid"><div class="field"><label for="sd">Kỷ luật trong học kỳ</label><select class="select" id="sd" name="discipline" ${locked ? 'disabled' : ''}>${DISCIPLINES.map((x, i) => `<option value="${i}" ${i === (d.final?.discipline ?? d.discipline) ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
             <div class="field"><label for="sn">${locked ? 'Lý do mở lại' : 'Ghi chú, bắt buộc khi trả lại'}</label><input class="input" id="sn" name="note" maxlength="300" value=""></div></div>

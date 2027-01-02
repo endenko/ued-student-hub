@@ -1,15 +1,15 @@
 /* UED Calculate Service Worker: mở app ngay từ bản lưu trên máy, tải bản mới ở nền, nhắc lịch.
  * Mỗi bản phát hành là một bộ tệp trọn vẹn: tăng số ở static/app/version.js và CACHE rồi chạy scripts/build_shell.py. */
-const VERSION = 'kt17';
-const CACHE = 'ued-calculate-static-v40';
+const VERSION = 'kt18';
+const CACHE = 'ued-calculate-static-v41';
 // Thiếu một tệp ở đây thì không cài bản mới, máy giữ nguyên bản cũ đang chạy được.
 const NEEDED = [
     '/',
-    '/static/css/ued-calculate.css?v=kt17',
-    '/static/css/portal.css?v=kt17',
+    '/static/css/ued-calculate.css?v=kt18',
+    '/static/css/portal.css?v=kt18',
     '/static/app/device.js',
     '/static/vendor/qrcode.js',
-    '/static/app/main.js?v=kt17',
+    '/static/app/main.js?v=kt18',
     '/static/app/db.js',
     '/static/app/ui.js',
     '/static/app/ued-campus.js',
@@ -53,6 +53,7 @@ const NEEDED = [
     '/static/app/hub/quick-parse.js',
     '/static/app/hub/quick-add.js',
     '/static/app/hub/team.js',
+    '/static/app/hub/events.js',
     '/static/app/hub/rollcall.js',
     '/static/app/hub/inbox.js',
     '/static/app/hub/update.js',
@@ -89,10 +90,12 @@ const NEEDED = [
     '/static/app/hub/assistant-brain.js',
     '/static/app/hub/portal-ui.js',
     '/static/app/hub/advising.js',
+    '/static/app/hub/events-admin.js',
     '/static/app/hub/school-people.js',
     '/static/app/hub/busy.js',
     '/static/app/hub/money-text.js',
     '/static/app/hub/team-core.js',
+    '/static/app/hub/events-core.js',
     '/static/app/hub/holidays.js',
     '/static/app/hub/transcript-import.js',
 ];

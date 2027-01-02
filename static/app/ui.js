@@ -119,7 +119,7 @@ export function confirmDialog(title, message, confirmText = 'Xác nhận', dange
             html: `
                 <p style="margin:0 0 18px;color:var(--text-2);">${esc(message)}</p>
                 <div class="row" style="justify-content:flex-end;">
-                    <button class="btn btn-outline" data-cancel>Hủy</button>
+                    <button class="btn btn-outline" data-cancel>Quay lại</button>
                     <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-ok>${esc(confirmText)}</button>
                 </div>
             `,

@@ -70,7 +70,9 @@ def _approve(account, doc, scores, discipline, note="") -> bool:
 @hub.get("/api/hub/class/conduct/<sheet_id>")
 def conduct_open(sheet_id):
     account = require("lecturer", "admin")
-    return jsonify(_public(_sheet_for(account, sheet_id)))
+    from hub_events import attended  # hub_events dùng hub_people, hub_people dùng tệp này
+    doc = _sheet_for(account, sheet_id)
+    return jsonify({**_public(doc), "events": attended(doc["studentId"], doc["term"]) if doc.get("accountId") else []})
 
 
 @hub.post("/api/hub/class/conduct/<sheet_id>")

@@ -30,6 +30,8 @@ _INDEXES = {
     "hub_rolls": [([("className", 1), ("createdAt", -1)], {})],
     "hub_roll_marks": [([("rollId", 1)], {}), ([("studentId", 1)], {})],
     "hub_roll_tries": [([("key", 1)], {})],
+    "hub_events": [([("end", 1)], {}), ([("accountId", 1), ("start", -1)], {})],
+    "hub_event_regs": [([("eventId", 1), ("at", 1)], {}), ([("studentId", 1)], {})],
     "hub_slots": [([("accountId", 1), ("at", 1)], {})],
 }
 VN = timezone(timedelta(hours=7))

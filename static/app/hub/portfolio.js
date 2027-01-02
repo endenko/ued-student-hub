@@ -5,6 +5,7 @@ import { calculateAcademicStats, formatVnNumber } from '../calc-engine.js';
 import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
 import { dateVn, hubApi, printPaper, webOrigin } from './data.js';
 import { ACTIVITY_TYPES } from './drl-rubric.js';
+import { syncEvents } from './events.js';
 import { loadRequests, refresh } from './requests.js';
 import { signedStudent } from './session.js';
 
@@ -45,7 +46,7 @@ export async function renderPortfolio(root, navigate, params = {}) {
             <div class="card"><div class="card-title"><span>Hoạt động và thành tích</span>${activities.length ? '<button class="btn btn-sm btn-soft" data-add>Thêm</button>' : ''}</div>
                 ${activities.length ? `<div class="stack" style="gap:0;">${activities.map((a, i) => { const t = typeOf(a.type); const ok = confirmed.get(a.activityId); return `<button class="act-row" data-edit="${i}">
                     <span class="quick-icon">${icon(t.icon)}</span><span style="min-width:0;flex:1;"><strong>${esc(a.title)}</strong><span class="small muted">${esc([a.role, a.org, dateVn(a.date)].filter(Boolean).join(', '))}</span></span>
-                    ${ok ? `<span class="badge badge-green">${icon('badge-check')} Đã xác nhận</span>` : ''}</button>`; }).join('')}</div>`
+                    ${ok ? `<span class="badge badge-green">${icon('badge-check')} Đã xác nhận</span>` : a.eventId ? '<span class="badge badge-blue">Có điểm danh</span>' : ''}</button>`; }).join('')}</div>`
         : `<div class="empty-state"><h4>Chưa có hoạt động nào</h4><p>Thêm câu lạc bộ, tình nguyện, giải thưởng, kiến tập. Mỗi mục dùng được cho cả phiếu rèn luyện và CV.</p><button class="btn btn-primary" data-add>Thêm hoạt động đầu tiên</button></div>`}
             </div>
             <div class="stack">
@@ -96,6 +97,7 @@ export async function renderPortfolio(root, navigate, params = {}) {
     root.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => edit(); });
     root.querySelectorAll('[data-edit]').forEach((b) => { b.onclick = () => edit(activities[b.dataset.edit]); });
     if (params.add) edit();
+    else if (me.studentId) syncEvents().then((n) => { if (n && root.contains(form)) redraw(); }).catch(() => {});
 
     root.querySelector('#sendCv').onclick = () => openModal({
         title: 'Gửi xin xác nhận',
@@ -110,7 +112,7 @@ export async function renderPortfolio(root, navigate, params = {}) {
             box.querySelector('#pick').onsubmit = async (e) => {
                 e.preventDefault();
                 const f = new FormData(e.target);
-                const items = f.getAll('i').map((i) => activities[i]).map((a) => ({ type: a.type, title: a.title, org: a.org, role: a.role, date: dateVn(a.date) }));
+                const items = f.getAll('i').map((i) => activities[i]).map((a) => ({ type: a.type, title: a.title, org: a.org, role: a.role, date: dateVn(a.date), ...(a.eventId && { eventId: a.eventId }) }));
                 if (!items.length) { toast('Chọn ít nhất một hoạt động.', 'warning'); return; }
                 const btn = e.target.querySelector('.btn-primary');
                 btn.disabled = true;

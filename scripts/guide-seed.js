@@ -42,6 +42,15 @@ async function seed(base) {
     await post(`rolls/${old.id}`, gv.token, { close: true });
     const roll = await post('rolls', gv.token, { className: '24SPT1', title: 'Sinh hoạt lớp tháng 12', minutes: 30 });
     await post('rolls/checkin', ha.token, { code: roll.code });
+    const termOf = (d) => { const [y, m] = d.split('-').map(Number); const from = m >= 8 ? y : y - 1; return `Học kỳ ${m >= 8 ? 1 : 2}, ${from}-${from + 1}`; };
+    const event = (who, more) => post('events', who.token, { type: 'academic', place: 'Hội trường A5', text: '', classes: [], term: termOf(more.start), ...more });
+    const fair = await event(ctsv, { title: 'Ngày hội Nghiệp vụ sư phạm', org: 'Phòng Công tác sinh viên', start: `${day(2)}T08:00`, end: `${day(2)}T11:00`, capacity: 120, text: 'Mang thẻ sinh viên. Mỗi lớp chuẩn bị một tiết mục giảng thử 10 phút.' });
+    await event(ctsv, { title: 'Hiến máu nhân đạo', type: 'volunteer', org: 'Hội Sinh viên', place: 'Sảnh khu A', start: `${day(6)}T07:30`, end: `${day(6)}T11:00` });
+    const visit = await event(gv, { title: 'Dự giờ tại trường THPT', org: 'Lớp 24SPT1', place: 'Cổng Trường', start: `${day(4)}T13:30`, end: `${day(4)}T16:30`, classes: ['24SPT1'] });
+    for (const who of [an, ha]) await post(`events/${fair.id}/register`, who.token, {});
+    await post(`events/${visit.id}/register`, ha.token, {});
+    const live = await post(`events/${fair.id}`, ctsv.token, { checkin: 120 });
+    await post(`events/${fair.id}/checkin`, ha.token, { code: live.code });
     await post('tickets', an.token, { office: 'ctsv', question: 'Em xin giấy xác nhận vay vốn ở đâu ạ?' });
     await post('tickets', ha.token, { office: 'ctsv', question: 'Thẻ sinh viên của em bị mất thì làm lại thế nào ạ?' });
     await post('cv', an.token, { name: NAMES[0], studentId: 'SVPT10', items: [{ type: 'volunteer', title: 'Mùa hè xanh 2026', org: 'Đoàn Trường', role: 'Thành viên', date: '07/2026' }] });

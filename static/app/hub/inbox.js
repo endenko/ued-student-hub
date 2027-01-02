@@ -8,7 +8,7 @@ import { notifyPrefs } from './notify-plan.js';
 import { getSession } from './session.js';
 
 const DAY = 86400000;
-const LOOK = { exam: 'clock-alert', task: 'list-checks', snooze: 'list-checks', risk: 'shield-alert', case: 'message-circle', meet: 'calendar-clock', ticket: 'message-circle', cv: 'badge-check', drl: 'clipboard-check', roll: 'hand', notice: 'megaphone', class: 'calendar-days', digest: 'sun' };
+const LOOK = { exam: 'clock-alert', task: 'list-checks', snooze: 'list-checks', risk: 'shield-alert', case: 'message-circle', meet: 'calendar-clock', ticket: 'message-circle', cv: 'badge-check', drl: 'clipboard-check', roll: 'hand', event: 'calendar-heart', notice: 'megaphone', class: 'calendar-days', digest: 'sun' };
 const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const list = async (now = Date.now()) => (await getAll('inbox')).filter((x) => x.at <= now).sort((a, b) => b.at - a.at);
 
@@ -64,6 +64,7 @@ async function pull() {
     const fresh = events.filter((e) => !have.has(e.id));
     // Lần đầu trên máy này: tin cũ quá ba ngày coi như đã đọc, để không đổ một loạt tin cũ.
     await bulkPut('inbox', fresh.map((e) => ({ noticeId: e.id, at: Date.parse(e.at), kind: e.kind, title: e.title, body: e.body, text: e.text || '', url: e.url, server: true, read: first && Date.parse(e.at) < Date.now() - 3 * DAY })), true);
+    if (fresh.some((e) => e.kind === 'event')) await (await import('./events.js')).syncEvents().catch((e) => console.warn('[events]', e));
     const prefs = notifyPrefs(await getSettings());
     watchClosed(prefs, events);
     await refreshBadge();

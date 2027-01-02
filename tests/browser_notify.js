@@ -13,7 +13,7 @@ const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.se
 await p.goto((process.env.BASE || 'http://localhost:5055') + '/#settings');await p.waitForSelector('#btnTestNotif');
 const st=()=>p.evaluate(()=>({pages:__s.pages,pend:__s.pend.map(x=>x.isExactNotification),shown:__s.shown.length}));
 await p.click('#btnTestNotif');await p.waitForFunction(()=>__s.shown.length===1);assert.equal((await st()).pages,0);
-await p.click('#btnToggleNotif');await p.getByRole('button',{name:'Hủy'}).click();
+await p.click('#btnToggleNotif');await p.getByRole('button',{name:'Quay lại'}).click();
 await p.evaluate(async()=>{const d=await import('/static/app/db.js');await d.putItem('examinations',{examId:'x',semesterId:'2026-2027__hk1',courseName:'Môn thử',examDate:new Date(Date.now()+3*864e5).toISOString().slice(0,10),startTime:'09:00'})});
 await p.waitForFunction(()=>__s.pend.length>0);console.log(await st());assert.equal((await st()).pages,0);assert.ok((await st()).pend.every(x=>x===false));
 const kinds=await p.evaluate(()=>({ch:__s.ch,types:__s.types,pend:__s.pend.map(x=>[x.channelId,x.actionTypeId||'',x.extra.url])}));

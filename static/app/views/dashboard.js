@@ -206,6 +206,7 @@ export async function renderDashboard(container, navigate) {
                     <button class="quick-btn" data-nav="exams" data-add="exam"><span class="quick-icon red">${icon('calendar-check')}</span>Thêm lịch thi</button>
                     ${dueCards ? `<button class="quick-btn" data-nav="free"><span class="quick-icon green">${icon('calendar-search')}</span>Giờ rảnh chung</button>` : ''}
                     <button class="quick-btn" data-nav="team"><span class="quick-icon">${icon('users-round')}</span>Bài tập nhóm</button>
+                    <button class="quick-btn" data-nav="events"><span class="quick-icon orange">${icon('calendar-heart')}</span>Hoạt động, sự kiện</button>
                     <button class="quick-btn" data-nav="rollcall"><span class="quick-icon green">${icon('hand')}</span>Điểm danh lớp</button>
                     <button class="quick-btn" data-nav="week"><span class="quick-icon green">${icon('calendar-check')}</span>Tổng kết tuần</button>
                     <button class="quick-btn" data-nav="lessons"><span class="quick-icon orange">${icon('clipboard-pen')}</span>Giáo án, tập giảng</button>

@@ -494,6 +494,39 @@
      ]
     },
     {
+     "id": "su-kien",
+     "title": "Đăng ký hoạt động, sự kiện",
+     "route": "events",
+     "icon": "calendar-heart",
+     "why": "Đăng ký trong app, điểm danh tại chỗ. Dự xong thì hoạt động tự vào Hồ sơ năng lực.",
+     "tips": [
+      "Hết chỗ thì bạn vào danh sách chờ. Có chỗ trống, app báo và chuyển bạn vào theo thứ tự.",
+      "Chưa đăng ký mà có mặt vẫn điểm danh được.",
+      "Đã dự mà chưa được ghi nhận thì nhờ ban tổ chức ghi bổ sung."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/su-kien-1.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Chọn **Sắp tới**, **Tôi đăng ký** hoặc **Đã dự**.",
+        "Chạm vào một hoạt động để xem và đăng ký. Trùng giờ học hay giờ thi thì app báo trước."
+       ]
+      },
+      {
+       "src": "/static/help/su-kien-2.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Tới nơi, nhập 6 số ban tổ chức đang chiếu, hoặc quét mã QR bằng máy ảnh.",
+        "Bấm **Điểm danh**.",
+        "Không đi được thì hủy để nhường chỗ."
+       ]
+      }
+     ]
+    },
+    {
      "id": "thong-bao",
      "title": "Xem thông báo",
      "route": "inbox",
@@ -508,7 +541,7 @@
       {
        "src": "/static/help/thong-bao-1.webp",
        "w": 600,
-       "h": 1538,
+       "h": 1938,
        "steps": [
         "Bấm vào một tin để mở đúng chỗ cần xem.",
         "Phần **Sắp báo** cho biết điện thoại sẽ báo gì, lúc nào."
@@ -982,6 +1015,30 @@
      ]
     },
     {
+     "id": "gv-su-kien",
+     "title": "Đăng hoạt động cho lớp",
+     "route": "advisor",
+     "tab": "events",
+     "icon": "calendar-heart",
+     "why": "Sinh viên lớp bạn đăng ký và điểm danh trong app. Người đã dự hiện ngay khi chấm rèn luyện.",
+     "tips": [
+      "Bạn chỉ đăng được cho lớp mình phụ trách.",
+      "Đổi giờ, đổi nơi hoặc hủy thì người đã đăng ký được báo."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-su-kien-1.webp",
+       "w": 1400,
+       "h": 700,
+       "steps": [
+        "Bấm **Đăng hoạt động**, ghi giờ, nơi và lớp được đăng ký.",
+        "Bấm vào hoạt động để xem ai đăng ký và mở điểm danh.",
+        "Xem sinh viên nào đã dự bao nhiêu hoạt động trong học kỳ."
+       ]
+      }
+     ]
+    },
+    {
      "id": "gv-ren-luyen",
      "title": "Duyệt phiếu rèn luyện",
      "route": "advisor",
@@ -1233,6 +1290,66 @@
      ]
     },
     {
+     "id": "nt-su-kien",
+     "title": "Tổ chức hoạt động, sự kiện",
+     "route": "school",
+     "tab": "events",
+     "icon": "calendar-heart",
+     "why": "Phòng Công tác sinh viên và các khoa đăng hoạt động, điểm danh bằng mã, rồi tải kết quả.",
+     "tips": [
+      "Khi sinh viên xin xác nhận hồ sơ, hoạt động có điểm danh được hệ thống ghi chú sẵn để bạn duyệt nhanh.",
+      "Khoa chỉ thấy hoạt động do khoa mình đăng."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nt-su-kien-1.webp",
+       "w": 1400,
+       "h": 835,
+       "steps": [
+        "Bấm **Đăng hoạt động**. Chọn toàn trường, một khoa hoặc một số lớp.",
+        "Bấm vào hoạt động để mở danh sách và điểm danh."
+       ]
+      },
+      {
+       "src": "/static/help/nt-su-kien-2.webp",
+       "w": 1400,
+       "h": 1292,
+       "steps": [
+        "Chiếu mã này cho sinh viên nhập hoặc quét. Mã tự đổi sau mỗi 40 giây.",
+        "Đã có danh sách giấy thì dán mã sinh viên vào đây.",
+        "Bấm vào tên để ghi hoặc bỏ tham gia.",
+        "Tải danh sách để nộp hoặc lưu."
+       ]
+      },
+      {
+       "src": "/static/help/nt-su-kien-3.webp",
+       "w": 1400,
+       "h": 754,
+       "steps": [
+        "**Tổng hợp tham gia** đếm số hoạt động của từng sinh viên và tỷ lệ của từng lớp theo học kỳ."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-chuyen-can",
+     "title": "Xem chuyên cần sinh hoạt lớp",
+     "route": "school",
+     "tab": "rolls",
+     "icon": "hand",
+     "why": "Biết lớp nào sinh hoạt đều, lớp nào vắng nhiều.",
+     "pics": [
+      {
+       "src": "/static/help/nt-chuyen-can-1.webp",
+       "w": 1400,
+       "h": 565,
+       "steps": [
+        "Lớp có tỷ lệ thấp đứng trước. Cột cuối là số sinh viên vắng từ hai buổi."
+       ]
+      }
+     ]
+    },
+    {
      "id": "nt-thong-bao",
      "title": "Thông báo và nhật ký",
      "route": "school",
@@ -1268,6 +1385,18 @@
   }
  ],
  "log": [
+  {
+   "date": "2027-01-02",
+   "title": "Hoạt động và sự kiện",
+   "items": [
+    "Sinh viên xem, đăng ký hoạt động của Trường, khoa, lớp ngay trong app. Hết chỗ thì vào danh sách chờ, có chỗ được báo.",
+    "App báo trước khi hoạt động trùng giờ học hoặc giờ thi, và tự nhắc gần tới giờ.",
+    "Điểm danh bằng mã đổi mỗi 40 giây hoặc mã QR. Dự xong thì hoạt động tự vào Hồ sơ năng lực và hiện trong phiếu rèn luyện.",
+    "Phòng ban, khoa và giảng viên đăng hoạt động, dán danh sách đã dự, tải kết quả, xem tổng hợp theo học kỳ.",
+    "Khi xác nhận hồ sơ, Nhà trường thấy ngay hoạt động nào đã có điểm danh.",
+    "Nhà trường xem được chuyên cần sinh hoạt lớp của từng lớp."
+   ]
+  },
   {
    "date": "2026-12-31",
    "title": "Ghi nhanh, bài tập nhóm, điểm danh lớp",

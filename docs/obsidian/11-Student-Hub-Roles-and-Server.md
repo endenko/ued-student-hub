@@ -143,3 +143,12 @@ Hộp thông báo (`#inbox`): `static/app/hub/notify-plan.js` tính lịch báo 
 - `hub_rollcall.py`: mã 6 số tính từ khóa riêng của buổi và khung 40 giây, nhận cả mã ngay trước. Mỗi sinh viên một bản ghi `buổi:mã SV` nên không ghi trùng. Sai 10 lần thì phải nhờ giảng viên ghi tay. Giữ 365 ngày. Danh sách lớp chụp lại lúc mở buổi.
 - Cỡ chữ: `data-size` trên `<html>`, phóng bằng CSS `zoom`, lưu chung với giao diện.
 - Thử: `tests/test_hub_rollcall.py`, `tests/browser_quick.js`, `tests/team_check.mjs`.
+
+## Hoạt động và sự kiện (kt18)
+
+- `hub_events.py`: đăng, đăng ký, danh sách chờ, điểm danh bằng mã (dùng chung `_code` của `hub_rollcall.py`), tổng hợp. Người đăng: quản trị và phòng CTSV thấy tất cả, khoa chỉ thấy của khoa mình, giảng viên chỉ đăng cho lớp mình.
+- Còn chỗ hay phải chờ được tính từ thứ tự đăng ký, không lưu sẵn. Ai được lên chỗ thì ghi `promotedAt` để báo. Giờ lưu theo giờ Việt Nam. Giữ 1500 ngày để đủ cả khóa học.
+- `static/app/hub/events-core.js` (`planSync`): việc đã đăng ký vào `reminders` với `eventId`, dự xong thì vào `activities`. Sinh viên đã xóa khỏi hồ sơ thì không tự thêm lại. Hoạt động qua giờ không tính là việc quá hạn.
+- Có điểm danh không tự thành xác nhận của Trường: cán bộ vẫn phải duyệt hồ sơ, hệ thống chỉ ghi chú `event` cho từng mục.
+- Nhà trường xem chuyên cần sinh hoạt lớp qua `GET /api/hub/admin/rolls`, gồm số tổng và tên sinh viên vắng từ hai buổi.
+- Thử: `tests/test_hub_events.py`, `tests/events_check.mjs`, `tests/browser_events.js`.

@@ -25,6 +25,7 @@ from hub_conduct import RUBRIC_CAPS, read_discipline, read_scores
 import hub_advising  # noqa: F401  giờ tiếp sinh viên, việc cần làm, tra cứu, theo dõi giảng viên
 import hub_inbox  # noqa: F401  hộp thông báo
 import hub_rollcall  # noqa: F401  điểm danh sinh hoạt lớp
+import hub_events  # noqa: F401  hoạt động, sự kiện
 import hub_people  # noqa: F401  đăng ký các đường dẫn của giảng viên và Nhà trường
 import student_directory
 from limits_config import per_student
@@ -97,7 +98,7 @@ def drl_create():
 @hub.get("/api/hub/drl/<item_id>")
 def drl_get(item_id):
     doc, role = _load("hub_drl", item_id, "owner", "reviewer")
-    return jsonify({**_public(doc), "role": role})
+    return jsonify({**_public(doc), "role": role, "events": hub_events.attended(doc["studentId"], doc["term"]) if doc.get("accountId") else []})
 
 
 @hub.post("/api/hub/drl/<item_id>/review")
@@ -146,6 +147,11 @@ def cv_create():
             "decision": None, "reason": "",
         })
     doc = {"id": secrets.token_urlsafe(9), "kind": "cv", "status": "pending", **_identity(data), "items": items}
+    if doc.get("accountId"):
+        for item, it in zip(items, raw):
+            seen = hub_events.proof({"studentId": doc["studentId"]}, it.get("eventId"))
+            if seen:
+                item["event"] = seen
     owner = secrets.token_urlsafe(24)
     _new(_col("hub_cv"), {**doc, "ownerHash": _digest(owner)})
     return jsonify(id=doc["id"], ownerKey=owner), 201

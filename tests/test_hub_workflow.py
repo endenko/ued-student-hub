@@ -26,7 +26,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         limiter.enabled = False
         self.addCleanup(setattr, limiter, "enabled", True)
-        for name in ("accounts", "sessions", "students", "cases", "notices", "audit", "drl", "cv", "tickets"):
+        for name in ("accounts", "sessions", "students", "cases", "notices", "audit", "drl", "cv", "tickets", "events", "event_regs"):
             db.get_collection("hub_" + name).delete_many({})
         self.c = app.test_client()
         self.admin = sign_in("admin", "Quản trị")
