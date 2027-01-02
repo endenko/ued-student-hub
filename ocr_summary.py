@@ -118,7 +118,8 @@ def parse_cpa_summary(words, lines=None) -> dict:
         lines = [raw_text]
     joined = "\n".join(str(ln or "") for ln in lines)
     folded = normalize(joined)
-    raw_lines = [_fold_keep_punct(ln) for ln in lines]
+    # OCR hay rơi một chữ trong "học kỳ" ("hc ky", "hac ky").
+    raw_lines = [re.sub(r"\bh\w?c\s*k[yi]\b", "hoc ky", _fold_keep_punct(ln)) for ln in lines]
     raw_blob = "\n".join(raw_lines)
 
     base_conf = _avg_conf(words)
@@ -356,6 +357,11 @@ def detect_screenshot_type(words, lines=None) -> dict:
         scores["timetable"] += 25
     if re.search(r"\btuan\s*:", blob):
         scores["timetable"] += 20
+    # Ảnh nén làm mất dấu x và tên bảng, nhưng phòng học, sĩ số và giảng viên thì chỉ thời khóa biểu mới có.
+    if re.search(r"gi.ng\s*vien|\bsi\s*so\b|\btiet\b", blob):
+        scores["timetable"] += 35
+    if len(re.findall(r"\b[a-z0-9][0-9s]-\d{3}\b", blob)) >= 2 and not dates[1:]:
+        scores["timetable"] += 45
 
     # Transcript signals
     if re.search(r"dvht|diem\s*hp|lan\s*1|lan\s*2|ma\s*hp|ten\s*hoc\s*phan", blob):

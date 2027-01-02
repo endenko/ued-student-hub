@@ -2,18 +2,29 @@
  * UED Calculate Dashboard (Tổng quan học tập)
  * Matches Screenshot 6 & Section 3.1 with real IndexedDB data (zero hardcoded mock records).
  */
-import { getAll, getCurrentSemester, getProfile, getSettings, putItem } from '../db.js';
+import { getAll, getCurrentSemester, getProfile, getSettings } from '../db.js';
 import {
     calculateAcademicStats, currentWeekNumber, formatVnNumber,
     toMinutes, vnDayFromDate, weekdayLabel,
 } from '../calc-engine.js';
-import { esc, formatCountdown, icon, renderIcons, semesterFullLabel } from '../ui.js';
+import { esc, icon, loadChart, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
 import { decodeUedRoom } from '../ued-campus.js';
+import { assessRisk } from '../hub/risk-engine.js';
+import { initials, signedStudent } from '../hub/session.js';
+import { attendanceOf, currentLogs } from '../hub/attendance.js';
+import { buildAgenda, classesOn, dayTitle, fromIso, lastClassWeek, localIso, nextClass, vnDate } from '../hub/agenda.js';
+import { bindHolidayCard, holidayCard, holidayToAsk } from '../hub/days-off.js';
+import { agendaDay, agendaRow, markClashes } from '../hub/agenda-view.js';
+import { habitStrip, toggleTick } from '../hub/habits.js';
+import { ticksOf } from '../hub/habits-core.js';
+import { isDue } from '../hub/srs.js';
+import { latestNotice } from '../hub/support.js';
+import { backupStrip, bindStart, demoStrip, startCard, startSteps, wantsBackup } from '../hub/start.js';
 
 let miniChart = null;
 
 export async function renderDashboard(container, navigate) {
-    const [profile, sem, settings, courses, classesAll, examsAll, reminders, studySessions, attLogs] = await Promise.all([
+    const [profile, sem, settings, courses, classesAll, examsAll, reminders, studySessions, attLogs, cards, habits, ticks] = await Promise.all([
         getProfile(),
         getCurrentSemester(),
         getSettings(),
@@ -23,17 +34,17 @@ export async function renderDashboard(container, navigate) {
         getAll('reminders'),
         getAll('study_sessions'),
         getAll('attendance_logs'),
+        getAll('flashcards'),
+        getAll('habits'),
+        getAll('habit_ticks'),
     ]);
 
-    const todayIso = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+    const todayIso = localIso();
+    const dueCards = cards.filter((c) => isDue(c, todayIso)).length;
     const todayStudyMins = (studySessions || [])
-        .filter((s) => String(s.completedAt || '').slice(0, 10) === todayIso)
+        .filter((s) => s.completedAt && localIso(new Date(s.completedAt)) === todayIso)
         .reduce((acc, s) => acc + (Number(s.durationMin) || 0), 0);
-    const riskyAtt = (attLogs || []).filter((l) => {
-        const maxA = Math.max(1, Math.floor((Number(l.totalPeriods) || (Number(l.credits) || 3) * 15) * 0.2));
-        const used = (l.absences || []).reduce((acc, a) => acc + (Number(a.periods) || 0), 0);
-        return used / maxA >= 0.85;
-    });
+    const riskyAtt = currentLogs(attLogs, sem).filter((l) => attendanceOf(l).state !== 'ok');
 
     const stats = calculateAcademicStats(courses, {
         cohort: profile?.cohort,
@@ -46,18 +57,16 @@ export async function renderDashboard(container, navigate) {
     const displayClassif = stats.classification || summaryFallback?.classification || 'Chưa có dữ liệu';
     const isSummaryOnly = stats.cpa === null && summaryFallback?.cpa_4 != null;
 
+    const risk = assessRisk({ courses, profile: profile || {}, semester: sem, timetables: classesAll, exams: examsAll, attendance: attLogs });
+    const urgent = risk.items.filter((i) => ['critical', 'high'].includes(i.severity));
     const now = new Date();
     const todayVn = vnDayFromDate(now);
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const semClasses = sem ? classesAll.filter((c) => c.semesterId === sem.semesterId) : classesAll;
     const weekNum = currentWeekNumber(sem?.weekStartDate, now);
-    const todayClasses = semClasses
-        .filter((c) => Number(c.weekday) === todayVn)
-        .filter((c) => !Array.isArray(c.studyWeeks) || !c.studyWeeks.length || c.studyWeeks.includes(weekNum))
-        .sort((a, b) => (toMinutes(a.startTime) || 0) - (toMinutes(b.startTime) || 0));
+    const todayClasses = classesOn(now, classesAll, sem);
 
     let activeClass = null;
-    let remainingToday = [];
     for (const cl of todayClasses) {
         const s = toMinutes(cl.startTime) || 0;
         const e = toMinutes(cl.endTime) || s + 50;
@@ -65,8 +74,6 @@ export async function renderDashboard(container, navigate) {
             activeClass = { ...cl, state: 'now', minsLeft: e - nowMin };
         } else if (!activeClass && nowMin < s) {
             activeClass = { ...cl, state: 'next', minsLeft: s - nowMin };
-        } else if (nowMin < e) {
-            remainingToday.push(cl);
         }
     }
 
@@ -82,31 +89,23 @@ export async function renderDashboard(container, navigate) {
     }).join('');
     const pinPct = Math.max(0, Math.min(100, ((nowMin - startWindow) / spanWindow) * 100));
 
-    // Upcoming exams (next 30 days, highlight <=7 days)
-    const semExams = (sem ? examsAll.filter((e) => e.semesterId === sem.semesterId) : examsAll)
-        .filter((e) => e.status !== 'completed' && e.examDate)
-        .map((e) => ({ ...e, cd: formatCountdown(e.examDate, e.startTime) }))
-        .filter((e) => !e.cd.past)
-        .sort((a, b) => (a.examDate + (a.startTime || '')).localeCompare(b.examDate + (b.startTime || '')))
-        .slice(0, 4);
+    const agenda = buildAgenda({ classes: classesAll, exams: examsAll, reminders, sem, now });
+    agenda.days.forEach((d) => { d.items = markClashes(d.items); });
+    const today = agenda.days.find((d) => d.date === todayIso)?.items || [];
+    const count = (kind, word) => { const n = today.filter((x) => x.kind === kind && !x.past).length; return n ? `${n} ${word}` : ''; };
+    const todayLine = [count('class', 'buổi học'), count('exam', 'môn thi'), count('task', 'hạn nộp')].filter(Boolean).join(', ');
+    const upcoming = nextClass(classesAll, sem, now);
+    const holiday = holidayToAsk(classesAll, sem, now);
+    const finished = semClasses.length > 0 && !upcoming && weekNum > lastClassWeek(classesAll, sem);
+    const nextExam = agenda.open.find((x) => x.kind === 'exam');
 
-    // Pending reminders
-    const pendingRem = reminders
-        .filter((r) => !r.isCompleted)
-        .sort((a, b) => String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')))
-        .slice(0, 4);
-
-    // Onboarding checklist
-    const checks = [
-        { done: Boolean(profile?.major || profile?.faculty), label: 'Cập nhật ngành & khóa học', route: 'settings' },
-        { done: Boolean(sem), label: 'Thiết lập học kỳ hiện tại', route: 'semesters' },
-        { done: classesAll.length > 0, label: 'Nhập thời khóa biểu (OCR hoặc tay)', route: 'ocr', param: { type: 'timetable' } },
-        { done: courses.length > 0 || Boolean(summaryFallback), label: 'Nhập bảng điểm / CPA', route: 'ocr', param: { type: 'transcript' } },
-        { done: Boolean(settings?.notificationPreferences?.enabled), label: 'Bật nhắc trước giờ học, giờ thi', route: 'settings' },
-    ];
-    const doneCount = checks.filter((c) => c.done).length;
-    const nextCheck = checks.find((c) => !c.done);
-    const showChecklist = !settings?.onboardingDismissed && doneCount < checks.length;
+    // Đã đăng nhập mà chưa điền hồ sơ thì lấy tên và mã của tài khoản.
+    const account = signedStudent();
+    const me = { ...profile, ...(!profile?.studentId && account.studentId ? { fullName: account.name, studentId: account.studentId } : {}) };
+    const steps = startSteps({ profile, classes: classesAll, courses, settings });
+    const fresh = !classesAll.length && !courses.length && !examsAll.length && !reminders.length && !summaryFallback;
+    const start = fresh || (!settings?.onboardingDismissed && steps.some((x) => !x.done)) ? startCard(steps, fresh) : '';
+    const hasMarks = courses.length > 0 || displayCpa !== null;
 
     const progressPct = Math.min(100, Math.round((displayCredits / (stats.programCredits || 130)) * 100));
     const dateStr = now.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -116,18 +115,27 @@ export async function renderDashboard(container, navigate) {
         <section class="hero-blue">
             <div class="hero-top-row">
                 <div>
-                    <div class="hero-meta">${esc(weekdayLabel(todayVn))}, ${esc(dateStr)} · Tuần ${weekNum} · ${esc(semesterFullLabel(sem))}</div>
+                    <div class="hero-meta">${esc(weekdayLabel(todayVn))}, ${esc(dateStr)} · ${sem?.weekStartDate && now < fromIso(sem.weekStartDate) ? 'Chưa vào học kỳ' : `Tuần ${weekNum}`} · ${esc(semesterFullLabel(sem))}</div>
                     <h1 class="hero-title">Hôm nay</h1>
+                    <div class="small" style="opacity:.92;">${todayLine ? `Còn ${todayLine}` : today.length ? 'Đã xong việc của hôm nay' : fresh ? 'Làm bốn bước dưới đây, trang này sẽ hiện lịch và điểm của bạn.' : 'Không có lịch hôm nay'}</div>
                 </div>
-                <button class="hero-pill-btn" data-nav="ocr">${icon('camera')} Quét ảnh OCR</button>
+                <button class="hero-pill-btn" data-nav="ocr">${icon('camera')} Quét ảnh</button>
             </div>
-            <div class="day-timeline-bar" aria-label="Tiến độ học hôm nay">
+            ${fresh ? '' : `<div class="day-timeline-bar" role="img" aria-label="Tiến độ học hôm nay">
                 ${timelineSegs}
                 ${nowMin >= startWindow && nowMin <= startWindow + spanWindow ? `<div class="day-timeline-pin" style="left:${pinPct.toFixed(1)}%;"></div>` : ''}
             </div>
-            <div class="day-timeline-ticks"><span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span></div>
+            <div class="day-timeline-ticks"><span>6h</span><span>9h</span><span>12h</span><span>15h</span><span>18h</span></div>`}
         </section>
 
+        <button class="notice-strip" id="noticeStrip" data-nav="support" hidden>${icon('bell')}<span></span>${icon('chevron-right')}</button>
+        ${settings?.demo ? demoStrip() : ''}
+        ${fresh && !me.studentId ? '' : `<section class="id-card">
+            <span class="pt-avatar">${esc(initials(me.fullName))}</span>
+            <div class="id-text"><strong>${esc(me.fullName || 'Sinh viên UED')}</strong><span class="tabular">${esc(me.studentId || 'Chưa có mã sinh viên')}</span><span>${esc([me.major, me.faculty].filter(Boolean).join(', ') || 'Thêm ngành và khoa ở mục Cá nhân')}</span></div>
+            <button class="id-qr" id="btnMyQr" aria-label="Mã QR của tôi">${icon('qr-code')}</button>
+        </section>`}
+        ${fresh ? start : `
         <!-- Active / Next Class Yellow Card -->
         ${activeClass ? `
             <section class="card-yellow" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:14px;">
@@ -137,7 +145,7 @@ export async function renderDashboard(container, navigate) {
                     </div>
                     <div style="font-size:21px;font-weight:800;margin:2px 0;line-height:1.2;">${esc(activeClass.courseName)}</div>
                     <div class="small fw-600 tabular">
-                        ${activeClass.periods?.length ? `Tiết ${activeClass.periods[0]}–${activeClass.periods[activeClass.periods.length - 1]} · ` : ''}${esc(activeClass.startTime)}–${esc(activeClass.endTime)} · ${activeClass.classroom ? `<button type="button" style="background:rgba(24,34,48,0.12);border:none;border-radius:8px;padding:2px 7px;font-weight:800;cursor:pointer;color:#182230;" data-nav="campus" data-room="${esc(activeClass.classroom)}">${esc(activeClass.classroom)} ↗</button>` : 'Chưa rõ phòng'}
+                        ${activeClass.periods?.length ? `Tiết ${activeClass.periods[0]}–${activeClass.periods[activeClass.periods.length - 1]} · ` : ''}${esc(activeClass.startTime)}–${esc(activeClass.endTime)} · ${activeClass.classroom ? `<button type="button" class="room-go" style="background:rgba(24,34,48,0.12);border:none;border-radius:8px;padding:2px 7px;font-weight:800;cursor:pointer;color:#182230;" data-nav="campus" data-room="${esc(activeClass.classroom)}">${esc(activeClass.classroom)} ↗</button>` : 'Chưa rõ phòng'}
                     </div>
                     ${activeClass.classroom ? (() => { const d = decodeUedRoom(activeClass.classroom); return d.matched ? `<div class="xs fw-600" style="opacity:0.85;margin-top:2px;">${esc(d.summary)}</div>` : ''; })() : ''}
                     <div class="xs" style="opacity:0.8;margin-top:2px;">${esc(activeClass.classType || 'Lý thuyết')}${activeClass.lecturer ? ` · ${esc(activeClass.lecturer)}` : ''}</div>
@@ -148,84 +156,94 @@ export async function renderDashboard(container, navigate) {
                 </div>
             </section>
         ` : `
-            <section class="card" style="margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                <div class="row">
-                    <div class="quick-icon green">${icon('coffee')}</div>
-                    <div>
-                        <div class="fw-800">${todayClasses.length ? 'Bạn đã hoàn thành hết tiết học hôm nay!' : 'Hôm nay không có lịch học'}</div>
-                        <div class="small muted">${semClasses.length ? 'Thời gian lý tưởng để ôn bài hoặc làm bài tập.' : 'Chụp ảnh thời khóa biểu từ cổng sinh viên để ứng dụng tự xếp lịch.'}</div>
-                    </div>
-                </div>
-                <button class="btn btn-soft btn-sm" data-nav="timetable">${icon('calendar-days')} Xem lịch tuần</button>
+            <section class="card next-card">
+                <div class="quick-icon ${finished && nextExam ? 'orange' : 'green'}">${icon(finished && nextExam ? 'file-clock' : 'coffee')}</div>
+                <div class="next-text">${!semClasses.length ? `
+                    <strong>Chưa có thời khóa biểu</strong><span class="small muted">Chụp thời khóa biểu trên cổng sinh viên, ứng dụng sẽ tự xếp lịch.</span>` : finished ? `
+                    <strong>Học kỳ này đã học xong từ tuần ${lastClassWeek(classesAll, sem)}</strong><span class="small muted">${nextExam ? `Môn thi gần nhất là ${esc(nextExam.title)}, ${esc(dayTitle(nextExam.date).toLowerCase())}${nextExam.time ? ` lúc ${esc(nextExam.time)}` : ''}.` : 'Bạn không còn môn thi nào trong lịch.'}</span>` : `
+                    <strong>${todayClasses.length ? 'Đã học xong hôm nay' : 'Hôm nay không có buổi học'}</strong><span class="small muted">${upcoming ? `Buổi tới: ${esc(upcoming.courseName)}, ${esc(dayTitle(upcoming.date).toLowerCase())} lúc ${esc(upcoming.startTime)}${upcoming.classroom ? `, phòng ${esc(upcoming.classroom)}` : ''}.` : 'Không còn buổi học nào trong thời khóa biểu.'}</span>`}</div>
+                ${!semClasses.length ? `<button class="btn btn-soft btn-sm" data-nav="ocr" data-ocr="timetable">${icon('camera')} Chụp</button>` : finished && nextExam ? `<button class="btn btn-soft btn-sm" data-nav="study" data-study-tab="exam_prep">${icon('sparkles')} Ôn thi</button>` : `<button class="btn btn-soft btn-sm" data-nav="timetable">${icon('calendar-days')} Xem tuần</button>`}
             </section>
         `}
 
-        ${remainingToday.length ? `
-            <section class="card" style="margin-bottom:16px;">
-                <div class="card-title"><span>Còn lại hôm nay</span><button class="btn btn-sm btn-soft" data-nav="timetable">Xem lịch</button></div>
-                <div class="stack" style="gap:10px;">
-                    ${remainingToday.map((cl) => `
-                        <div class="row" style="border-left:4px solid var(--red);padding-left:12px;gap:14px;">
-                            <div class="tabular small" style="min-width:52px;"><div class="fw-800">${esc(cl.startTime)}</div><div class="muted xs">${esc(cl.endTime)}</div></div>
-                            <div>
-                                <div class="fw-700">${esc(cl.courseName)}</div>
-                                <div class="xs muted">${esc(cl.classType || 'Lý thuyết')} · ${esc(cl.classroom || '—')}</div>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-            </section>
+        ${urgent.length ? `
+            <button class="card risk-card risk-${urgent[0].severity} risk-strip" data-nav="warnings">
+                <span class="quick-icon ${urgent[0].severity === 'critical' ? 'red' : 'orange'}">${icon('shield-alert')}</span>
+                <span style="flex:1;min-width:0;"><strong>${esc(urgent[0].title)}</strong><br><span class="small muted">${urgent.length > 1 ? `Và ${urgent.length - 1} cảnh báo khác. ` : ''}${esc(urgent[0].action)}</span></span>
+                ${icon('chevron-right')}
+            </button>
         ` : ''}
 
-        ${showChecklist ? `
-            <section class="card" style="margin-bottom:16px;">
-                <div class="row-between" style="flex-wrap:nowrap;align-items:center;">
-                    <div class="row" style="flex-wrap:nowrap;min-width:0;">
-                        <div style="width:46px;height:46px;flex-shrink:0;border-radius:50%;border:4px solid var(--blue);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px;" class="tabular">${doneCount}/${checks.length}</div>
-                        <div style="min-width:0;">
-                            <div class="fw-800">Thiết lập học kỳ</div>
-                            <div class="xs muted">Làm một lần, trang Tổng quan sẽ tự đầy đủ thông tin</div>
-                        </div>
-                    </div>
-                    <button class="btn btn-outline btn-icon btn-sm" id="btnDismissCheck" aria-label="Ẩn" style="flex-shrink:0;">${icon('x')}</button>
-                </div>
-                ${nextCheck ? `
-                    <button class="btn btn-soft" id="btnNextCheck" style="width:100%;justify-content:space-between;margin-top:12px;">
-                        <span class="row" style="gap:8px;">${icon('sparkles')} ${esc(nextCheck.label)}</span>
-                        ${icon('chevron-right')}
-                    </button>
-                ` : ''}
-            </section>
-        ` : ''}
+        ${holidayCard(holiday)}
 
-        <!-- Quick Actions -->
+        ${habitStrip(habits, ticks, todayIso)}
+        <section class="card ag-card">
+            <div class="card-title"><span>7 ngày tới</span><span class="row"><button class="btn btn-sm btn-outline" data-nav="reminders" data-add="reminder">${icon('plus')} Hạn nộp</button><button class="btn btn-sm btn-soft" data-nav="exams">Tất cả</button></span></div>
+            ${agenda.overdue.length ? `<section class="ag-day ag-overdue"><h3>Quá hạn, chưa đánh dấu xong</h3>${agenda.overdue.slice(0, 3).map((x) => agendaRow({ ...x, note: [vnDate(x.date), x.note].filter(Boolean).join(', ') })).join('')}</section>` : ''}
+            ${agenda.days.map(agendaDay).join('')}
+            ${!agenda.days.length ? '<p class="small muted" style="margin:0;">Không có buổi học, môn thi hay hạn nộp nào trong 7 ngày tới.</p>' : ''}
+            ${agenda.later.length ? `<p class="small muted ag-later">Sau đó: ${agenda.later.slice(0, 3).map((x) => `${esc(x.title)} (${esc(vnDate(x.date))})`).join(', ')}${agenda.later.length > 3 ? ` và ${agenda.later.length - 3} việc khác` : ''}.</p>` : ''}
+        </section>
+
+        ${start}
+        ${wantsBackup(settings, courses.length + classesAll.length) ? backupStrip() : ''}
+        `}
+
         <section style="margin-bottom:18px;">
-            <div class="fw-800" style="margin-bottom:10px;font-size:15px;">Thao tác nhanh</div>
+            <form class="qk-bar" id="qkBar">${icon('zap')}<input class="input" name="text" maxlength="300" enterkeyhint="go" autocomplete="off" placeholder="Ghi nhanh: nộp tiểu luận thứ 6 lúc 17h" aria-label="Ghi nhanh một việc, lịch thi hoặc khoản chi"><button class="btn btn-primary">Ghi</button></form>
             <div class="quick-grid">
-                <button class="quick-btn" data-nav="ocr" data-ocr="timetable"><span class="quick-icon">${icon('calendar-plus')}</span>Chụp thời khóa biểu</button>
-                <button class="quick-btn" data-nav="ocr" data-ocr="exam"><span class="quick-icon orange">${icon('file-clock')}</span>Chụp lịch thi</button>
-                <button class="quick-btn" data-nav="ocr" data-ocr="transcript"><span class="quick-icon green">${icon('scan-line')}</span>Chụp bảng điểm</button>
-                <button class="quick-btn" data-nav="grades"><span class="quick-icon yellow">${icon('award')}</span>Tính CPA</button>
-                <button class="quick-btn" data-nav="simulator"><span class="quick-icon">${icon('calculator')}</span>GPA dự kiến</button>
-                <button class="quick-btn" data-nav="grades" data-add="course"><span class="quick-icon green">${icon('plus-circle')}</span>Thêm môn học</button>
-                <button class="quick-btn" data-nav="exams" data-add="exam"><span class="quick-icon red">${icon('calendar-check')}</span>Thêm lịch thi</button>
-                <button class="quick-btn" data-nav="study"><span class="quick-icon orange">${icon('timer')}</span>Tự học${todayStudyMins > 0 ? ` (${todayStudyMins}p)` : ''}</button>
-                <button class="quick-btn" data-nav="campus"><span class="quick-icon">${icon('map-pin')}</span>Bản đồ UED</button>
+                <button class="quick-btn" data-nav="targets"><span class="quick-icon">${icon('target')}</span>Điểm thi cần đạt</button>
+                <button class="quick-btn" data-nav="warnings"><span class="quick-icon ${urgent.length ? 'red' : 'green'}">${icon('shield-alert')}</span>Cảnh báo học vụ${urgent.length ? ` (${urgent.length})` : ''}</button>
                 <button class="quick-btn" data-nav="planner"><span class="quick-icon yellow">${icon('sliders-horizontal')}</span>Xếp tín chỉ</button>
+                <button class="quick-btn" data-nav="assistant"><span class="quick-icon">${icon('message-circle')}</span>Hỏi trợ lý</button>
+                <button class="quick-btn" data-nav="courses"><span class="quick-icon">${icon('notebook')}</span>Sổ môn học</button>
+                ${dueCards ? `<button class="quick-btn" data-nav="study" data-study-tab="flashcards"><span class="quick-icon yellow">${icon('layers')}</span>Ôn ${dueCards} thẻ nhớ</button>` : `<button class="quick-btn" data-nav="free"><span class="quick-icon green">${icon('calendar-search')}</span>Giờ rảnh chung</button>`}
+                <button class="quick-btn" data-nav="study"><span class="quick-icon orange">${icon('timer')}</span>Tự học${todayStudyMins > 0 ? ` (${todayStudyMins} phút)` : ''}</button>
+                <button class="quick-btn" data-nav="procedures"><span class="quick-icon orange">${icon('file-text')}</span>Thủ tục, mẫu đơn</button>
             </div>
+            <details class="more-tools">
+                <summary>Tất cả công cụ ${icon('chevron-down')}</summary>
+                <div class="quick-grid">
+                    <button class="quick-btn" data-nav="ocr" data-ocr="timetable"><span class="quick-icon">${icon('calendar-plus')}</span>Chụp thời khóa biểu</button>
+                    <button class="quick-btn" data-nav="ocr" data-ocr="exam"><span class="quick-icon orange">${icon('file-clock')}</span>Chụp lịch thi</button>
+                    <button class="quick-btn" data-nav="ocr" data-ocr="transcript"><span class="quick-icon green">${icon('scan-line')}</span>Chụp bảng điểm</button>
+                    <button class="quick-btn" data-nav="grades" data-add="course"><span class="quick-icon green">${icon('plus-circle')}</span>Thêm môn học</button>
+                    <button class="quick-btn" data-nav="exams" data-add="exam"><span class="quick-icon red">${icon('calendar-check')}</span>Thêm lịch thi</button>
+                    ${dueCards ? `<button class="quick-btn" data-nav="free"><span class="quick-icon green">${icon('calendar-search')}</span>Giờ rảnh chung</button>` : ''}
+                    <button class="quick-btn" data-nav="team"><span class="quick-icon">${icon('users-round')}</span>Bài tập nhóm</button>
+                    <button class="quick-btn" data-nav="events"><span class="quick-icon orange">${icon('calendar-heart')}</span>Hoạt động, sự kiện</button>
+                    <button class="quick-btn" data-nav="rollcall"><span class="quick-icon green">${icon('hand')}</span>Điểm danh lớp</button>
+                    <button class="quick-btn" data-nav="week"><span class="quick-icon green">${icon('calendar-check')}</span>Tổng kết tuần</button>
+                    <button class="quick-btn" data-nav="lessons"><span class="quick-icon orange">${icon('clipboard-pen')}</span>Giáo án, tập giảng</button>
+                    <button class="quick-btn" data-nav="practice"><span class="quick-icon">${icon('presentation')}</span>Sổ thực tập</button>
+                    <button class="quick-btn" data-nav="letters"><span class="quick-icon ">${icon('mail')}</span>Viết đơn, thư</button>
+                    <button class="quick-btn" data-nav="quiz"><span class="quick-icon yellow">${icon('square-check-big')}</span>Luyện đề trắc nghiệm</button>
+                    <button class="quick-btn" data-nav="thesis"><span class="quick-icon green">${icon('book-marked')}</span>Khóa luận, tiểu luận</button>
+                    <button class="quick-btn" data-nav="jobs"><span class="quick-icon orange">${icon('briefcase')}</span>Hồ sơ xin việc</button>
+                    <button class="quick-btn" data-nav="habits"><span class="quick-icon green">${icon('repeat')}</span>Mục tiêu, thói quen</button>
+                    <button class="quick-btn" data-nav="money"><span class="quick-icon yellow">${icon('wallet')}</span>Sổ chi tiêu</button>
+                    <button class="quick-btn" data-nav="simulator"><span class="quick-icon">${icon('calculator')}</span>Tính điểm dự kiến</button>
+                    <button class="quick-btn" data-nav="roadmap"><span class="quick-icon">${icon('map')}</span>Tiến độ học tập</button>
+                    <button class="quick-btn" data-nav="conduct"><span class="quick-icon green">${icon('clipboard-check')}</span>Điểm rèn luyện</button>
+                    <button class="quick-btn" data-nav="portfolio"><span class="quick-icon yellow">${icon('id-card')}</span>Hồ sơ và CV</button>
+                    <button class="quick-btn" data-nav="support"><span class="quick-icon green">${icon('users')}</span>Giảng viên đồng hành</button>
+                    <button class="quick-btn" data-nav="campus"><span class="quick-icon">${icon('map-pin')}</span>Bản đồ UED</button>
+                    <button class="quick-btn" data-nav="news"><span class="quick-icon">${icon('newspaper')}</span>Tin tức UED</button>
+                </div>
+            </details>
             ${riskyAtt.length ? `
                 <div class="error-strip" style="margin-top:12px;cursor:pointer;" data-nav="study" data-study-tab="attendance">
                     ${icon('alert-triangle')}
-                    <span><strong>Cảnh báo chuyên cần 20%:</strong> ${riskyAtt.map((r) => esc(r.courseName)).join(', ')} đang sát/vượt giới hạn cấm thi. Nhấn để kiểm tra.</span>
+                    <span><strong>Chuyên cần:</strong> ${riskyAtt.map((r) => esc(r.courseName)).join(', ')} đang sát hoặc vượt mức vắng 20% số tiết. Nhấn để kiểm tra.</span>
                 </div>
             ` : ''}
         </section>
 
-        <!-- Academic Overview KPI Grid -->
-        <section class="grid grid-4" style="margin-bottom:18px;">
+        ${hasMarks ? `
+        <section class="grid grid-4 kpi-pair" style="margin-bottom:18px;">
             <div class="kpi-card" data-nav="grades">
                 <div class="kpi-label">${icon('award')} CPA tích lũy ${isSummaryOnly ? '(tóm tắt)' : ''}</div>
-                <div class="kpi-val" style="color:var(--blue);">${displayCpa !== null ? formatVnNumber(displayCpa) : '—'}<span class="small muted"> / 4</span></div>
+                <div class="kpi-val" style="color:var(--accent-text);">${displayCpa !== null ? formatVnNumber(displayCpa) : '—'}<span class="small muted"> / 4</span></div>
                 <div class="kpi-sub"><span class="badge badge-yellow">${esc(displayClassif)}</span></div>
             </div>
             <div class="kpi-card" data-nav="roadmap">
@@ -235,7 +253,7 @@ export async function renderDashboard(container, navigate) {
             </div>
             <div class="kpi-card" data-nav="grades">
                 <div class="kpi-label">${icon('check-circle-2')} Môn hoàn thành</div>
-                <div class="kpi-val" style="color:var(--green);">${stats.counts.completed}</div>
+                <div class="kpi-val" style="color:var(--green-text);">${stats.counts.completed}</div>
                 <div class="kpi-sub">${stats.counts.inProgress} đang học · Còn ${stats.remainingCredits} TC</div>
             </div>
             <div class="kpi-card" data-nav="grades">
@@ -245,35 +263,7 @@ export async function renderDashboard(container, navigate) {
             </div>
         </section>
 
-        <!-- Main 2-column widgets -->
-        <section class="grid grid-2">
-            <!-- Upcoming Exams -->
-            <div class="card">
-                <div class="card-title"><span>Lịch thi sắp tới</span><button class="btn btn-sm btn-soft" data-nav="exams">Xem tất cả</button></div>
-                ${semExams.length ? `
-                    <div class="stack" style="gap:10px;">
-                        ${semExams.map((e) => `
-                            <div class="exam-card" style="padding:11px 12px;cursor:pointer;" data-nav="exams">
-                                <div class="exam-badge-box ${e.cd.urgency}" style="min-width:52px;padding:7px 6px;">
-                                    <strong style="font-size:17px;">${esc(e.cd.label)}</strong>
-                                    <span>${esc(e.cd.unit || '')}</span>
-                                </div>
-                                <div style="min-width:0;flex:1;">
-                                    <div class="fw-700" style="font-size:14px;">${esc(e.courseName)}</div>
-                                    <div class="xs muted tabular">${esc(e.examDate)} · ${esc(e.startTime || '—')} · ${esc(e.classroom || '—')}</div>
-                                    ${e.cd.days !== null && e.cd.days <= 7 ? `<span class="badge badge-orange" style="margin-top:4px;">Trong 7 ngày tới</span>` : ''}
-                                </div>
-                            </div>
-                        `).join('')}
-                    </div>
-                ` : `
-                    <div class="empty-state" style="padding:20px 10px;">
-                        <p style="margin-bottom:10px;">Chưa có lịch thi sắp tới.</p>
-                        <button class="btn btn-sm btn-soft" data-nav="ocr" data-ocr="exam">${icon('camera')} Quét ảnh lịch thi</button>
-                    </div>
-                `}
-            </div>
-
+        <section>
             <!-- Academic Progress Mini Chart -->
             <div class="card">
                 <div class="card-title"><span>Tiến độ GPA / CPA</span><button class="btn btn-sm btn-soft" data-nav="simulator">Mô phỏng</button></div>
@@ -286,29 +276,31 @@ export async function renderDashboard(container, navigate) {
                     </div>
                 `}
             </div>
-        </section>
-
-        <!-- Pending Reminders -->
-        ${pendingRem.length ? `
-            <section class="card" style="margin-top:16px;">
-                <div class="card-title"><span>Nhắc nhở &amp; Deadline sắp tới</span><button class="btn btn-sm btn-soft" data-nav="reminders">Quản lý</button></div>
-                <div class="grid grid-2" style="gap:10px;">
-                    ${pendingRem.map((r) => `
-                        <div class="row-between" style="border:1px solid var(--border);border-radius:14px;padding:10px 12px;">
-                            <div>
-                                <div class="fw-700 small">${esc(r.title)}</div>
-                                <div class="xs muted">${esc(r.subject || r.category || '')} ${r.dueDate ? `· ${esc(r.dueDate.replace('T', ' ').slice(0, 16))}` : ''}</div>
-                            </div>
-                            <span class="badge ${r.priority === 'high' ? 'badge-red' : 'badge-blue'}">${r.priority === 'high' ? 'Cao' : 'Thường'}</span>
-                        </div>
-                    `).join('')}
-                </div>
-            </section>
-        ` : ''}
+        </section>` : ''}
     `;
 
     renderIcons(container);
+    const qr = container.querySelector('#btnMyQr');
+    if (qr) qr.onclick = () => myQr(me);
+    latestNotice().then((n) => {
+        const strip = container.querySelector('#noticeStrip');
+        if (!n || !strip) return;
+        strip.querySelector('span').textContent = n.title;
+        strip.hidden = false;
+    });
 
+    container.querySelector('#qkBar')?.addEventListener('submit', (e) => { e.preventDefault(); navigate('quick', { text: e.target.text.value.trim() }); });
+    container.querySelectorAll('[data-habit]').forEach((el) => {
+        el.addEventListener('click', async () => {
+            el.disabled = true;
+            const done = ticksOf(ticks).get(el.dataset.habit)?.has(todayIso);
+            await toggleTick(habits.find((h) => h.habitId === el.dataset.habit), todayIso, done);
+            const y = window.scrollY;
+            await renderDashboard(container, navigate);
+            window.scrollTo(0, y);
+            container.querySelector(`[data-habit="${CSS.escape(el.dataset.habit)}"]`)?.focus({ preventScroll: true });
+        });
+    });
     container.querySelectorAll('[data-nav]').forEach((el) => {
         el.addEventListener('click', () => {
             const route = el.dataset.nav;
@@ -321,24 +313,21 @@ export async function renderDashboard(container, navigate) {
         });
     });
 
-    const dismiss = container.querySelector('#btnDismissCheck');
-    if (dismiss) {
-        dismiss.onclick = async () => {
-            const st = await getSettings();
-            st.onboardingDismissed = true;
-            await putItem('app_settings', st);
-            renderDashboard(container, navigate);
+    container.querySelectorAll('[data-ag]').forEach((el) => {
+        el.onclick = () => {
+            const [kind, id] = el.dataset.ag.split('|');
+            navigate({ class: 'timetable', exam: 'exams', task: 'reminders' }[kind], { open: id, date: el.closest('[data-date]')?.dataset.date });
         };
-    }
-    const nextBtn = container.querySelector('#btnNextCheck');
-    if (nextBtn && nextCheck) {
-        nextBtn.onclick = () => navigate(nextCheck.route, nextCheck.param || {});
-    }
+    });
 
-    if (stats.semesters.length && window.Chart) {
+    if (holiday) bindHolidayCard(container.querySelector('#holidayCard'), holiday, classesAll, sem, () => renderDashboard(container, navigate));
+    bindStart(container, navigate, () => renderDashboard(container, navigate));
+
+    if (stats.semesters.length) loadChart().then((Chart) => {
         const ctx = container.querySelector('#dashGpaChart');
+        if (!ctx?.isConnected) return;
         if (miniChart) miniChart.destroy();
-        miniChart = new window.Chart(ctx, {
+        miniChart = new Chart(ctx, {
             type: 'bar',
             data: {
                 labels: stats.semesters.map((s) => `HK${s.semesterType} ${String(s.academicYear).slice(2, 4)}-${String(s.academicYear).slice(7, 9)}`),
@@ -368,5 +357,14 @@ export async function renderDashboard(container, navigate) {
                 plugins: { legend: { position: 'bottom' } },
             },
         });
-    }
+    }).catch((e) => console.warn('[chart]', e));
+}
+
+/** Mã QR chỉ chứa mã sinh viên, để điểm danh hoặc tra hồ sơ nhanh. */
+function myQr(profile) {
+    if (!profile?.studentId) { toast('Thêm mã sinh viên ở mục Cá nhân để tạo mã QR.', 'warning'); return; }
+    const q = window.qrcode(0, 'M');
+    q.addData(profile.studentId);
+    q.make();
+    openModal({ title: 'Mã QR của tôi', html: `<div class="stack" style="align-items:center;text-align:center;"><img alt="Mã QR chứa mã sinh viên ${esc(profile.studentId)}" src="${q.createDataURL(8, 16)}" style="background:#fff;border-radius:16px;"><strong style="font-size:18px;">${esc(profile.fullName)}</strong><span class="tabular">${esc(profile.studentId)}</span><p class="small muted" style="margin:0;">Mã chỉ chứa mã sinh viên.</p></div>` });
 }

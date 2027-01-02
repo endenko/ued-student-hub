@@ -24,6 +24,20 @@ Thumbs.db
 
 # Capacitor / Mobile native outputs
 node_modules/
-android/
+/www/
+android/.gradle/
+android/**/build/
+android/local.properties
+android/app/src/main/assets/
+android/capacitor-cordova-android-plugins/
 ios/
+*.jks
+*.keystore
 .env*
+
+# Tệp tạm do graphify sinh ra, chỉ giữ graph.json và GRAPH_REPORT.md
+graphify-out/.graphify_*
+graphify-out/graph.html
+graphify-out/manifest.json
+out/
+apk/

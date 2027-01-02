@@ -1,0 +1,186 @@
+{
+ "note": "Dữ liệu mẫu để thử. Tên, email, số điện thoại đều là bịa, không phải người thật. Thay bằng danh bạ của Trường khi có.",
+ "lecturers": [
+  {
+   "id": "mau-1",
+   "sample": true,
+   "name": "Nguyễn Mẫu An",
+   "degree": "TS",
+   "unit": "Toán – Tin",
+   "email": "an.nguyenmau@giangvien.example",
+   "phone": "0100 000 001",
+   "office": "Văn phòng khoa, chiều thứ Ba",
+   "topics": [
+    "Dạy học Tin học ở phổ thông",
+    "Dạy học dự án",
+    "Học liệu số"
+   ],
+   "max": 5,
+   "taken": 2,
+   "accepting": true,
+   "note": "Gửi kèm đề cương một trang."
+  },
+  {
+   "id": "mau-2",
+   "sample": true,
+   "name": "Trần Mẫu Bình",
+   "degree": "ThS",
+   "unit": "Toán – Tin",
+   "email": "binh.tranmau@giangvien.example",
+   "phone": "0100 000 002",
+   "office": "Văn phòng khoa, sáng thứ Năm",
+   "topics": [
+    "Lý luận dạy học Toán",
+    "Đánh giá năng lực học sinh"
+   ],
+   "max": 4,
+   "taken": 4,
+   "accepting": false,
+   "note": ""
+  },
+  {
+   "id": "mau-3",
+   "sample": true,
+   "name": "Lê Mẫu Chi",
+   "degree": "PGS.TS",
+   "unit": "Ngữ văn – Truyền thông",
+   "email": "chi.lemau@giangvien.example",
+   "phone": "0100 000 003",
+   "office": "Văn phòng khoa, sáng thứ Hai",
+   "topics": [
+    "Dạy đọc hiểu văn bản",
+    "Văn học địa phương"
+   ],
+   "max": 3,
+   "taken": 1,
+   "accepting": true,
+   "note": "Hẹn trước qua email."
+  },
+  {
+   "id": "mau-4",
+   "sample": true,
+   "name": "Phạm Mẫu Dung",
+   "degree": "TS",
+   "unit": "Ngữ văn – Truyền thông",
+   "email": "dung.phammau@giangvien.example",
+   "phone": "0100 000 004",
+   "office": "",
+   "topics": [
+    "Dạy viết theo tiến trình",
+    "Truyền thông giáo dục"
+   ],
+   "max": 5,
+   "taken": 0,
+   "accepting": true,
+   "note": ""
+  },
+  {
+   "id": "mau-5",
+   "sample": true,
+   "name": "Hoàng Mẫu Giang",
+   "degree": "TS",
+   "unit": "Lý – Hoá",
+   "email": "giang.hoangmau@giangvien.example",
+   "phone": "0100 000 005",
+   "office": "Phòng thí nghiệm, chiều thứ Tư",
+   "topics": [
+    "Thí nghiệm ảo",
+    "Giáo dục STEM"
+   ],
+   "max": 6,
+   "taken": 3,
+   "accepting": true,
+   "note": ""
+  },
+  {
+   "id": "mau-6",
+   "sample": true,
+   "name": "Võ Mẫu Hạnh",
+   "degree": "ThS",
+   "unit": "Sinh – Nông nghiệp – Môi trường",
+   "email": "hanh.vomau@giangvien.example",
+   "phone": "0100 000 006",
+   "office": "",
+   "topics": [
+    "Giáo dục môi trường",
+    "Trải nghiệm ngoài lớp học"
+   ],
+   "max": 4,
+   "taken": 1,
+   "accepting": true,
+   "note": ""
+  },
+  {
+   "id": "mau-7",
+   "sample": true,
+   "name": "Đặng Mẫu Khoa",
+   "degree": "TS",
+   "unit": "Sử – Địa – Chính trị",
+   "email": "khoa.dangmau@giangvien.example",
+   "phone": "0100 000 007",
+   "office": "Văn phòng khoa, chiều thứ Sáu",
+   "topics": [
+    "Di sản trong dạy học Lịch sử",
+    "Bản đồ số"
+   ],
+   "max": 4,
+   "taken": 2,
+   "accepting": true,
+   "note": ""
+  },
+  {
+   "id": "mau-8",
+   "sample": true,
+   "name": "Bùi Mẫu Linh",
+   "degree": "TS",
+   "unit": "Giáo dục Tiểu học – Mầm non",
+   "email": "linh.buimau@giangvien.example",
+   "phone": "0100 000 008",
+   "office": "",
+   "topics": [
+    "Dạy học tích hợp ở tiểu học",
+    "Trò chơi học tập"
+   ],
+   "max": 6,
+   "taken": 5,
+   "accepting": true,
+   "note": "Ưu tiên bạn đã thực tập đợt một."
+  },
+  {
+   "id": "mau-9",
+   "sample": true,
+   "name": "Đỗ Mẫu Minh",
+   "degree": "PGS.TS",
+   "unit": "Tâm lý – Giáo dục – Công tác xã hội",
+   "email": "minh.domau@giangvien.example",
+   "phone": "0100 000 009",
+   "office": "Văn phòng khoa, sáng thứ Ba",
+   "topics": [
+    "Tư vấn học đường",
+    "Động lực học tập"
+   ],
+   "max": 3,
+   "taken": 0,
+   "accepting": false,
+   "note": "Học kỳ này tạm ngừng nhận."
+  },
+  {
+   "id": "mau-10",
+   "sample": true,
+   "name": "Hồ Mẫu Nga",
+   "degree": "ThS",
+   "unit": "Giáo dục Nghệ thuật – Thể chất",
+   "email": "nga.homau@giangvien.example",
+   "phone": "0100 000 010",
+   "office": "",
+   "topics": [
+    "Mĩ thuật cho học sinh tiểu học",
+    "Giáo dục âm nhạc"
+   ],
+   "max": 5,
+   "taken": 0,
+   "accepting": true,
+   "note": ""
+  }
+ ]
+}

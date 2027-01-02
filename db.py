@@ -21,9 +21,11 @@ from __future__ import annotations
 
 import copy
 import csv
+import functools
 import os
 import re
 import threading
+import time
 from collections import Counter, defaultdict
 from urllib.parse import urlparse
 
@@ -35,6 +37,9 @@ from utils import no_accent_vietnamese
 BASE = os.path.dirname(os.path.abspath(__file__))
 SEED_CSV = os.path.join(BASE, 'data', 'danh_muc_mon.csv')
 UED_CSV = os.path.join(BASE, 'data', 'hoc_phan_ued.csv')
+
+# Vercel và AWS Lambda: nhiều bản chạy song song, không giữ trạng thái và ổ đĩa chỉ đọc.
+SERVERLESS = any(os.environ.get(k) for k in ('VERCEL', 'AWS_LAMBDA_FUNCTION_NAME'))
 
 _lock = threading.Lock()
 _client = None
@@ -93,6 +98,8 @@ def _match_filter(doc: dict, flt: dict | None) -> bool:
                 if op == "$nin" and val in (target or []):
                     return False
                 if op == "$in" and val not in (target or []):
+                    return False
+                if op in ("$gte", "$lt") and (val is None or (val < target) == (op == "$gte")):
                     return False
                 if op == "$exists":
                     exists = k in doc
@@ -214,6 +221,8 @@ class _LocalMongoCollection:
                 if _match_filter(d, flt):
                     if "$set" in update:
                         d.update(copy.deepcopy(update["$set"]))
+                    for key, value in (update.get("$push") or {}).items():
+                        d.setdefault(key, []).append(copy.deepcopy(value))
                     return type("UpdateResult", (), {"matched_count": 1, "modified_count": 1})()
             if upsert:
                 new_doc = {k: v for k, v in (flt or {}).items() if not isinstance(v, dict)}
@@ -283,6 +292,12 @@ def get_mongo_uri() -> str:
     return (os.environ.get("MONGODB_URI") or os.environ.get("MONGO_URI") or "").strip()
 
 
+def tls_options(uri: str) -> dict:
+    """Atlas luôn dùng TLS; MongoDB tự dựng cùng mạng nội bộ thì theo tham số trong URI."""
+    secure = uri.startswith("mongodb+srv://") or re.search(r"[?&](tls|ssl)=true", uri, re.I)
+    return {"tlsCAFile": certifi.where()} if secure else {}
+
+
 def get_db_name(uri: str = "") -> str:
     env_name = (os.environ.get("MONGODB_DB_NAME") or "").strip()
     if env_name:
@@ -330,11 +345,18 @@ def connect_mongo(uri: str | None = None, db_name: str | None = None, force_reco
         if resolved_uri:
             allow_fallback = os.environ.get("MONGODB_ALLOW_FALLBACK", "0") == "1"
             try:
+                options = tls_options(resolved_uri)
                 client = pymongo.MongoClient(
                     resolved_uri,
-                    tlsCAFile=certifi.where(),
+                    **options,
                     serverSelectionTimeoutMS=5000,
                     connectTimeoutMS=5000,
+                    # Mỗi tiến trình một nhóm kết nối; đủ cho số luồng của nó mà không vượt trần của Atlas.
+                    maxPoolSize=int(os.environ.get("MONGODB_POOL", "10" if SERVERLESS else "40")),
+                    minPoolSize=1,
+                    maxIdleTimeMS=120000,
+                    waitQueueTimeoutMS=5000,
+                    socketTimeoutMS=20000,
                 )
                 client.admin.command("ping")
                 _client = client
@@ -370,6 +392,11 @@ def db_status() -> dict:
         "db_name": _db_name or get_db_name(),
         "pymongo_version": pymongo.__version__,
     }
+
+
+def ping() -> None:
+    if _client is not None:
+        _client.admin.command("ping")
 
 
 def init_db() -> None:
@@ -525,6 +552,43 @@ def seed_from_csv(csv_path: str = SEED_CSV, ued_csv: str = UED_CSV) -> int:
     return total
 
 
+def ensure_catalog(wait: float = 20) -> None:
+    """Nạp danh mục môn khi MongoDB còn trống, chỉ một tiến trình làm.
+
+    Máy chủ kiểu Vercel mở nhiều bản cùng lúc trên một MongoDB mới tinh. Bản nào giành được
+    khóa thì nạp, các bản khác chờ; bản nạp chết giữa chừng thì bản khác nạp lại.
+    """
+    global _cache
+    if _backend != "mongodb_atlas":
+        if not all_subjects():
+            seed_from_csv()
+        return
+    from pymongo.errors import DuplicateKeyError
+    locks = _mongo_db["app_locks"]
+    if get_collection("danh_muc_mon").count_documents({}, limit=1) and not locks.find_one({"_id": "catalog"}):
+        return
+    deadline = time.time() + wait
+    while True:
+        try:
+            claim = locks.update_one({"_id": "catalog", "until": {"$lt": time.time()}},
+                                     {"$set": {"until": time.time() + 60}}, upsert=True)
+        except DuplicateKeyError:  # bản khác đang nạp
+            if time.time() > deadline:
+                raise RuntimeError("Danh mục môn đang được nạp, thử lại sau ít giây.")
+            time.sleep(.3)
+            if locks.find_one({"_id": "catalog"}) is None:
+                _cache = None
+                return
+            continue
+        try:
+            # Khóa cũ bị bỏ lại nghĩa là lần nạp trước dở dang, phải nạp lại dù đã có vài dòng.
+            if claim.upserted_id is None or not get_collection("danh_muc_mon").count_documents({}, limit=1):
+                seed_from_csv()
+        finally:
+            locks.delete_one({"_id": "catalog"})
+        return
+
+
 # ========================================================
 # Query Helpers
 # ========================================================
@@ -563,7 +627,62 @@ def by_code(code: str) -> dict | None:
     return {"ten_mon": clean_course_name(r.get("ten_mon") or ""), "tin_chi": r.get("tin_chi")}
 
 
-def list_programs() -> list[dict]:
+_CATALOG = {}
+
+
+def match_course(code: str, name: str) -> tuple[str, dict | None, bool]:
+    """Đối chiếu mã đọc từ ảnh với tên cùng dòng. Trả về (mã, môn, tên và mã có khớp nhau không).
+
+    Ảnh mờ hay đọc sai một hai chữ số, và mã sai có thể trùng mã của môn khác. Chỉ sửa mã khi
+    tên trên ảnh khớp rõ với đúng môn mang mã gần giống.
+    """
+    from rapidfuzz import fuzz
+    from utils import normalize
+    q = re.sub(r"^[\d\s-]+", "", normalize(name or ""))
+    own = by_code(code) if code else None
+    if not code or len(q) < 4:
+        return code, own, True
+    alike = fuzz.ratio(q, normalize(own["ten_mon"])) if own else 0
+    if alike >= 72:
+        return code, own, True
+    best = None
+    for other, norm, hit in _codes():
+        off = sum(a != b for a, b in zip(code, other)) if len(other) == len(code) else 9
+        if off > 2:
+            continue
+        near = fuzz.ratio(q, norm)
+        if near >= 82 and near > alike + 15 and (best is None or (near, -off) > best[0]):
+            best = ((near, -off), other, hit)
+    if best:
+        return best[1], best[2], True
+    if own is None:  # mã không có trong danh mục thì chắc chắn đọc sai: nhận môn có mã gần giống nếu tên vượt hẳn các môn khác
+        near = sorted(((fuzz.ratio(q, norm), other, hit) for other, norm, hit in _codes()
+                       if len(other) == len(code) and sum(a != b for a, b in zip(code, other)) <= 2), key=lambda v: -v[0])
+        if near and near[0][0] >= 60 and (len(near) == 1 or near[0][0] - near[1][0] >= 12):
+            return near[0][1], near[0][2], False
+    return code, own, bool(own) and alike >= 45
+_catalog_lock = threading.RLock()
+
+
+def _catalog(fn):
+    """Danh mục môn chỉ đổi khi nạp lại CSV, nên mỗi tiến trình đọc MongoDB một lần rồi giữ trong bộ nhớ."""
+    @functools.wraps(fn)
+    def cached(*args):
+        key = (fn.__name__, args)
+        found = _CATALOG.get(key)
+        if found is None:
+            with _catalog_lock:  # nhiều luồng hỏi cùng lúc thì chỉ một luồng tính
+                found = _CATALOG.get(key)
+                if found is None:
+                    if len(_CATALOG) > 1000:
+                        _CATALOG.clear()
+                    found = _CATALOG[key] = fn(*args)
+        return found
+    return cached
+
+
+@_catalog
+def _programs() -> list[dict]:
     rows = list(get_collection("hoc_phan").find(
         {"nganh": {"$nin": [None, "", "Danh sách gốc (repo)"]}},
         {"_id": 0, "nganh": 1, "khoa": 1, "tin_chi": 1},
@@ -588,7 +707,12 @@ def list_programs() -> list[dict]:
     return out
 
 
-def program_courses(nganh: str) -> list[dict]:
+def list_programs() -> list[dict]:
+    return copy.deepcopy(_programs())
+
+
+@_catalog
+def _program_rows(nganh: str) -> list[dict]:
     rows = list(get_collection("hoc_phan").find(
         {"nganh": nganh},
         {"_id": 0, "ma_hp": 1, "ten_mon": 1, "tin_chi": 1},
@@ -596,7 +720,12 @@ def program_courses(nganh: str) -> list[dict]:
     return rows
 
 
-def query_courses(q: str = "", khoa: str = "", nganh: str = "", limit: int = 30, offset: int = 0) -> tuple[int, list[dict]]:
+def program_courses(nganh: str) -> list[dict]:
+    return copy.deepcopy(_program_rows(nganh))
+
+
+@_catalog
+def _grouped_courses(khoa: str, nganh: str) -> list[dict]:
     hp_col = get_collection("hoc_phan")
     flt: dict = {"nganh": {"$ne": "Danh sách gốc (repo)"}}
     if khoa:
@@ -628,24 +757,39 @@ def query_courses(q: str = "", khoa: str = "", nganh: str = "", limit: int = 30,
         ng = r.get("nganh")
         if ng and ng not in g["programs"]:
             g["programs"].append(ng)
-    ordered = sorted(grouped.values(), key=lambda x: x["ten_mon"])
-    if q:
-        from utils import normalize
-        from rapidfuzz import fuzz
-        key = normalize(q)
-        def rank(item):
-            name = normalize(item["ten_mon"])
-            code = normalize(item["ma_hp"])
-            if key in (name, code):
-                return 102
-            if key in name or key in code:
-                return 101
-            return 0 if key.isdigit() else fuzz.WRatio(key, name)
-        scored = [(rank(item), item) for item in ordered]
-        ordered = [item for score, item in sorted(scored, key=lambda pair: -pair[0]) if score >= 86]
-    return len(ordered), ordered[offset: offset + limit]
+    return sorted(grouped.values(), key=lambda x: x["ten_mon"])
 
 
+@_catalog
+def _search_index(khoa: str, nganh: str) -> list[tuple]:
+    from utils import normalize
+    return [(normalize(c["ten_mon"]), normalize(c["ma_hp"]), c) for c in _grouped_courses(khoa, nganh)]
+
+
+@_catalog
+def _ranked_courses(q: str, khoa: str, nganh: str) -> list[dict]:
+    if not q:
+        return _grouped_courses(khoa, nganh)
+    from utils import normalize
+    from rapidfuzz import fuzz
+    key = normalize(q)
+
+    def rank(name, code):
+        if key in (name, code):
+            return 102
+        if key in name or key in code:
+            return 101
+        return 0 if key.isdigit() else fuzz.WRatio(key, name)
+    scored = [(rank(name, code), course) for name, code, course in _search_index(khoa, nganh)]
+    return [course for score, course in sorted(scored, key=lambda pair: -pair[0]) if score >= 86]
+
+
+def query_courses(q: str = "", khoa: str = "", nganh: str = "", limit: int = 30, offset: int = 0) -> tuple[int, list[dict]]:
+    ordered = _ranked_courses(q, khoa, nganh)
+    return len(ordered), copy.deepcopy(ordered[offset: offset + limit])
+
+
+@_catalog
 def stats() -> dict:
     hp_col = get_collection("hoc_phan")
     dm_col = get_collection("danh_muc_mon")
@@ -676,6 +820,17 @@ def stats() -> dict:
             for k, v in sorted(by_old.items(), key=lambda item: item[0])
         ],
     }
+
+
+@_catalog
+def _codes() -> list[tuple]:
+    from utils import normalize
+    seen = {}
+    for r in get_collection("hoc_phan").find({}, {"_id": 0, "ma_hp": 1, "ten_mon": 1, "tin_chi": 1}):
+        name = clean_course_name(r.get("ten_mon") or "")
+        if r.get("ma_hp"):
+            seen.setdefault((str(r["ma_hp"]), name), {"ten_mon": name, "tin_chi": r.get("tin_chi")})
+    return [(code, normalize(name), hit) for (code, name), hit in seen.items()]
 
 
 def _build_course_index() -> list[dict]:
@@ -710,9 +865,21 @@ def _build_course_index() -> list[dict]:
 
 def course_index() -> list[dict]:
     global _course_index
-    if _course_index is None:
-        _course_index = _build_course_index()
-    return _course_index
+    index = _course_index
+    if index is None:
+        with _catalog_lock:
+            index = _course_index
+            if index is None:
+                index = _course_index = _build_course_index()
+    return index
+
+
+def warm_catalog() -> None:
+    """Dựng sẵn danh mục môn để người đầu tiên mở app không phải chờ."""
+    course_index()
+    stats()
+    _programs()
+    _search_index("", "")
 
 
 def lookup_courses(query, limit=12):
@@ -756,6 +923,7 @@ def lookup_courses(query, limit=12):
 
 def clear_lookup_cache():
     global _course_index
+    _CATALOG.clear()
     _lookup_cache.clear()
     _course_index = None
 

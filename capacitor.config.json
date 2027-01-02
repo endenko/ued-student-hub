@@ -1,39 +1,18 @@
 {
   "appId": "vn.edu.ued.calculate",
-  "appName": "UED Calculate",
-  "webDir": "static",
-  "bundledWebRuntime": false,
-  "server": {
-    "url": "https://uedcalculate.vercel.app",
-    "cleartext": false,
-    "allowNavigation": [
-      "uedcalculate.vercel.app",
-      "*.vercel.app",
-      "calendar.google.com",
-      "ued.udn.vn"
-    ]
-  },
+  "appName": "UED Student Hub",
+  "webDir": "www",
   "plugins": {
-    "StatusBar": {
-      "backgroundColor": "#2455D6",
-      "style": "LIGHT"
-    },
-    "SplashScreen": {
-      "backgroundColor": "#2455D6",
-      "launchShowDuration": 1200,
-      "showSpinner": false
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
     },
     "LocalNotifications": {
-      "smallIcon": "ic_stat_icon_config_sample",
+      "smallIcon": "ic_stat_hub",
       "iconColor": "#2455D6"
     }
   },
   "android": {
     "allowMixedContent": false,
-    "backgroundColor": "#F8F8F5"
-  },
-  "ios": {
-    "contentInset": "automatic",
     "backgroundColor": "#F8F8F5"
   }
 }

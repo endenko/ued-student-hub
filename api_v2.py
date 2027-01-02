@@ -6,12 +6,13 @@ ocr_summary.py, calendar_feed.py, and ocr_queue.py without duplicating business 
 """
 from __future__ import annotations
 
+import re
 import secrets
 import threading
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request
 
 import advising
 import calendar_feed
@@ -61,15 +62,10 @@ def _attach_cid(resp, cid: str, is_new: bool):
 def _rule_for_cohort(cohort: str | None, explicit_rule: str | None) -> str:
     if explicit_rule in ("qd1473", "qd1586", "qd2025", "tt08"):
         return "qd1586" if explicit_rule == "tt08" else explicit_rule
-    if cohort:
-        digits = "".join(ch for ch in str(cohort) if ch.isdigit())
-        if len(digits) >= 4:
-            yr = int(digits[:4])
-            if yr <= 2020:
-                return "qd1473"
-            if yr >= 2025:
-                return "qd2025"
-    return "qd1586"
+    yr = regulations.cohort_year(cohort)
+    if not yr:
+        return "qd1586"
+    return "qd1473" if yr <= 2020 else "qd2025" if yr >= 2025 else "qd1586"
 
 
 def _term_id(course: dict) -> str:
@@ -103,6 +99,15 @@ def _normalize_course_input(course: dict) -> dict:
 # ========================================================
 # Academic metadata & catalog
 # ========================================================
+@api_v2.errorhandler(TypeError)
+@api_v2.errorhandler(ValueError)
+@api_v2.errorhandler(ArithmeticError)
+def _bad_numbers(exc):
+    """Các đường dẫn ở đây chỉ tính trên số người gọi đưa vào, nên số sai kiểu là lỗi của yêu cầu."""
+    current_app.logger.warning("Dữ liệu tính toán không hợp lệ: %s", exc, exc_info=exc)
+    return jsonify({"success": False, "error": "Dữ liệu gửi lên không hợp lệ."}), 400
+
+
 @api_v2.route("/api/academic/semesters", methods=["GET"])
 def academic_semesters():
     now_year = datetime.now().year
@@ -205,6 +210,7 @@ def academic_grades_calculate():
             "courses": courses,
             "rule": rule,
             "program_credits": program_credits,
+            "cohort": data.get("cohort"),
             "discipline_canh_cao": bool(data.get("discipline_canh_cao")),
         })
     except ValueError as exc:
@@ -225,6 +231,7 @@ def academic_grades_calculate():
             "courses": scoped_courses,
             "rule": rule,
             "program_credits": program_credits,
+            "cohort": data.get("cohort"),
             "discipline_canh_cao": bool(data.get("discipline_canh_cao")),
         })
         scoped = {
@@ -422,16 +429,43 @@ def academic_roadmap():
     return jsonify({"success": True, **roadmap.build_roadmap(nganh, courses)})
 
 
-def _load_status(credits: int, is_summer: bool = False) -> str:
+def _credit_limits(cohort: str) -> dict:
+    """Registration limits per term. Sources: docs/quy-che-nguon.md, QĐ 1586 Điều 6 khoản 5 and QĐ 1498."""
+    year = regulations.cohort_year(cohort) or 2024
+    if year >= 2025:
+        return {"min": 8, "max": 20, "summer": None, "source": "Quyết định 1498/QĐ-ĐHSP",
+                "note": "Chương trình 11 học kỳ chỉ được đăng ký 7 đến 18 tín chỉ."}
+    return {"min": 10, "max": 25, "summer": 12, "source": "Quyết định 1586/QĐ-ĐHSP", "note": ""}
+
+
+SUMMER_CAP = 9  # mức xếp gợi ý, thấp hơn trần của trường
+
+
+def _load_status(credits: int, is_summer: bool = False, limits: dict | None = None) -> str:
+    limits = limits or _credit_limits("")
     if is_summer:
-        return "over" if credits > 9 else ("heavy" if credits >= 7 else ("ideal" if credits >= 3 else "low"))
-    if credits > 24:
+        over = limits["summer"] is not None and credits > limits["summer"]
+        return "over" if over else ("heavy" if credits > SUMMER_CAP else ("ideal" if credits >= 3 else "low"))
+    if credits > limits["max"]:
         return "over"
-    if credits >= 22:
-        return "heavy"
-    if credits >= 14:
-        return "ideal"
-    return "low"
+    if credits < limits["min"]:
+        return "low"
+    return "heavy" if credits >= limits["max"] - 2 else "ideal"
+
+
+# CTĐT khóa 2024 không ghi học kỳ. Các học phần này luôn nằm cuối khóa nên không được xếp sớm.
+_LATE_COURSES = (("khoa luan", 8), ("do an tot nghiep", 8), ("thuc tap", 7), ("kien tap", 5))
+
+
+def _term_of(item: dict) -> int:
+    return int(item.get("hoc_ky") or item.get("hoc_ky_tham_khao") or 0)
+
+
+def _term_hints(nganh: str) -> dict:
+    """Terms of same-named courses in the earlier plan of the same programme, used only to order courses."""
+    base = re.sub(r"\s*\(khóa \d{4}\)\s*$", "", nganh)
+    plan = roadmap.load_plans().get(base) or {}
+    return {roadmap.normalize(c.get("ten_mon") or ""): c["hoc_ky"] for c in plan.get("courses") or [] if c.get("hoc_ky")}
 
 
 @api_v2.route("/api/academic/planner/recommend", methods=["POST"])
@@ -442,7 +476,8 @@ def academic_planner_recommend():
     cohort = data.get("cohort") or ""
     rule = _rule_for_cohort(cohort, data.get("rule"))
     raw_courses = [_normalize_course_input(c) for c in (data.get("courses") or []) if isinstance(c, dict)]
-    target_credits = max(12, min(24, int(data.get("target_credits") or 18)))
+    limits = _credit_limits(cohort)
+    target_credits = max(limits["min"], min(limits["max"], int(data.get("target_credits") or 18)))
     include_summer = bool(data.get("include_summer"))
 
     # 1. Summarize student transcript to find failed (F) and GPA-boost candidates
@@ -451,24 +486,24 @@ def academic_planner_recommend():
     latest_by_key = {}
     total_gpa_credits = 0.0
     completed_credits = 0
+    key_of = regulations.course_keys(raw_courses)
 
     for c in raw_courses:
         if c.get("in_progress") or c.get("courseStatus") == "in_progress":
             continue
-        code = str(c.get("ma_hp") or "").strip().lower()
-        name = str(c.get("ten_mon") or "").strip()
-        key = code or name.lower()
+        key = key_of(c)
         if not key:
             continue
         cr = int(c.get("tin_chi") or 0)
         letter = str(c.get("diem_he_4") or "").strip().upper()
-        if roadmap.course_passed(c):
+        if roadmap.course_passed(c) and key not in passed_keys:  # học cải thiện không cộng thêm tín chỉ
             passed_keys.add(key)
-            completed_credits += cr
-        if letter in letter_pts and cr > 0:
-            total_gpa_credits += cr
+            if not regulations.is_condition(c.get("ten_mon")):
+                completed_credits += cr
+                total_gpa_credits += cr if not c.get("pass_only") and letter != "P" else 0
         prev = latest_by_key.get(key)
-        if prev is None or (int(c.get("lan") or 1) >= int(prev.get("lan") or 1)):
+        best = lambda x: letter_pts.get(str((x or {}).get("diem_he_4") or "").strip().upper(), 0)
+        if prev is None or best(c) >= best(prev):
             latest_by_key[key] = c
 
     retake_failed = []
@@ -489,7 +524,7 @@ def academic_planner_recommend():
                 "tag": "Học lại",
                 "reason": "Môn chưa đạt (F) — cần đăng ký học lại sớm để không chậm tiến độ tốt nghiệp.",
             })
-        elif key in passed_keys and letter in ("D", "D+", "C"):
+        elif key in passed_keys and not c.get("pass_only") and letter in (("D",) if rule == "qd1473" else ("D", "D+", "C")):
             gp = letter_pts.get(letter, 1.0)
             cpa_gain = round(((4.0 - gp) * cr) / denom, 3)
             gpa_boost_candidates.append({
@@ -525,6 +560,7 @@ def academic_planner_recommend():
             ele_done = rm.get("elective_done_credits") or 0
             elective_remaining_credits = max(0, int(ele_cap) - int(ele_done))
             missing = rm.get("missing") or []
+            hints = {} if has_plan else _term_hints(nganh)
             for m in missing:
                 cr = int(m.get("tin_chi") or 0) or 3
                 hk = m.get("hoc_ky")
@@ -536,6 +572,10 @@ def academic_planner_recommend():
                     "loai": loai,
                     "hoc_ky": hk,
                 }
+                if hk is None:
+                    plain = roadmap.normalize(item["ten_mon"])
+                    late = next((t for key, t in _LATE_COURSES if key in plain), None)
+                    item["hoc_ky_tham_khao"] = hints.get(plain) or late
                 if loai == "tu_chon":
                     item.update({
                         "priority": 5,
@@ -554,11 +594,13 @@ def academic_planner_recommend():
                     item.update({
                         "priority": 3,
                         "tag": f"HK {hk}" if hk else "Bắt buộc",
-                        "reason": f"Đúng lộ trình CTĐT{f' HK {hk}' if hk else ''}.",
+                        "reason": f"Đúng lộ trình CTĐT HK {hk}." if hk else (
+                            f"CTĐT khóa này không ghi học kỳ. Cùng môn ở khóa trước nằm ở HK {item['hoc_ky_tham_khao']}."
+                            if hints.get(roadmap.normalize(item["ten_mon"])) else "Bắt buộc theo CTĐT, chưa ghi học kỳ."),
                     })
                     upcoming_required.append(item)
             overdue_required.sort(key=lambda x: (x["hoc_ky"] or 99, x["ten_mon"]))
-            upcoming_required.sort(key=lambda x: (x["hoc_ky"] or 99, x["ten_mon"]))
+            upcoming_required.sort(key=lambda x: (_term_of(x) or 6, x["ten_mon"]))
             electives_needed.sort(key=lambda x: (x["hoc_ky"] or 99, x["ten_mon"]))
 
     # 3. Deterministic credit-balanced bin packing
@@ -585,49 +627,76 @@ def academic_planner_recommend():
     if elective_remaining_credits > 0:
         _push(electives_needed, max_credits=elective_remaining_credits)
 
+    # Khi app gửi kèm học kỳ kế tiếp thì kế hoạch mang tên học kỳ thật và hè nằm sau học kỳ 2.
+    next_type = str(data.get("next_semester_type") or "")
+    year = re.match(r"(\d{4})-\d{4}$", str(data.get("next_academic_year") or ""))
+    dated = next_type in ("1", "2") and year is not None
+    term = {"type": next_type, "year": int(year.group(1))} if dated else None
+
     auto_schedule = []
-    sem_idx = 0
     normal_count = 0
     cursor = list(queue)
 
     def _next_bucket(is_summer: bool):
-        nonlocal sem_idx
-        sem_idx += 1
-        if is_summer:
-            return {"id": f"plan_he_{sem_idx}", "label": f"HK Hè ({sem_idx})", "is_summer": True, "cap": 9, "courses": [], "credits": 0}
-        label = "Kỳ tới" if normal_count == 0 else f"Kỳ +{normal_count + 1}"
-        return {"id": f"plan_s_{sem_idx}", "label": label, "is_summer": False, "cap": target_credits, "courses": [], "credits": 0}
+        bucket = {
+            "id": f"plan_{'he' if is_summer else 's'}_{len(auto_schedule) + 1}",
+            "label": "HK Hè" if is_summer else ("Kỳ tới" if normal_count == 0 else f"Kỳ +{normal_count + 1}"),
+            "is_summer": is_summer, "cap": SUMMER_CAP if is_summer else target_credits, "courses": [], "credits": 0,
+        }
+        if term:
+            school_year = f"{term['year']}-{term['year'] + 1}"
+            kind = "he" if is_summer else term["type"]
+            bucket.update(academic_year=school_year, semester_type=kind)
+            short = f"{term['year'] % 100:02d}–{(term['year'] + 1) % 100:02d}"
+            bucket["label"] = f"HK hè {short}" if is_summer else f"HK {kind} {short}"
+        return bucket
 
-    while cursor and len(auto_schedule) < 12:
-        is_summer = include_summer and normal_count > 0 and normal_count % 2 == 0 and (not auto_schedule or not auto_schedule[-1]["is_summer"])
+    def _summer_due():
+        if not include_summer or not auto_schedule or auto_schedule[-1]["is_summer"]:
+            return False
+        return auto_schedule[-1].get("semester_type") == "2" if term else normal_count % 2 == 0
+
+    def _roll_term():
+        if term["type"] == "1":
+            term["type"] = "2"
+        else:
+            term.update(type="1", year=term["year"] + 1)
+
+    while cursor and len(auto_schedule) < 14:
+        is_summer = _summer_due()
+        if term and auto_schedule and not is_summer:
+            _roll_term()
         bucket = _next_bucket(is_summer)
-        cap = 9 if is_summer else min(24, target_credits)
-        still = []
-        for item in cursor:
+        # Môn của học kỳ sau trong CTĐT chỉ kéo sớm tối đa một kỳ, để thực tập và khóa luận không rơi về đầu.
+        reach = next_sem_no + normal_count + (0 if is_summer else 1)
+        early = [i for i in cursor if _term_of(i) <= reach]
+        if not early and is_summer:
+            if term:
+                _roll_term()
+            bucket, is_summer = _next_bucket(False), False
+            reach = next_sem_no + normal_count + 1
+            early = [i for i in cursor if _term_of(i) <= reach]
+        if not early:
+            early = cursor[:1]
+        for item in early:
             cr = int(item.get("tin_chi") or 3)
-            if bucket["credits"] + cr <= cap:
+            # Một học phần lớn hơn mức mong muốn vẫn phải có chỗ, một mình một kỳ.
+            if bucket["credits"] + cr <= bucket["cap"] or (not bucket["courses"] and not is_summer):
                 bucket["courses"].append(item)
                 bucket["credits"] += cr
-            elif bucket["credits"] == 0 and not is_summer and cr <= 24:
-                bucket["courses"].append(item)
-                bucket["credits"] += cr
-            else:
-                still.append(item)
         if not bucket["courses"]:
-            if is_summer:
-                is_summer = False
-                bucket = _next_bucket(False)
-                cap = min(24, target_credits)
-                bucket["courses"].append(cursor[0])
-                bucket["credits"] += int(cursor[0].get("tin_chi") or 3)
-                still = cursor[1:]
-            else:
-                break
-        bucket["load_status"] = _load_status(bucket["credits"], bucket["is_summer"])
+            # Kỳ hè không nhận được môn nào: bỏ kỳ hè này và xếp tiếp học kỳ chính.
+            if term:
+                _roll_term()
+            bucket = _next_bucket(False)
+            bucket["courses"].append(early[0])
+            bucket["credits"] += int(early[0].get("tin_chi") or 3)
+        placed = {id(i) for i in bucket["courses"]}
+        bucket["load_status"] = _load_status(bucket["credits"], bucket["is_summer"], limits)
         auto_schedule.append(bucket)
         if not bucket["is_summer"]:
             normal_count += 1
-        cursor = still
+        cursor = [i for i in cursor if id(i) not in placed]
 
     return jsonify({
         "success": True,
@@ -636,7 +705,9 @@ def academic_planner_recommend():
         "has_plan": has_plan,
         "next_sem_no": next_sem_no,
         "target_credits": target_credits,
-        "include_summer": include_summer,
+        "include_summer": bool(data.get("include_summer")),
+        "limits": limits,
+        "unplaced": len(cursor),
         "summary": {
             "completed_credits": completed_credits,
             "remaining_credits": remaining_credits,

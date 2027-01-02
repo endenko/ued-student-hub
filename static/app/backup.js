@@ -2,7 +2,9 @@
  * UED Calculate Backup, Restore, ICS & Excel Export Utilities
  * Preserves exact studyWeeks in RFC 5545 .ics export and works offline client-side.
  */
-import { exportAllData, importAllData, getAll } from './db.js';
+import { currentWeekNumber } from './calc-engine.js';
+import { allMeetings, changeNote, fromIso, localIso } from './hub/agenda.js';
+import { exportAllData, getSettings, importAllData, getAll, putItem } from './db.js';
 
 function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
@@ -18,19 +20,28 @@ function downloadBlob(blob, filename) {
 export async function exportJsonBackup() {
     const dump = await exportAllData();
     const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json;charset=utf-8' });
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = localIso();
     downloadBlob(blob, `ued-calculate-backup-${stamp}.json`);
+    await putItem('app_settings', { ...await getSettings(), lastBackupAt: Date.now() }, true);
     return dump;
 }
 
 export async function importJsonBackup(file, mode = 'replace') {
     const text = await file.text();
-    const data = JSON.parse(text);
+    let data;
+    try {
+        data = JSON.parse(text);
+    } catch (_e) {
+        throw new Error('Tệp này không phải bản sao lưu của ứng dụng.');
+    }
     // Create local safety snapshot in sessionStorage before destructive replace
     try {
         const snap = await exportAllData();
         sessionStorage.setItem('uedcalc_last_snapshot', JSON.stringify(snap));
-    } catch (_e) { /* ignore quota */ }
+    } catch (_e) {
+        // Máy hết chỗ: bỏ bản chụp cũ, để nút hoàn tác không đưa về dữ liệu của lần trước.
+        sessionStorage.removeItem('uedcalc_last_snapshot');
+    }
     await importAllData(data, mode);
     return data;
 }
@@ -51,15 +62,7 @@ function icsStamp(date) {
     return `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}T${pad2(date.getHours())}${pad2(date.getMinutes())}00`;
 }
 
-function weekMonday(weekStartStr, week, vnDay) {
-    const base = new Date(`${weekStartStr || '2026-08-17'}T00:00:00`);
-    const offsetDays = 7 * (Number(week) - 1) + (Number(vnDay) === 8 ? 6 : Number(vnDay) - 2);
-    const d = new Date(base);
-    d.setDate(d.getDate() + offsetDays);
-    return d;
-}
-
-export function buildIcsText({ classes = [], exams = [], reminders = [], weekStartDate = '2026-08-17' }) {
+export function buildIcsText({ classes = [], exams = [], reminders = [], weekStartDate = '2026-08-17', totalWeeks = 16, daysOff = [] }) {
     const lines = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
@@ -68,20 +71,23 @@ export function buildIcsText({ classes = [], exams = [], reminders = [], weekSta
         'X-WR-CALNAME:UED Calculate',
     ];
     for (const cl of classes) {
-        const weeks = Array.isArray(cl.studyWeeks) && cl.studyWeeks.length ? cl.studyWeeks : [1];
-        const [sh, sm] = String(cl.startTime || '07:00').split(':').map(Number);
-        const [eh, em] = String(cl.endTime || '08:45').split(':').map(Number);
-        for (const w of weeks) {
-            const start = weekMonday(weekStartDate, w, cl.weekday || 2);
-            start.setHours(sh || 7, sm || 0, 0, 0);
+        if (!cl.startTime) continue;
+        // Từng buổi thật: đã bỏ ngày nghỉ và thêm buổi học bù.
+        const sem = { semesterId: cl.semesterId, weekStartDate, totalWeeks, daysOff };
+        for (const meet of allMeetings([cl], sem)) {
+            const [sh, sm] = String(meet.startTime).split(':').map(Number);
+            const [eh, em] = String(meet.endTime || meet.startTime).split(':').map(Number);
+            const start = fromIso(meet.date);
+            start.setHours(sh, sm || 0, 0, 0);
             const end = new Date(start);
-            end.setHours(eh || 8, em || 45, 0, 0);
+            end.setHours(eh, em || 0, 0, 0);
+            if (end <= start) end.setTime(start.getTime() + 50 * 60000);
             lines.push(
                 'BEGIN:VEVENT',
-                `UID:${icsEscape(cl.timetableId)}-w${w}@uedcalculate`,
+                `UID:${icsEscape(cl.timetableId)}-w${currentWeekNumber(weekStartDate, fromIso(meet.change?.date || meet.date))}@uedcalculate`,
                 `SUMMARY:${icsEscape(cl.courseName)}`,
-                `LOCATION:${icsEscape(cl.classroom || '')}`,
-                `DESCRIPTION:${icsEscape([cl.courseCode, cl.lecturer, cl.classType, cl.notes].filter(Boolean).join(' · '))}`,
+                `LOCATION:${icsEscape(meet.classroom || '')}`,
+                `DESCRIPTION:${icsEscape([cl.courseCode, cl.lecturer, cl.classType, changeNote(meet), cl.notes].filter(Boolean).join(' · '))}`,
                 `DTSTART:${icsStamp(start)}`,
                 `DTEND:${icsStamp(end)}`,
                 'BEGIN:VALARM',
@@ -97,8 +103,11 @@ export function buildIcsText({ classes = [], exams = [], reminders = [], weekSta
         if (!ex.examDate) continue;
         const [hh, mm] = String(ex.startTime || '07:30').split(':').map(Number);
         const start = new Date(`${ex.examDate}T00:00:00`);
-        start.setHours(hh || 7, mm || 30, 0, 0);
-        const end = new Date(start.getTime() + 90 * 60000);
+        start.setHours(hh, mm || 0, 0, 0);
+        const [eh, em] = String(ex.endTime || '').split(':').map(Number);
+        const until = new Date(start);
+        until.setHours(eh, em || 0, 0, 0);
+        const end = until > start ? until : new Date(start.getTime() + 90 * 60000);
         lines.push(
             'BEGIN:VEVENT',
             `UID:${icsEscape(ex.examId)}@uedcalculate`,
@@ -114,9 +123,12 @@ export function buildIcsText({ classes = [], exams = [], reminders = [], weekSta
     }
     for (const rm of reminders) {
         if (!rm.dueDate || rm.isCompleted) continue;
-        const d = new Date(rm.dueDate);
+        const day = rm.dueDate.slice(0, 10);
+        const d = new Date(`${day}T${rm.dueDate.slice(11, 16) || '23:30'}:00`);
         if (Number.isNaN(d.getTime())) continue;
-        const end = new Date(d.getTime() + 30 * 60000);
+        // Buổi ôn, họp nhóm có giờ kết thúc thật; hạn nộp thì chiếm 30 phút trên lịch.
+        const until = rm.endTime ? new Date(`${day}T${rm.endTime}:00`) : null;
+        const end = until > d ? until : new Date(d.getTime() + 30 * 60000);
         lines.push(
             'BEGIN:VEVENT',
             `UID:${icsEscape(rm.reminderId)}@uedcalculate`,
@@ -146,6 +158,8 @@ export async function exportIcsCalendar(semesterId = null) {
         exams,
         reminders,
         weekStartDate: (sem && sem.weekStartDate) || '2026-08-17',
+        totalWeeks: Number(sem?.totalWeeks) || 16,
+        daysOff: sem?.daysOff || [],
     });
     downloadBlob(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), 'ued-calculate-lich-hoc.ics');
 }

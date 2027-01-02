@@ -49,11 +49,11 @@ class OcrRouteTests(unittest.TestCase):
         self.assertTrue(ocr_queue.queue.worker_alive())
 
     def test_process_ocr_shares_the_job_rate_limit(self):
-        statuses = [self._post("/api/ocr/jobs").status_code for _ in range(5)]
-        self.assertEqual(statuses, [200, 200, 200, 200, 200])
+        statuses = [self._post("/api/ocr/jobs").status_code for _ in range(12)]
+        self.assertEqual(statuses, [200] * 12)
         blocked = self._post("/api/process_ocr")
         self.assertEqual(blocked.status_code, 429)
-        self.assertIn("quá nhanh", blocked.get_json()["error"])
+        self.assertIn("hơi nhanh", blocked.get_json()["error"])
 
 
 if __name__ == "__main__":

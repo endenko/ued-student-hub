@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import urllib.parse
 import urllib.request
@@ -74,15 +75,26 @@ def _parse_date(text: str):
     for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y"):
         try:
             return datetime.strptime(text, fmt)
-        except ValueError:
+        except (TypeError, ValueError):
             continue
     return None
 
 
 def _clock(text: str, fallback: str) -> tuple[int, int]:
-    raw = text or fallback
-    hour, minute = raw.split(":")
-    return int(hour), int(minute)
+    for raw in (text, fallback):
+        found = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)(?::\d\d)?", str(raw or "").strip())
+        if found:
+            return int(found[1]), int(found[2])
+    raise ValueError(fallback)
+
+
+def _whole(value, low: int, high: int):
+    """Số nguyên trong khoảng, không thì None."""
+    try:
+        n = int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return n if low <= n <= high else None
 
 
 def iter_events(schedule: dict):
@@ -90,13 +102,18 @@ def iter_events(schedule: dict):
     week_start = _parse_date(schedule.get("week_start") or schedule.get("start") or "") or datetime(2026, 8, 17)
     for item in schedule.get("classes") or []:
         weeks = item.get("weeks") or item.get("tuan") or list(range(1, 16))
-        day = int(item.get("day") or item.get("thu") or 2)
+        weeks = [w for w in (_whole(w, 1, 40) for w in (weeks if isinstance(weeks, list) else [])) if w]
+        day = _whole(item.get("day") or item.get("thu") or 2, 2, 8)
+        if day is None:
+            continue
         sh, sm = _clock(item.get("start"), "07:00")
         eh, em = _clock(item.get("end"), "07:50")
         for week in weeks:
             day_date = _monday(day, week_start, int(week))
             begin = day_date.replace(hour=sh, minute=sm, second=0)
             end = day_date.replace(hour=eh, minute=em, second=0)
+            if end <= begin:
+                end = begin + timedelta(minutes=50)
             yield {
                 "uid": f"{item.get('id') or 'class'}-w{week}",
                 "summary": item.get("name") or item.get("ten_mon") or "Lịch học",
@@ -110,7 +127,7 @@ def iter_events(schedule: dict):
         moment = None
         if item.get("at"):
             try:
-                moment = datetime.fromisoformat(item["at"])
+                moment = datetime.fromisoformat(str(item["at"])).replace(tzinfo=None)
             except ValueError:
                 moment = None
         if moment is None and item.get("ngay"):
@@ -120,13 +137,18 @@ def iter_events(schedule: dict):
                 moment = moment.replace(hour=hour, minute=minute)
         if moment is None:
             continue
+        finish = moment + timedelta(minutes=90)
+        if item.get("end"):
+            hour, minute = _clock(item["end"], finish.strftime("%H:%M"))
+            until = moment.replace(hour=hour, minute=minute)
+            finish = until if until > moment else finish
         yield {
             "uid": str(item.get("id") or "exam"),
             "summary": ("Thi " + (item.get("name") or item.get("ten_mon") or "")).strip(),
             "location": item.get("room") or item.get("phong") or "",
             "description": item.get("hinh_thuc") or "",
             "start": moment,
-            "end": moment + timedelta(minutes=90),
+            "end": finish,
             "alarms": ["-P1D", "-PT1H"],
         }
 

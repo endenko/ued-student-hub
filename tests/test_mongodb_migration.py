@@ -15,6 +15,7 @@ import pymongo
 import app as app_mod
 import calendar_feed
 import db
+import hub_core
 
 
 class MongoMigrationTests(unittest.TestCase):
@@ -50,6 +51,7 @@ class MongoMigrationTests(unittest.TestCase):
                 self.assertEqual(db.db_status()["backend"], "mongodb_atlas")
         finally:
             db.reset_connection()
+            hub_core._indexed.clear()  # kho mới thì phải tạo lại chỉ mục duy nhất
             db.connect_mongo()
             db.init_db()
             db.seed_from_csv()

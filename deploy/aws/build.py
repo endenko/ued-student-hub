@@ -44,13 +44,15 @@ mongo = get_mongo_db
 common = {n + ".py": src(n + ".py") for n in ("utils","regulations","schedule_ocr","ocr_summary")}
 common["db.py"] = database
 web = dict(common)
-for name in ("advising","solver","api_v2","calendar_feed","newsfeed","export_xlsx","roadmap","ke_hoach"):
+for name in ("advising","solver","api_v2","calendar_feed","newsfeed","export_xlsx","roadmap","ke_hoach","hub"):
     web[name + ".py"] = src(name + ".py")
 web["data/ke_hoach_dao_tao.json"] = src("data/ke_hoach_dao_tao.json")
+for name in ("templates/xac-nhan.html","static/data/faq.json","static/data/procedures.json"):
+    web[name] = src(name)
 web["app.py"] = (
     section("import os\n", "@app.route('/')").replace("import ocr_queue\n","").replace("from ocr import engines\n","")
     + src("deploy/aws/routes.py") + "\n"
-    + section("@app.route('/api/stats')","def _run_ocr_file")
+    + section("@app.route('/api/stats')","OCR_FAILED = ")
     + section("@app.errorhandler(RateLimitExceeded)", "def _save_upload")
     + section("@app.route('/api/ocr/timetable'", "@app.route('/legacy')")
     + section("@app.route('/api/process_ocr'", "@app.route('/api/scan_detail_score'")
@@ -68,11 +70,10 @@ for f in ["ocr/engines.py","ocr/prepare.py"]:
     worker[f] = src(f)
 worker["ocr/pipeline.py"] = '''
 import os, re, db, regulations, schedule_ocr, ocr_summary
-os.environ.setdefault("RAPID_LIMIT_SIDE","1440")
 from ocr import engines
 from utils import no_accent_vietnamese, normalize
 from rapidfuzz import fuzz, process
-''' + section("def _x_overlap", "@app.route('/')") + section("def _run_ocr_file","ocr_queue.queue.set_runner").replace(
+''' + section("def _x_overlap", "@app.route('/')") + section("OCR_FAILED = ","ocr_queue.queue.set_runner").replace(
     "        norm_mode = (mode",'''        if mode == "detail":
             text = " ".join(w["text"] for w in engines.computer_words(path))
             scores = {}

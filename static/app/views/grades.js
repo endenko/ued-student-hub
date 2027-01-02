@@ -1,19 +1,15 @@
 /**
- * UED Calculate Grade Dashboard & Multi-Semester GPA/CPA Manager (Bảng điểm)
- * Matches Screenshot 3: Semi-circle SVG CPA Gauge, GPA vs CPA charts,
- * mandatory multi-semester scope selector (credit-weighted, NEVER averaging GPAs!),
- * editable Grade Table & retake management.
+ * Bảng điểm: điểm tích lũy, danh sách môn theo học kỳ, lỗi cần sửa, môn nên cải thiện.
+ * Toàn bộ tính trên máy, không gửi điểm đi đâu.
  */
-import { deleteItem, ensureSemesterExists, getAll, getCurrentSemester, getProfile, putItem, uid } from '../db.js';
-import {
-    bandsForRule, calculateAcademicStats, formatVnNumber, letterFromScore10,
-    requiredGpaForTarget, ruleForCohort,
-} from '../calc-engine.js';
+import { bulkPut, deleteItem, getAll, getCurrentSemester, getProfile } from '../db.js';
+import { calculateAcademicStats, formatVnNumber, requiredGpaForTarget, termOrder } from '../calc-engine.js';
 import { exportGradesExcel } from '../backup.js';
-import {
-    attachCourseAutocomplete, closeModal, confirmDialog, esc, icon,
-    openModal, renderIcons, semesterFullLabel, semesterShortLabel, toast,
-} from '../ui.js';
+import { checkGrades, improveOptions, markOf, optionsOf, scholarship } from '../hub/grade-insights.js';
+import { fold } from '../hub/knowledge.js';
+import { warningHistory } from '../hub/risk-engine.js';
+import { closeModal, confirmDialog, esc, icon, loadChart, openModal, renderIcons, semesterFullLabel, semesterShortLabel, toast } from '../ui.js';
+import { openCourseForm, openImport } from './grade-forms.js';
 
 let gpaTrendChart = null;
 let letterDistChart = null;
@@ -51,463 +47,165 @@ function buildCpaGaugeSvg(cpa) {
     `;
 }
 
-export async function renderGrades(container, navigate, params = {}) {
-    const profile = await getProfile();
-    const curSem = await getCurrentSemester();
-    const state = {
-        scopeMode: 'all', // current | single | completed | custom | all
-        selectedSemesterIds: new Set(),
-        singleSemesterId: curSem?.semesterId || '',
-        search: '',
-    };
+const FILTERS = [['', 'Tất cả'], ['studying', 'Đang học'], ['fail', 'Chưa đạt'], ['low', 'Dưới B'], ['retake', 'Học lại']];
+const vn = (v, d = 1) => (v === null || v === undefined || v === '' ? '' : formatVnNumber(v, d));
+const tone = (p) => (p === null ? 'none' : p >= 3.5 ? 'high' : p >= 2.5 ? 'mid' : p >= 1 ? 'low' : 'fail');
 
-    function openCourseModal(semesters, existing = null) {
-        const rule = ruleForCohort(profile?.cohort);
-        const bands = bandsForRule(rule);
-        const item = existing || {
-            semesterId: state.singleSemesterId || curSem?.semesterId || semesters[0]?.semesterId || '',
-            courseCode: '',
-            courseName: '',
-            credits: 3,
-            score10: '',
-            letterGrade: '',
-            simGrade: '',
-            courseStatus: 'completed',
-            attemptNumber: 1,
-            passOnly: false,
-        };
-        openModal({
-            title: existing ? 'Chỉnh sửa học phần & điểm' : 'Thêm học phần / điểm số',
-            html: `
-                <form id="gradeForm" class="stack">
-                    <div class="form-grid">
-                        <div class="field" style="grid-column:1/-1;"><label>Tên học phần *</label><input class="input" id="gfName" required value="${esc(item.courseName)}" placeholder="Gõ để tìm học phần UED..." /></div>
-                        <div class="field"><label>Mã học phần</label><input class="input tabular" id="gfCode" value="${esc(item.courseCode || '')}" /></div>
-                        <div class="field"><label>Số tín chỉ *</label><input class="input tabular" type="number" id="gfCr" min="1" max="15" required value="${esc(item.credits ?? 3)}" /></div>
-                        <div class="field"><label>Học kỳ</label>
-                            <select class="select" id="gfSem">
-                                ${semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === item.semesterId ? 'selected' : ''}>${esc(semesterFullLabel(s))}</option>`).join('')}
-                            </select>
-                        </div>
-                        <div class="field"><label>Lần học</label><input class="input tabular" type="number" id="gfAttempt" min="1" max="6" value="${esc(item.attemptNumber || 1)}" /></div>
-                        <div class="field"><label>Điểm hệ 10</label><input class="input tabular" type="number" step="0.1" min="0" max="10" id="gfS10" value="${esc(item.score10 ?? '')}" placeholder="Để trống nếu đang học" /></div>
-                        <div class="field"><label>Điểm chữ</label>
-                            <select class="select" id="gfLetter">
-                                <option value="">— Chưa có —</option>
-                                ${bands.map(([l]) => `<option value="${l}" ${item.letterGrade === l ? 'selected' : ''}>${l}</option>`).join('')}
-                                <option value="P" ${item.letterGrade === 'P' ? 'selected' : ''}>P (Đạt không tính GPA)</option>
-                            </select>
-                        </div>
-                        <div class="field"><label>Trạng thái</label>
-                            <select class="select" id="gfStatus">
-                                <option value="completed" ${item.courseStatus === 'completed' ? 'selected' : ''}>Đã hoàn thành</option>
-                                <option value="in_progress" ${item.courseStatus === 'in_progress' ? 'selected' : ''}>Đang học</option>
-                                <option value="failed" ${item.courseStatus === 'failed' ? 'selected' : ''}>Chưa đạt / Học lại</option>
-                                <option value="improved" ${item.courseStatus === 'improved' ? 'selected' : ''}>Học cải thiện</option>
-                            </select>
-                        </div>
-                        <div class="field"><label>Điểm giả lập (tùy chọn)</label>
-                            <select class="select" id="gfSim">
-                                <option value="">— Không —</option>
-                                ${bands.map(([l]) => `<option value="${l}" ${item.simGrade === l ? 'selected' : ''}>${l}</option>`).join('')}
-                            </select>
-                        </div>
-                    </div>
-                    <label class="row small" style="cursor:pointer;">
-                        <input type="checkbox" id="gfPassOnly" ${item.passOnly ? 'checked' : ''} />
-                        Học phần điều kiện (GDTC / GDQP — không tính vào mẫu số GPA/CPA)
-                    </label>
-                    <div class="row-between">
-                        ${existing ? `<button type="button" class="btn btn-danger btn-sm" id="btnDelGr">${icon('trash-2')} Xóa</button>` : '<span></span>'}
-                        <div class="row">
-                            <button type="button" class="btn btn-outline" data-modal-close>Hủy</button>
-                            <button type="submit" class="btn btn-primary">${icon('save')} Lưu</button>
-                        </div>
-                    </div>
-                </form>
-            `,
-            onMount: (root) => {
-                attachCourseAutocomplete(root.querySelector('#gfName'), (picked) => {
-                    root.querySelector('#gfName').value = picked.ten_mon;
-                    root.querySelector('#gfCode').value = picked.ma_hp || '';
-                    if (picked.tin_chi) root.querySelector('#gfCr').value = picked.tin_chi;
-                });
-                root.querySelector('#gfS10').addEventListener('input', (e) => {
-                    const v = e.target.value;
-                    if (v !== '' && !Number.isNaN(Number(v))) {
-                        const conv = letterFromScore10(Number(v), rule);
-                        if (conv.letter) {
-                            root.querySelector('#gfLetter').value = conv.letter;
-                            root.querySelector('#gfStatus').value = conv.letter === 'F' ? 'failed' : 'completed';
-                        }
-                    }
-                });
-                const del = root.querySelector('#btnDelGr');
-                if (del) {
-                    del.onclick = async () => {
-                        const ok = await confirmDialog('Xóa học phần', `Xóa "${item.courseName}" khỏi bảng điểm?`, 'Xóa', true);
-                        if (!ok) return;
-                        await deleteItem('student_courses', item.recordId);
-                        closeModal();
-                        toast('Đã xóa học phần', 'success');
-                        paint();
-                    };
-                }
-                root.querySelector('#gradeForm').onsubmit = async (ev) => {
-                    ev.preventDefault();
-                    const semId = root.querySelector('#gfSem').value;
-                    const sem = semesters.find((s) => s.semesterId === semId) || await ensureSemesterExists('2026-2027', '1');
-                    const s10Raw = root.querySelector('#gfS10').value;
-                    const s10 = s10Raw === '' ? null : Number(s10Raw);
-                    const letter = root.querySelector('#gfLetter').value;
-                    const conv = s10 !== null ? letterFromScore10(s10, rule) : { points: null };
-                    await putItem('student_courses', {
-                        ...item,
-                        recordId: existing ? existing.recordId : uid('sc'),
-                        semesterId: sem.semesterId,
-                        academicYear: sem.academicYear,
-                        semesterType: sem.semesterType,
-                        courseCode: root.querySelector('#gfCode').value.trim(),
-                        courseName: root.querySelector('#gfName').value.trim(),
-                        credits: Number(root.querySelector('#gfCr').value) || 3,
-                        attemptNumber: Number(root.querySelector('#gfAttempt').value) || 1,
-                        score10: s10,
-                        letterGrade: letter,
-                        gradePoint: conv.points,
-                        simGrade: root.querySelector('#gfSim').value,
-                        courseStatus: root.querySelector('#gfStatus').value,
-                        passOnly: root.querySelector('#gfPassOnly').checked,
-                        source: existing?.source || 'manual',
-                    });
-                    closeModal();
-                    toast(existing ? 'Đã cập nhật điểm' : 'Đã thêm học phần', 'success');
-                    paint();
-                };
-            },
-        });
-    }
+export async function renderGrades(root, navigate, params = {}) {
+    const state = { scope: 'all', picked: new Set(), search: '', filter: '', undo: null };
 
     async function paint() {
-        const [semesters, courses, prof] = await Promise.all([
-            getAll('semesters'),
-            getAll('student_courses'),
-            getProfile(),
-        ]);
-        const sortedSems = semesters.sort((a, b) => a.semesterId.localeCompare(b.semesterId));
-        if (!state.singleSemesterId && sortedSems.length) {
-            state.singleSemesterId = (sortedSems.find((s) => s.isCurrent) || sortedSems[sortedSems.length - 1]).semesterId;
-        }
+        const [semesters, courses, profile, current] = await Promise.all([getAll('semesters'), getAll('student_courses'), getProfile(), getCurrentSemester()]);
+        const options = optionsOf(profile);
+        const terms = [...new Map([...semesters, ...courses.map((c) => ({ semesterId: c.semesterId, academicYear: c.academicYear, semesterType: c.semesterType }))].filter((s) => s.semesterId).map((s) => [s.semesterId, s])).values()]
+            .filter((s) => s.isCurrent || courses.some((c) => c.semesterId === s.semesterId)).sort((a, b) => termOrder(b.semesterId, b) - termOrder(a.semesterId, a));
+        if (state.scope !== 'all' && state.scope !== 'custom' && !terms.some((s) => s.semesterId === state.scope)) state.scope = 'all';
+        const inScope = (c) => state.scope === 'all' || (state.scope === 'custom' ? state.picked.has(c.semesterId) : c.semesterId === state.scope);
+        const one = terms.find((s) => s.semesterId === state.scope);
+        const all = calculateAcademicStats(courses, options);
+        const scoped = calculateAcademicStats(courses.filter(inScope), options);
+        const scopeTitle = one ? `Điểm trung bình ${semesterFullLabel(one).toLowerCase()}` : state.scope === 'custom' ? `Điểm trung bình ${state.picked.size} học kỳ đã chọn` : 'Điểm tích lũy toàn khóa';
+        // Lấy điểm học kỳ (có tính môn F) khi xem một kỳ, điểm tích lũy khi xem nhiều kỳ.
+        const snap = profile?.summarySnapshot;
+        const fromPhoto = state.scope === 'all' && scoped.cpa === null && snap?.cpa_4 != null;
+        const hero = {
+            cpa: fromPhoto ? snap.cpa_4 : one ? scoped.semesters[0]?.gpa ?? null : scoped.cpa,
+            credits: fromPhoto ? snap.accumulated_credits ?? 0 : scoped.accumulatedCredits,
+        };
+        const issues = checkGrades(courses, options, current);
+        const { list: improve } = improveOptions(courses, options, 'A');
+        const history = warningHistory(courses, options);
+        const lastMain = [...history.semesters].reverse().find((s) => s.isMain && !s.pending && s.gpa !== null);
+        const money = scholarship(all);
+        const mains = all.semesters.filter((s) => s.gpa !== null);
+        const [prev, last] = [mains[mains.length - 2], mains[mains.length - 1]];
+        const delta = prev && last ? Math.round((last.gpa - prev.gpa) * 100) / 100 : null;
+        const studying = courses.filter((c) => c.courseStatus === 'in_progress' && !markOf(c, all.rule).letter).reduce((a, c) => a + (Number(c.credits) || 0), 0);
+        const nextReq = all.cpa !== null && all.nextTier && studying > 0 ? requiredGpaForTarget(all.cpaExact, all.creditsInGpa, studying, all.nextTier.target, all.rule) : null;
+        const pct = Math.min(100, Math.round((hero.credits / all.programCredits) * 100));
 
-        // Determine scoped courses based on mandatory semester selection
-        let scopedCourses = courses;
-        let scopeTitle = 'CPA toàn bộ lịch sử học tập';
-        if (state.scopeMode === 'current') {
-            const cur = sortedSems.find((s) => s.isCurrent) || sortedSems[sortedSems.length - 1];
-            scopedCourses = cur ? courses.filter((c) => c.semesterId === cur.semesterId) : [];
-            scopeTitle = cur ? `GPA ${semesterFullLabel(cur)}` : 'GPA học kỳ hiện tại';
-        } else if (state.scopeMode === 'single') {
-            const target = sortedSems.find((s) => s.semesterId === state.singleSemesterId);
-            scopedCourses = courses.filter((c) => c.semesterId === state.singleSemesterId);
-            scopeTitle = target ? `GPA ${semesterFullLabel(target)}` : 'GPA học kỳ chọn';
-        } else if (state.scopeMode === 'completed') {
-            scopedCourses = courses.filter((c) => c.courseStatus !== 'in_progress');
-            scopeTitle = 'CPA tất cả học kỳ đã hoàn thành';
-        } else if (state.scopeMode === 'custom') {
-            scopedCourses = state.selectedSemesterIds.size
-                ? courses.filter((c) => state.selectedSemesterIds.has(c.semesterId))
-                : [];
-            scopeTitle = `CPA phạm vi tùy chọn (${state.selectedSemesterIds.size} học kỳ)`;
-        }
-
-        const overallStats = calculateAcademicStats(courses, {
-            cohort: prof?.cohort,
-            programCredits: prof?.programCredits || 130,
-            disciplineCanhCao: prof?.disciplineCanhCao,
-        });
-        const scopedStats = calculateAcademicStats(scopedCourses, {
-            cohort: prof?.cohort,
-            programCredits: prof?.programCredits || 130,
-            disciplineCanhCao: prof?.disciplineCanhCao,
-        });
-
-        const summarySnap = prof?.summarySnapshot;
-        const heroCpa = scopedStats.cpa !== null ? scopedStats.cpa : (state.scopeMode === 'all' ? summarySnap?.cpa_4 ?? null : null);
-        const heroCredits = scopedStats.accumulatedCredits > 0 ? scopedStats.accumulatedCredits : (state.scopeMode === 'all' ? summarySnap?.accumulated_credits ?? 0 : 0);
-        const isSummaryOnly = scopedStats.cpa === null && state.scopeMode === 'all' && summarySnap?.cpa_4 != null;
-        const progressPct = Math.min(100, Math.round((heroCredits / (overallStats.programCredits || 130)) * 100));
-
-        // Calculate needed GPA for current semester dashed bar in chart
-        const inProgCredits = courses.filter((c) => c.courseStatus === 'in_progress').reduce((acc, c) => acc + (Number(c.credits) || 0), 0);
-        const nextReq = (overallStats.cpa !== null && overallStats.nextTier && inProgCredits > 0)
-            ? requiredGpaForTarget(overallStats.cpa, overallStats.creditsInGpa, inProgCredits, overallStats.nextTier.target)
-            : null;
-
-        const filteredTable = scopedCourses.filter((c) => {
-            if (!state.search) return true;
-            const q = state.search.toLowerCase();
-            return (c.courseName || '').toLowerCase().includes(q) || (c.courseCode || '').toLowerCase().includes(q);
-        });
-
-        container.innerHTML = `
-            <!-- Hero CPA Gauge Card (Screenshot 3) -->
+        root.innerHTML = `
             <section class="hero-blue">
-                <div class="hero-top-row">
-                    <div>
-                        <div class="hero-meta">${esc(scopeTitle)} ${isSummaryOnly ? '· Nguồn: ảnh chụp tóm tắt' : ''}</div>
-                        <h1 class="hero-title">Bảng điểm</h1>
-                    </div>
-                    <div class="row">
-                        <button class="hero-pill-btn" id="btnOcrTr">${icon('camera')} OCR bảng điểm</button>
-                        <button class="hero-pill-btn" id="btnOcrCpa">${icon('award')} OCR CPA</button>
-                        <button class="hero-pill-btn" id="btnQrGrades">${icon('qr-code')} Mã QR</button>
-                    </div>
-                </div>
-                <div class="cpa-gauge-wrap" style="margin-top:14px;">
-                    ${buildCpaGaugeSvg(heroCpa)}
+                <div class="hero-top-row"><div><div class="hero-meta">${esc(scopeTitle)}${fromPhoto ? ', lấy từ ảnh chụp tóm tắt' : ''}</div><h1 class="hero-title">Bảng điểm</h1></div>
+                    <div class="row"><button class="hero-pill-btn" id="btnAddGrades">${icon('plus')} Nhập điểm</button><button class="hero-pill-btn" id="btnQrGrades">${icon('qr-code')} Mã QR</button></div></div>
+                <div class="cpa-gauge-wrap" style="margin-top:14px;">${buildCpaGaugeSvg(hero.cpa)}
                     <div class="stack" style="gap:6px;flex:1;min-width:190px;">
-                        <div><span class="badge badge-yellow">${esc(scopedStats.classification || summarySnap?.classification || 'Chưa xếp loại')}</span></div>
-                        <div class="fw-700" style="font-size:15px;">
-                            ${scopedStats.nextTier ? `Còn ${formatVnNumber(scopedStats.nextTier.gap)} tới ${esc(scopedStats.nextTier.label)}` : (heroCpa >= 3.6 ? 'Đang ở mức Xuất sắc!' : 'Nhập bảng điểm để phân tích')}
-                        </div>
-                        <div class="small" style="opacity:0.9;">Dự kiến tốt nghiệp: <strong>${esc(overallStats.finalGraduationRank || '—')}</strong>${overallStats.downgraded ? ' (đã xét hạ bậc >5% học lại)' : ''}</div>
-                        <div class="progress-track on-blue" style="margin-top:4px;"><div class="progress-fill yellow" style="width:${progressPct}%;"></div></div>
-                        <div class="xs tabular" style="opacity:0.9;">${heroCredits} / ${overallStats.programCredits} tín chỉ tích lũy · ${overallStats.retakeCreditsSecond} TC học lại</div>
-                    </div>
-                </div>
+                        <div><span class="badge badge-yellow">${esc((one ? null : scoped.classification) || (fromPhoto && snap.classification) || (hero.cpa === null ? 'Chưa có điểm' : 'Học kỳ này'))}</span></div>
+                        ${one ? '' : `<div class="fw-700" style="font-size:15px;">${scoped.nextTier ? `Còn ${formatVnNumber(scoped.nextTier.gap)} tới ${esc(scoped.nextTier.label)}` : hero.cpa >= 3.6 ? 'Đang ở mức Xuất sắc' : 'Nhập bảng điểm để phân tích'}</div>`}
+                        ${all.cpa === null ? '' : `<div class="small" style="opacity:0.9;">Hạng tốt nghiệp nếu giữ mức này: <strong>${esc(all.finalGraduationRank)}</strong>${all.downgraded ? ', đã hạ một mức' : ''}</div>`}
+                        <div class="progress-track on-blue" style="margin-top:4px;"><div class="progress-fill yellow" style="width:${pct}%;"></div></div>
+                        <div class="xs tabular" style="opacity:0.9;">${one ? `${hero.credits} tín chỉ đạt trong kỳ` : `${hero.credits} / ${all.programCredits} tín chỉ tích lũy`}${all.debtCredits ? `, đang nợ ${all.debtCredits}` : ''}</div>
+                    </div></div>
             </section>
-
-            <!-- Active Regulation Transparency Banner -->
-            <div class="card small" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                <div>
-                    <strong>Quy chế đang áp dụng:</strong> ${esc(overallStats.ruleLabel)}
-                    <div class="xs muted">GPA = điểm trung bình 1 học kỳ · CPA = trung bình có trọng số tín chỉ của các học phần hợp lệ (không lấy trung bình cộng GPA các kỳ).</div>
-                </div>
-                <button class="btn btn-soft btn-sm" id="btnOpenSim">${icon('calculator')} Tính điểm dự kiến</button>
-            </div>
-
-            <!-- Mandatory Multi-Semester Scope Selector -->
-            <section class="card" style="margin-bottom:16px;">
-                <div class="row-between" style="margin-bottom:10px;">
-                    <div class="fw-800">Phạm vi tính điểm (GPA / CPA)</div>
-                    <button class="btn btn-outline btn-sm" id="btnManageSem">${icon('layers')} Quản lý học kỳ</button>
-                </div>
-                <div class="segmented" style="margin-bottom:10px;">
-                    <button class="seg-btn ${state.scopeMode === 'current' ? 'active' : ''}" data-scope="current">Kỳ hiện tại (GPA)</button>
-                    <button class="seg-btn ${state.scopeMode === 'single' ? 'active' : ''}" data-scope="single">Chọn 1 kỳ (GPA)</button>
-                    <button class="seg-btn ${state.scopeMode === 'completed' ? 'active' : ''}" data-scope="completed">Các kỳ đã xong (CPA)</button>
-                    <button class="seg-btn ${state.scopeMode === 'custom' ? 'active' : ''}" data-scope="custom">Chọn nhiều kỳ (CPA)</button>
-                    <button class="seg-btn ${state.scopeMode === 'all' ? 'active' : ''}" data-scope="all">Toàn bộ lịch sử</button>
-                </div>
-                ${state.scopeMode === 'single' ? `
-                    <select class="select" id="selSingleSem" style="max-width:300px;">
-                        ${sortedSems.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.singleSemesterId ? 'selected' : ''}>${esc(semesterFullLabel(s))}</option>`).join('')}
-                    </select>
-                ` : ''}
-                ${state.scopeMode === 'custom' ? `
-                    <div class="row" style="gap:8px;">
-                        ${sortedSems.map((s) => `
-                            <button class="chip ${state.selectedSemesterIds.has(s.semesterId) ? 'active' : ''}" data-pick-sem="${esc(s.semesterId)}">${esc(semesterShortLabel(s))}</button>
-                        `).join('')}
-                    </div>
-                    <div class="xs muted" style="margin-top:8px;">Kết quả CPA phạm vi tùy chọn (tính theo trọng số tín chỉ): <strong class="tabular" style="color:var(--blue);">${scopedStats.cpa !== null ? formatVnNumber(scopedStats.cpa) : '—'}</strong> trên <strong>${scopedStats.creditsInGpa}</strong> TC</div>
-                ` : ''}
-            </section>
-
-            <!-- GPA Analytics Strip -->
-            ${overallStats.semesters.length ? (() => {
-                const sems = overallStats.semesters;
-                const curS = sems[sems.length - 1];
-                const prevS = sems.length >= 2 ? sems[sems.length - 2] : null;
-                const delta = (curS && prevS && curS.gpa !== null && prevS.gpa !== null) ? Math.round((curS.gpa - prevS.gpa) * 100) / 100 : null;
-                return `
-                    <section class="grid grid-4" style="margin-bottom:16px;">
-                        <div class="kpi-card">
-                            <div class="kpi-label">GPA kỳ gần nhất</div>
-                            <div class="kpi-val tabular" style="color:var(--blue);">${curS?.gpa !== null ? formatVnNumber(curS.gpa) : '—'}</div>
-                            <div class="kpi-sub">${esc(curS?.academicYear || '')} HK${esc(curS?.semesterType || '')}</div>
-                        </div>
-                        <div class="kpi-card">
-                            <div class="kpi-label">GPA kỳ trước</div>
-                            <div class="kpi-val tabular">${prevS?.gpa !== null && prevS ? formatVnNumber(prevS.gpa) : '—'}</div>
-                            <div class="kpi-sub">${prevS ? `${esc(prevS.academicYear)} HK${esc(prevS.semesterType)}` : 'Chưa đủ dữ liệu'}</div>
-                        </div>
-                        <div class="kpi-card">
-                            <div class="kpi-label">Xu hướng GPA</div>
-                            <div class="kpi-val tabular" style="color:${delta === null ? 'var(--text)' : (delta >= 0 ? 'var(--green)' : 'var(--red)')};">${delta === null ? '—' : `${delta >= 0 ? '▲ +' : '▼ '}${formatVnNumber(delta)}`}</div>
-                            <div class="kpi-sub">So với học kỳ trước</div>
-                        </div>
-                        <div class="kpi-card">
-                            <div class="kpi-label">Môn học lại / cải thiện</div>
-                            <div class="kpi-val tabular" style="color:${overallStats.retakeCourseCount ? 'var(--orange)' : 'var(--text)'};">${overallStats.retakeCourseCount}</div>
-                            <div class="kpi-sub">${overallStats.retakeCreditsSecond} / ${overallStats.fivePercentLimit} TC (ngưỡng 5%)</div>
-                        </div>
-                    </section>
-                `;
-            })() : ''}
-
-            <!-- Charts Row (Screenshot 3) -->
-            ${overallStats.semesters.length ? `
-                <section class="grid grid-2" style="margin-bottom:16px;">
-                    <div class="card">
-                        <div class="card-title"><span>GPA từng kỳ</span><span class="xs muted">Cột: GPA · Đường: CPA</span></div>
-                        <div style="height:230px;position:relative;"><canvas id="gpaTrendCanvas"></canvas></div>
-                        ${nextReq && nextReq.feasible ? `<div class="xs muted" style="margin-top:8px;">Cột nét đứt: GPA kỳ này cần đạt (<strong>≥ ${formatVnNumber(nextReq.required)}</strong>) để lên <strong>${esc(overallStats.nextTier.label)}</strong>.</div>` : ''}
-                    </div>
-                    <div class="card">
-                        <div class="card-title"><span>Phân bổ điểm chữ theo tín chỉ</span></div>
-                        <div style="height:230px;position:relative;"><canvas id="letterDistCanvas"></canvas></div>
-                    </div>
+            ${state.undo ? `<div class="ok-strip" style="margin-bottom:14px;justify-content:space-between;"><span>Đã ghi ${state.undo.n} môn vào bảng điểm.</span><button class="btn btn-sm btn-outline" id="btnUndo">Hoàn tác</button></div>` : ''}
+            ${issues.length ? `<section class="card gr-check" style="margin-bottom:14px;"><div class="card-title"><span>${issues.length} chỗ nên kiểm tra lại</span></div>
+                ${issues.map((it, i) => `<div class="gr-issue ${it.level}"><div><strong>${esc(it.title)}</strong><p class="small muted">${esc(it.detail)}</p></div>
+                    <button class="btn btn-sm ${it.fix ? 'btn-soft' : 'btn-outline'}" data-fix="${i}">${esc(it.fix?.label || 'Xem môn')}</button></div>`).join('')}</section>` : ''}
+            <div class="gr-cols"><div class="stack">
+                <section class="card">
+                    <div class="gr-tools"><select class="select" id="scope" aria-label="Phạm vi tính điểm"><option value="all">Toàn khóa</option>${terms.map((s) => `<option value="${esc(s.semesterId)}" ${state.scope === s.semesterId ? 'selected' : ''}>${esc(semesterFullLabel(s))}</option>`).join('')}<option value="custom" ${state.scope === 'custom' ? 'selected' : ''}>Chọn nhiều kỳ</option></select>
+                        <input class="input" id="gradeSearch" placeholder="Tìm môn học" aria-label="Tìm môn học" value="${esc(state.search)}"></div>
+                    ${state.scope === 'custom' ? `<div class="row" style="gap:8px;margin-top:10px;">${terms.map((s) => `<button class="chip ${state.picked.has(s.semesterId) ? 'active' : ''}" data-pick-sem="${esc(s.semesterId)}">${esc(semesterShortLabel(s))}</button>`).join('')}</div>` : ''}
+                    <div class="row gr-filters">${FILTERS.map(([k, l]) => `<button class="chip ${state.filter === k ? 'active' : ''}" data-filter="${k}">${l}</button>`).join('')}</div>
+                    <div id="gradeList"></div>
+                    ${courses.length ? `<div class="row-between" style="margin-top:14px;"><button class="btn btn-outline btn-sm" id="btnManageSem">${icon('layers')} Quản lý học kỳ</button><button class="btn btn-outline btn-sm" id="btnExportXlsx">${icon('download')} Xuất Excel</button></div>` : ''}
                 </section>
-            ` : ''}
+                ${all.semesters.length ? `<section class="grid grid-2">
+                    <div class="card"><div class="card-title"><span>Điểm từng học kỳ</span></div><div style="height:230px;position:relative;"><canvas id="gpaTrendCanvas" role="img" aria-label="Biểu đồ điểm trung bình từng học kỳ"></canvas></div>
+                        ${nextReq?.feasible ? `<div class="xs muted" style="margin-top:8px;">Cột nhạt: điểm học kỳ này cần đạt, từ <strong>${formatVnNumber(nextReq.required)}</strong>, để lên ${esc(all.nextTier.label)}.</div>` : ''}</div>
+                    <div class="card"><div class="card-title"><span>Số tín chỉ theo điểm chữ</span></div><div style="height:230px;position:relative;"><canvas id="letterDistCanvas" role="img" aria-label="Biểu đồ số tín chỉ theo điểm chữ"></canvas></div></div></section>` : ''}
+            </div>
+            <aside class="stack">
+                ${last ? `<section class="card gr-facts">
+                    <div><span>Kỳ gần nhất có điểm</span><b class="tabular">${formatVnNumber(last.gpa)}</b><small>${esc(semesterShortLabel(last))}${last.pendingCredits ? `, còn ${vn(last.pendingCredits, 0)} tín chỉ chưa có điểm` : ''}</small></div>
+                    <div><span>So với kỳ trước</span><b class="tabular" style="color:${delta === null ? 'inherit' : delta < 0 ? 'var(--red)' : 'var(--green)'};">${delta === null ? 'Chưa có' : `${delta >= 0 ? '+' : ''}${formatVnNumber(delta)}`}</b><small>${prev ? esc(semesterShortLabel(prev)) : 'cần hai học kỳ'}</small></div>
+                    <div><span>Tín chỉ học lại</span><b class="tabular" style="color:${all.retakeCreditsSecond > all.programCredits * 0.05 ? 'var(--red)' : 'inherit'};">${all.retakeCreditsSecond}</b><small>quá ${vn(all.fivePercentLimit)} là bị hạ bằng Giỏi, Xuất sắc</small></div></section>` : ''}
+                ${improve.length ? `<section class="card"><div class="card-title"><span>Học lại môn nào thì lợi nhất</span></div>
+                    ${improve.slice(0, 4).map((o) => `<div class="gr-up"><span><b>${esc(o.course.courseName)}</b><small>${esc(o.letter)}, ${o.course.credits} tín chỉ${o.studying ? ', đang học lại' : o.debt ? ', bắt buộc học lại' : ''}</small></span><span class="tabular ${o.gain > 0 ? 'up' : ''}">${o.gain >= 0.005 ? `+${formatVnNumber(o.gain)}` : o.debt ? 'trả nợ' : '+0,00'}</span></div>`).join('')}
+                    <p class="xs muted" style="margin:10px 0;">Mức tăng điểm tích lũy nếu đạt A.</p>
+                    <button class="btn btn-soft btn-sm" id="btnImprove">${icon('trending-up')} Chọn môn và tính thử</button></section>` : ''}
+                ${all.cpa === null ? '' : `<section class="card"><div class="card-title"><span>Muốn lên hạng?</span></div><p class="small muted" style="margin:0 0 10px;">Tính điểm cần giữ ở các môn còn lại để ra trường loại Khá, Giỏi hoặc Xuất sắc.</p>
+                    <div class="row"><button class="btn btn-soft btn-sm" id="btnOpenSim">${icon('calculator')} Lập mục tiêu</button>${studying ? `<button class="btn btn-outline btn-sm" id="btnTargets">${icon('target')} Điểm thi cần đạt</button>` : ''}</div></section>`}
+                ${lastMain ? `<section class="card"><div class="card-title"><span>Cảnh báo và học bổng</span></div>
+                    <div class="${lastMain.warning ? 'error-strip' : 'ok-strip'}">${icon(lastMain.warning ? 'triangle-alert' : 'circle-check')}<span>${lastMain.warning ? `${esc(semesterShortLabel(lastMain))} thuộc diện cảnh báo: ${esc(lastMain.reasons.join('. '))}.` : `${esc(semesterShortLabel(lastMain))} không thuộc diện cảnh báo học tập.`}</span></div>
+                    ${money ? `<p class="small" style="margin:12px 0 0;">${money.tier ? `Điểm học kỳ ${formatVnNumber(money.semester.gpa)} đạt mức học bổng <strong>${money.tier}</strong> về học tập, cần rèn luyện loại ${money.conduct}.${money.failed ? ' Kỳ này có môn chưa đạt, nhiều trường không xét khi có môn F, hãy đọc thông báo của Trường.' : ''}` : `Điểm học kỳ cần thêm ${formatVnNumber(money.short)} để đạt mức Khá, mức thấp nhất được xét học bổng khuyến khích.`}</p><p class="xs muted" style="margin:6px 0 0;">Nghị định 84/2020, Điều 8. Trường xét theo quỹ và danh sách từng kỳ.</p>` : ''}
+                    <button class="btn btn-outline btn-sm" id="btnWarn" style="margin-top:12px;">Xem lộ trình học vụ</button></section>` : ''}
+                <p class="xs muted" style="margin:0;">Đang tính theo ${esc(all.ruleLabel)}. Điểm học kỳ tính cả môn F. Điểm tích lũy lấy các môn đã đạt, theo tín chỉ. Số liệu chính thức là trên QLHT.</p>
+            </aside></div>`;
 
-            <!-- Editable Grade Table -->
-            <section class="card">
-                <div class="row-between" style="margin-bottom:12px;">
-                    <div class="fw-800">Danh sách học phần (${filteredTable.length})</div>
-                    <div class="row">
-                        <input class="input" id="gradeSearch" style="width:190px;padding:7px 10px;" placeholder="Tìm môn học..." value="${esc(state.search)}" />
-                        <button class="btn btn-outline btn-sm" id="btnExportXlsx">${icon('download')} Excel</button>
-                        <button class="btn btn-primary btn-sm" id="btnAddCourse">${icon('plus')} Thêm môn</button>
-                    </div>
-                </div>
-                ${filteredTable.length ? `
-                    <div class="table-wrap">
-                        <table class="data-table">
-                            <thead><tr><th>Mã HP</th><th>Tên học phần</th><th>TC</th><th>Điểm 10</th><th>Chữ</th><th>Hệ 4</th><th>Học kỳ</th><th>Lần</th><th>Trạng thái</th><th>Giả lập</th><th></th></tr></thead>
-                            <tbody>
-                                ${filteredTable.map((c) => {
-                                    const conv = c.score10 !== null && c.score10 !== '' ? letterFromScore10(c.score10, overallStats.rule) : { letter: c.letterGrade || '', points: c.gradePoint };
-                                    const isOfficial = overallStats.officialByRecordId.has(c.recordId);
-                                    const statusMap = {
-                                        completed: ['badge-green', 'Đạt'],
-                                        in_progress: ['badge-blue', 'Đang học'],
-                                        failed: ['badge-red', 'Trượt / Học lại'],
-                                        improved: ['badge-orange', 'Cải thiện'],
-                                    };
-                                    const [bCls, bLbl] = statusMap[c.courseStatus] || ['badge-muted', 'Chưa rõ'];
-                                    return `
-                                        <tr>
-                                            <td class="tabular xs fw-600">${esc(c.courseCode || '—')}</td>
-                                            <td class="fw-700">${esc(c.courseName)}${c.passOnly ? ' <span class="badge badge-muted">ĐK</span>' : ''}${isOfficial ? '' : (c.courseStatus !== 'in_progress' ? ' <span class="xs muted">(không tính CPA)</span>' : '')}</td>
-                                            <td class="tabular">${c.credits}</td>
-                                            <td class="tabular">${c.score10 !== null && c.score10 !== undefined && c.score10 !== '' ? formatVnNumber(c.score10, 1) : '—'}</td>
-                                            <td class="fw-800">${esc(c.letterGrade || conv.letter || '—')}</td>
-                                            <td class="tabular">${conv.points !== null && conv.points !== undefined ? formatVnNumber(conv.points, 1) : '—'}</td>
-                                            <td class="xs">${esc(c.academicYear || '')} HK${esc(c.semesterType || '1')}</td>
-                                            <td class="tabular">${c.attemptNumber || 1}</td>
-                                            <td><span class="badge ${bCls}">${bLbl}</span></td>
-                                            <td class="tabular">${esc(c.simGrade || '—')}</td>
-                                            <td><button class="btn btn-outline btn-sm btn-icon" data-edit-c="${esc(c.recordId)}" aria-label="Sửa">${icon('pencil')}</button></td>
-                                        </tr>
-                                    `;
-                                }).join('')}
-                            </tbody>
-                        </table>
-                    </div>
-                ` : `
-                    <div class="empty-state">
-                        <div class="empty-icon">${icon('graduation-cap')}</div>
-                        <h4>Chưa có điểm học phần nào trong phạm vi này</h4>
-                        <p>Chụp ảnh bảng điểm từ cổng thông tin sinh viên hoặc thêm môn học thủ công để tính GPA &amp; CPA.</p>
-                        <div class="row" style="justify-content:center;">
-                            <button class="btn btn-primary" id="empOcrG">${icon('camera')} Quét bảng điểm</button>
-                            <button class="btn btn-soft" id="empAddG">${icon('plus')} Thêm môn học</button>
-                        </div>
-                    </div>
-                `}
-            </section>
-        `;
-        renderIcons(container);
-
-        // Retake / Improvement Management Panel (grouped courses with >= 2 attempts)
-        const retakeGroups = new Map();
-        courses.forEach((c) => {
-            const k = (c.courseCode || c.courseName || '').trim().toLowerCase();
-            if (!k) return;
-            if (!retakeGroups.has(k)) retakeGroups.set(k, []);
-            retakeGroups.get(k).push(c);
-        });
-        const multiAttempt = Array.from(retakeGroups.values()).filter((arr) => arr.length >= 2);
-        if (multiAttempt.length) {
-            const rp = document.createElement('section');
-            rp.className = 'card';
-            rp.style.marginTop = '16px';
-            rp.innerHTML = `
-                <div class="card-title"><span>Quản lý học lại / cải thiện (${multiAttempt.length} môn)</span><span class="xs muted">${esc(overallStats.ruleLabel)}</span></div>
-                <div class="stack" style="gap:10px;">
-                    ${multiAttempt.map((arr) => {
-                        const sorted = [...arr].sort((a, b) => (Number(a.attemptNumber) || 1) - (Number(b.attemptNumber) || 1));
-                        return `
-                            <div style="border:1px solid var(--border);border-radius:14px;padding:10px 12px;">
-                                <div class="fw-700 small" style="margin-bottom:6px;">${esc(sorted[0].courseName)} (${sorted[0].credits} TC)</div>
-                                <div class="row" style="gap:8px;">
-                                    ${sorted.map((att) => {
-                                        const isOff = overallStats.officialByRecordId.has(att.recordId);
-                                        return `<span class="badge ${isOff ? 'badge-green' : 'badge-muted'} tabular">Lần ${att.attemptNumber || 1}: ${esc(att.letterGrade || att.score10 || '—')} ${isOff ? '· Chính thức tính CPA' : ''}</span>`;
-                                    }).join('')}
-                                </div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            `;
-            container.appendChild(rp);
+        const list = root.querySelector('#gradeList');
+        const byTerm = new Map(all.semesters.map((s) => [s.semesterId, s]));
+        const tries = new Map();
+        courses.forEach((c) => { const k = c.courseCode || c.courseName; tries.set(k, (tries.get(k) || 0) + 1); });
+        function drawList() {
+            const q = fold(state.search).trim();
+            const rows = courses.filter(inScope).filter((c) => {
+                if (q && !fold(`${c.courseName} ${c.courseCode}`).includes(q)) return false;
+                const m = markOf(c, all.rule);
+                if (state.filter === 'studying') return !m.letter;
+                if (state.filter === 'fail') return m.letter === 'F';
+                if (state.filter === 'low') return m.points !== null && m.points < 3;
+                if (state.filter === 'retake') return tries.get(c.courseCode || c.courseName) > 1;
+                return true;
+            });
+            if (!rows.length) {
+                list.innerHTML = courses.length ? '<p class="small muted" style="margin:18px 0 6px;">Không có môn nào khớp. Đổi bộ lọc hoặc phạm vi học kỳ.</p>'
+                    : `<div class="empty-state"><div class="empty-icon">${icon('graduation-cap')}</div><h4>Chưa có điểm nào</h4><p>Chép bảng điểm từ QLHT rồi dán vào, chọn tệp Excel hoặc chụp ảnh. Cả khóa chỉ mất một phút.</p><button class="btn btn-primary" id="empAddG">${icon('plus')} Nhập điểm</button></div>`;
+                list.querySelector('#empAddG')?.addEventListener('click', chooser);
+                renderIcons(list);
+                return;
+            }
+            const blocks = terms.map((s) => [s, rows.filter((c) => c.semesterId === s.semesterId)]).filter(([, r]) => r.length);
+            const loose = rows.filter((c) => !c.semesterId);
+            if (loose.length) blocks.push([null, loose]);
+            list.innerHTML = blocks.map(([s, items]) => {
+                const st = s && byTerm.get(s.semesterId);
+                return `<section class="gr-term"><header><h3>${s ? esc(semesterFullLabel(s).replace(' · ', ', ')) : 'Chưa gắn học kỳ'}</h3><span class="small muted tabular">${st?.gpa != null ? `Học kỳ <b>${formatVnNumber(st.gpa)}</b>, tích lũy <b>${formatVnNumber(st.cumulativeCpa)}</b>` : 'Chưa có điểm'}</span></header>
+                    ${items.map((c) => {
+                        const m = markOf(c, all.rule);
+                        const notes = [`${vn(c.credits, Number.isInteger(Number(c.credits)) ? 0 : 1)} tín chỉ`];
+                        if (!m.letter) notes.push('đang học');
+                        if (Number(c.attemptNumber) > 1) notes.push(`học lần ${c.attemptNumber}`);
+                        if (c.passOnly) notes.push('điều kiện'); else if (m.points !== null && !all.officialByRecordId.has(c.recordId)) notes.push('không tính vào tích lũy');
+                        return `<button class="gr-row" data-edit-c="${esc(c.recordId)}"><span class="gr-name"><b>${esc(c.courseName || c.courseCode)}</b><small>${esc(notes.join(', '))}</small></span>
+                            <span class="gr-num tabular">${vn(c.score10)}</span><span class="gr-num gr-four tabular">${m.points === null ? '' : vn(m.points)}</span><span class="gr-letter ${tone(m.points)}" ${m.letter ? '' : 'hidden'}>${esc(m.letter)}</span></button>`;
+                    }).join('')}</section>`;
+            }).join('');
+            list.querySelectorAll('[data-edit-c]').forEach((b) => { b.onclick = () => openCourseForm({ semesters, profile, existing: courses.find((c) => c.recordId === b.dataset.editC), onSaved: paint }); });
         }
-
-        // Academic Warning & Scholarship Card (via /api/advise)
-        if (courses.length) {
-            const adv = document.createElement('section');
-            adv.className = 'card';
-            adv.style.marginTop = '16px';
-            adv.innerHTML = `<div class="card-title"><span>Cảnh báo học tập &amp; Học bổng</span><button class="btn btn-sm btn-soft" id="btnLoadAdvise">Phân tích</button></div><div id="adviseBody" class="small muted">Nhấn "Phân tích" để kiểm tra điều kiện cảnh báo học vụ và học bổng theo quy chế UED.</div>`;
-            container.appendChild(adv);
-            adv.querySelector('#btnLoadAdvise').onclick = async () => {
-                const box = adv.querySelector('#adviseBody');
-                box.textContent = 'Đang phân tích theo quy chế UED...';
-                try {
-                    const res = await fetch('/api/advise', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            courses: courses.map((c) => ({
-                                ten_mon: c.courseName, ma_hp: c.courseCode, tin_chi: c.credits,
-                                diem_10: c.score10, diem_he_4: c.letterGrade,
-                                nam_hoc: c.academicYear, hoc_ky: c.semesterType, lan: c.attemptNumber,
-                            })),
-                            program_credits: prof?.programCredits || 130,
-                            rule: overallStats.rule,
-                        }),
-                    });
-                    const j = await res.json();
-                    if (!res.ok || !j.success) throw new Error(j.error || 'Không phân tích được');
-                    const warn = j.warning || {};
-                    const sch = j.scholarship || {};
-                    box.innerHTML = `
-                        <div class="stack" style="gap:8px;">
-                            <div class="${warn.warnings_count > 0 ? 'error-strip' : 'warn-strip'}">
-                                ${warn.warnings_count > 0 ? `<strong>Cảnh báo học vụ (${warn.warnings_count} kỳ):</strong> ${esc(warn.dismissal_note || warn.message || '')}` : `<strong>Tốt:</strong> Không phát hiện cảnh báo học vụ trên dữ liệu đã nhập.`}
-                            </div>
-                            ${sch.tier ? `<div class="small">Mức học bổng tham khảo (nếu đạt ĐRL tương ứng): <strong>${esc(sch.tier)}</strong></div>` : `<div class="xs muted">${esc(sch.note || 'Cần nhập thêm điểm rèn luyện để đối chiếu học bổng.')}</div>`}
-                        </div>
-                    `;
-                } catch (_e) {
-                    box.textContent = 'Không thể kết nối máy chủ phân tích (có thể đang ngoại tuyến).';
-                }
-            };
+        const addOne = () => openCourseForm({ semesters, profile, semesterId: one?.semesterId || current?.semesterId, onSaved: paint });
+        const importMany = () => openImport({ semesters, profile, courses, onSaved: (undo) => { state.undo = undo; paint(); } });
+        function chooser() {
+            const ways = [['table', 'clipboard-paste', 'Dán bảng hoặc chọn tệp Excel', 'Nhanh nhất, đọc được cả khóa'], ['photo', 'camera', 'Chụp hoặc chọn ảnh bảng điểm', 'Nhận diện môn, tín chỉ và điểm'], ['one', 'pencil', 'Nhập từng môn', 'Có ô tính từ điểm thành phần'], ['cpa', 'award', 'Chụp ảnh tóm tắt điểm tích lũy', 'Khi chưa cần điểm từng môn']];
+            openModal({
+                title: 'Nhập điểm bằng cách nào?', html: `<div class="stack" style="gap:8px;">${ways.map(([k, ic, t, d]) => `<button class="gr-way" data-way="${k}"><span class="quick-icon">${icon(ic)}</span><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div>`,
+                onMount: (box) => box.querySelectorAll('[data-way]').forEach((b) => {
+                    b.onclick = () => {
+                        closeModal();
+                        ({ table: importMany, one: addOne, photo: () => navigate('ocr', { type: 'transcript' }), cpa: () => navigate('ocr', { type: 'cpa' }) })[b.dataset.way]();
+                    };
+                }),
+            });
         }
-
-        container.querySelector('#btnOcrTr').onclick = () => navigate('ocr', { type: 'transcript' });
-        container.querySelector('#btnOcrCpa').onclick = () => navigate('ocr', { type: 'cpa' });
-        container.querySelector('#btnQrGrades').onclick = () => {
-            const rank = scopedStats.classification || summarySnap?.classification || 'Chưa xếp loại';
+        const on = (sel, fn) => root.querySelector(sel)?.addEventListener('click', fn);
+        on('#btnAddGrades', chooser);
+        on('#btnUndo', async () => { for (const id of state.undo.remove) await deleteItem('student_courses', id, true); await bulkPut('student_courses', state.undo.put); state.undo = null; toast('Đã trả bảng điểm về như trước.', 'success'); paint(); });
+        on('#btnOpenSim', () => navigate('simulator'));
+        on('#btnTargets', () => navigate('targets'));
+        on('#btnImprove', () => navigate('simulator', { tab: 'improvement' }));
+        on('#btnWarn', () => navigate('warnings'));
+        on('#btnManageSem', () => navigate('semesters'));
+        on('#btnExportXlsx', () => exportGradesExcel().then((t) => toast(`Đã xuất bảng điểm (.${t}).`, 'success')));
+        on('#btnQrGrades', () => {
+            const rank = scoped.classification || snap?.classification || 'Chưa xếp loại';
             const lines = [
                 `UED Calculate - Tom tat hoc tap`,
-                `Sinh vien: ${prof?.fullName || 'SV UED'} (${prof?.cohort || 'K2024'})`,
+                `Sinh vien: ${profile?.fullName || 'SV UED'} (${profile?.cohort || 'K2024'})`,
                 `Pham vi: ${scopeTitle}`,
-                `CPA/GPA: ${heroCpa !== null ? formatVnNumber(heroCpa) : '-'} / 4.00`,
+                `CPA/GPA: ${hero.cpa !== null ? formatVnNumber(hero.cpa) : '-'} / 4.00`,
                 `Xep loai: ${rank}`,
-                `Tin chi tich luy: ${heroCredits} / ${overallStats.programCredits}`,
-                `Tin chi hoc lai: ${overallStats.retakeCreditsSecond}`,
+                `Tin chi tich luy: ${hero.credits} / ${all.programCredits}`,
+                `Tin chi hoc lai: ${all.retakeCreditsSecond}`,
             ];
             const plain = lines.join('\n').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
             openModal({
@@ -533,48 +231,37 @@ export async function renderGrades(container, navigate, params = {}) {
                     }
                 },
             });
+        });
+        root.querySelectorAll('[data-fix]').forEach((b) => {
+            b.onclick = async () => {
+                const it = issues[b.dataset.fix];
+                if (!it.fix) { openCourseForm({ semesters, profile, existing: courses.find((c) => c.recordId === it.rows[0].recordId), onSaved: paint }); return; }
+                if (it.fix.remove && !await confirmDialog(it.fix.label, it.detail, 'Xóa bản thừa', true)) return;
+                for (const id of it.fix.remove || []) await deleteItem('student_courses', id, true);
+                await bulkPut('student_courses', it.fix.put || []);
+                toast('Đã sửa.', 'success');
+                paint();
+            };
+        });
+        root.querySelector('#scope').onchange = (e) => {
+            state.scope = e.target.value;
+            if (state.scope === 'custom' && !state.picked.size) terms.slice(0, 2).forEach((s) => state.picked.add(s.semesterId));
+            paint();
         };
-        container.querySelector('#btnOpenSim').onclick = () => navigate('simulator');
-        container.querySelector('#btnManageSem').onclick = () => navigate('semesters');
-        container.querySelector('#btnAddCourse').onclick = () => openCourseModal(sortedSems, null);
-        container.querySelector('#btnExportXlsx').onclick = () => exportGradesExcel().then((t) => toast(`Đã xuất bảng điểm (.${t})!`, 'success'));
-        const empOcr = container.querySelector('#empOcrG');
-        if (empOcr) empOcr.onclick = () => navigate('ocr', { type: 'transcript' });
-        const empAdd = container.querySelector('#empAddG');
-        if (empAdd) empAdd.onclick = () => openCourseModal(sortedSems, null);
+        root.querySelectorAll('[data-pick-sem]').forEach((b) => { b.onclick = () => { const id = b.dataset.pickSem; if (!state.picked.delete(id)) state.picked.add(id); paint(); }; });
+        root.querySelectorAll('[data-filter]').forEach((b) => { b.onclick = () => { state.filter = b.dataset.filter; root.querySelectorAll('[data-filter]').forEach((x) => x.classList.toggle('active', x === b)); drawList(); }; });
+        root.querySelector('#gradeSearch').oninput = (e) => { state.search = e.target.value; drawList(); };
+        drawList();
+        renderIcons(root);
 
-        container.querySelectorAll('[data-scope]').forEach((b) => {
-            b.onclick = () => {
-                state.scopeMode = b.dataset.scope;
-                if (state.scopeMode === 'custom' && !state.selectedSemesterIds.size) {
-                    sortedSems.slice(0, 2).forEach((s) => state.selectedSemesterIds.add(s.semesterId));
-                }
-                paint();
-            };
-        });
-        const selSingle = container.querySelector('#selSingleSem');
-        if (selSingle) selSingle.onchange = (e) => { state.singleSemesterId = e.target.value; paint(); };
-        container.querySelectorAll('[data-pick-sem]').forEach((b) => {
-            b.onclick = () => {
-                const id = b.dataset.pickSem;
-                if (state.selectedSemesterIds.has(id)) state.selectedSemesterIds.delete(id);
-                else state.selectedSemesterIds.add(id);
-                paint();
-            };
-        });
-        container.querySelector('#gradeSearch').oninput = (e) => { state.search = e.target.value; paint(); };
-        container.querySelectorAll('[data-edit-c]').forEach((btn) => {
-            btn.onclick = () => openCourseModal(sortedSems, courses.find((x) => x.recordId === btn.dataset.editC));
-        });
-
-        // Draw charts
-        if (overallStats.semesters.length && window.Chart) {
-            const labels = overallStats.semesters.map((s) => `HK${s.semesterType} ${String(s.academicYear).slice(2, 4)}-${String(s.academicYear).slice(7, 9)}`);
-            const gpaData = overallStats.semesters.map((s) => s.gpa);
-            const cpaData = overallStats.semesters.map((s) => s.cumulativeCpa);
-            const borderDash = overallStats.semesters.map(() => undefined);
-            const bgColors = overallStats.semesters.map(() => '#2455D6');
-            const bdColors = overallStats.semesters.map(() => '#2455D6');
+        if (all.semesters.length) loadChart().then((Chart) => {
+            if (!root.querySelector('#gpaTrendCanvas')?.isConnected) return;
+            const labels = all.semesters.map((s) => `HK${s.semesterType} ${String(s.academicYear).slice(2, 4)}-${String(s.academicYear).slice(7, 9)}`);
+            const gpaData = all.semesters.map((s) => s.gpa);
+            const cpaData = all.semesters.map((s) => s.cumulativeCpa);
+            const borderDash = all.semesters.map(() => undefined);
+            const bgColors = all.semesters.map(() => '#2455D6');
+            const bdColors = all.semesters.map(() => '#2455D6');
             if (nextReq && nextReq.feasible) {
                 labels.push('Kỳ này');
                 gpaData.push(Math.min(4, nextReq.required));
@@ -584,40 +271,40 @@ export async function renderGrades(container, navigate, params = {}) {
                 borderDash.push([5, 4]);
             }
             if (gpaTrendChart) gpaTrendChart.destroy();
-            gpaTrendChart = new window.Chart(container.querySelector('#gpaTrendCanvas'), {
+            gpaTrendChart = new Chart(root.querySelector('#gpaTrendCanvas'), {
                 type: 'bar',
                 data: {
                     labels,
                     datasets: [
-                        { label: 'GPA', data: gpaData, backgroundColor: bgColors, borderColor: bdColors, borderWidth: 2, borderRadius: 10 },
-                        { type: 'line', label: 'CPA', data: cpaData, borderColor: '#182230', backgroundColor: '#FFE45C', borderWidth: 2.5, pointRadius: 5, tension: 0.2 },
+                        { label: 'Học kỳ', data: gpaData, backgroundColor: bgColors, borderColor: bdColors, borderWidth: 2, borderRadius: 6, maxBarThickness: 44 },
+                        { type: 'line', label: 'Tích lũy', data: cpaData, borderColor: '#182230', backgroundColor: '#FFE45C', borderWidth: 2.5, pointRadius: 5, tension: 0.2 },
                     ],
                 },
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 4 } }, plugins: { legend: { position: 'bottom' } } },
             });
 
             const distOrder = ['A+', 'A', 'B+', 'B', 'C+', 'C', 'D+', 'D', 'F'];
-            const distLabels = distOrder.filter((l) => overallStats.letterDistribution[l]);
+            const distLabels = distOrder.filter((l) => all.letterDistribution[l]);
             if (letterDistChart) letterDistChart.destroy();
-            letterDistChart = new window.Chart(container.querySelector('#letterDistCanvas'), {
+            letterDistChart = new Chart(root.querySelector('#letterDistCanvas'), {
                 type: 'bar',
                 data: {
                     labels: distLabels.length ? distLabels : ['Chưa có'],
                     datasets: [{
                         label: 'Tín chỉ',
-                        data: distLabels.length ? distLabels.map((l) => overallStats.letterDistribution[l]) : [0],
-                        backgroundColor: ['#16A085', '#2455D6', '#3975EE', '#60A5FA', '#FFE45C', '#F59E0B', '#FB923C', '#F87171', '#E05252'],
+                        data: distLabels.length ? distLabels.map((l) => all.letterDistribution[l]) : [0],
+                        backgroundColor: '#3975EE',
+                        maxBarThickness: 44,
                         borderRadius: 8,
                     }],
                 },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
             });
-        }
+        }).catch((e) => console.warn('[chart]', e));
+        return { addOne, importMany };
     }
 
-    await paint();
-    if (params.add === 'course') {
-        const sems = await getAll('semesters');
-        openCourseModal(sems, null);
-    }
+    const ready = await paint();
+    if (params.add === 'course') ready.addOne();
+    if (params.add === 'import') ready.importMany();
 }

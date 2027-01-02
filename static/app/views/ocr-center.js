@@ -8,17 +8,21 @@ import {
     bulkPut, deleteItem, ensureSemesterExists, getAll, getCurrentSemester,
     getProfile, putItem, uid,
 } from '../db.js';
-import { PERIODS, letterFromScore10, ruleForCohort } from '../calc-engine.js';
-import { mountImageEditor } from '../image-editor.js';
-import { attachCourseAutocomplete, esc, icon, renderIcons, semesterFullLabel, toast } from '../ui.js';
+import { PERIODS, attemptOf, courseKeys, isConditionCourse, letterFromScore10, ruleForCohort } from '../calc-engine.js';
+import { pastedRows, readSchedule, semesterOfCodes, weekStartFits } from '../hub/schedule-paste.js';
+import { parseXlsx } from '../hub/table-file.js';
+import { mountImageEditor, shrinkForUpload } from '../image-editor.js';
+import { clashesInside, planMerge, updated } from '../scan-merge.js';
+import { CannotScanHere, canScanHere, readerSaved, scanHere } from '../scan.js';
+import { attachCourseAutocomplete, confirmDialog, esc, icon, renderIcons, semesterFullLabel, toast } from '../ui.js';
 
 const OCR_MODES = [
-    { id: 'auto', endpoint: '/api/ocr/auto', title: 'Tự động nhận diện', desc: 'Tự phân loại TKB, lịch thi, bảng điểm, CPA', ic: 'sparkles' },
-    { id: 'timetable', endpoint: '/api/ocr/timetable', title: 'Thời khóa biểu', desc: 'Nhận diện thứ, tiết, tuần học rời rạc, phòng', ic: 'calendar-days' },
-    { id: 'exam', endpoint: '/api/ocr/examination', title: 'Lịch thi', desc: 'Nhận diện ngày thi, giờ, phòng, SBD, hình thức', ic: 'file-clock' },
-    { id: 'transcript', endpoint: '/api/ocr/transcript', title: 'Bảng điểm', desc: 'Nhận diện môn học, số TC, điểm hệ 10 / chữ', ic: 'graduation-cap' },
-    { id: 'cpa', endpoint: '/api/ocr/cpa', title: 'Tóm tắt GPA/CPA', desc: 'Chỉ lấy chỉ số tổng kết — không bịa môn học', ic: 'award' },
-    { id: 'grade_summary', endpoint: '/api/ocr/grade-summary', title: 'Điểm thành phần', desc: 'Nhận diện chuyên cần, BP, GK, CK học phần', ic: 'percent' },
+    { id: 'auto', endpoint: '/api/ocr/auto', title: 'Tự nhận loại ảnh', desc: 'App tự biết đó là thời khóa biểu, lịch thi hay bảng điểm.', ic: 'sparkles' },
+    { id: 'timetable', endpoint: '/api/ocr/timetable', title: 'Thời khóa biểu', desc: 'Đọc thứ, tiết, phòng và từng tuần học, kể cả tuần nghỉ.', ic: 'calendar-days' },
+    { id: 'exam', endpoint: '/api/ocr/examination', title: 'Lịch thi', desc: 'Đọc ngày, giờ, phòng, số báo danh và hình thức thi.', ic: 'file-clock' },
+    { id: 'transcript', endpoint: '/api/ocr/transcript', title: 'Bảng điểm', desc: 'Đọc môn học, số tín chỉ, điểm hệ 10 và điểm chữ.', ic: 'graduation-cap' },
+    { id: 'cpa', endpoint: '/api/ocr/cpa', title: 'Tóm tắt GPA/CPA', desc: 'Chỉ đọc các con số tổng kết ở cuối bảng điểm.', ic: 'award' },
+    { id: 'grade_summary', endpoint: '/api/ocr/grade-summary', title: 'Điểm thành phần', desc: 'Đọc điểm chuyên cần, bộ phận, giữa kỳ và cuối kỳ của một môn.', ic: 'percent' },
 ];
 
 const SOURCE_MODES = [
@@ -27,16 +31,72 @@ const SOURCE_MODES = [
     { id: 'handwriting', label: 'Viết tay' },
 ];
 
-function lessonKey(r) {
-    return JSON.stringify([String(r.courseCode || r.ma_hp || r.courseName || r.ten_mon || '').trim().toLowerCase(),
-        Number(r.weekday || r.thu), r.startTime || r.start, r.endTime || r.end,
-        r.classroom || r.phong || '', r.courseGroup || r.group || r.nhom || '',
-        [...new Set(r.studyWeeks || r.tuan || [])].sort((a,b)=>a-b).join(',')]);
-}
-
 function modeMetaById(id) {
     return OCR_MODES.find((m) => m.id === id) || OCR_MODES[0];
 }
+
+/** [2,3,4,6] thành "2-4, 6" để nhìn ra tuần nghỉ. */
+function weekRanges(weeks) {
+    const runs = [];
+    for (const w of [...weeks].sort((a, b) => a - b)) {
+        if (runs.length && w === runs.at(-1)[1] + 1) runs.at(-1)[1] = w;
+        else runs.push([w, w]);
+    }
+    return runs.map(([a, b]) => (a === b ? a : `${a}-${b}`)).join(', ');
+}
+
+const REQUIRED = {
+    timetable: { ten_mon: 'tên môn', thu: 'thứ', tiet: 'tiết', tuan: 'tuần học' },
+    exam: { ten_mon: 'tên môn', iso_date: 'ngày thi', gio: 'giờ thi' },
+    transcript: { ten_mon: 'tên môn', tin_chi: 'số tín chỉ' },
+};
+
+/** Cột ít cần sửa, điện thoại giấu đến khi bấm Xem thêm. */
+const EXTRA = ['si_so', 'buoi', 'giang_vien', 'start', 'end', 'nhom', 'nhom_thi', 'hoan', 'ly_do', 'duyet', 'ngay_duyet', 'hinh_thuc'];
+
+/** Gắn tên cột vào từng ô (điện thoại xếp mỗi dòng thành một thẻ) và chỉ ra ô bắt buộc còn trống. */
+function markReviewTable(body, mode) {
+    const heads = [...body.querySelectorAll('thead th')].map((th) => th.textContent);
+    body.querySelectorAll('tbody tr').forEach((tr) => {
+        [...tr.children].forEach((td, i) => {
+            td.dataset.th = heads[i] || '';
+            td.classList.toggle('review-extra', EXTRA.includes(td.querySelector('[data-f]')?.dataset.f));
+        });
+        if (tr.querySelector('.review-extra')) {
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'btn btn-soft btn-sm review-more';
+            more.textContent = 'Xem thêm';
+            more.onclick = () => { more.textContent = tr.classList.toggle('open') ? 'Thu gọn' : 'Xem thêm'; };
+            tr.lastElementChild.prepend(more);
+        }
+        const check = () => {
+            const missing = Object.entries(REQUIRED[mode]).filter(([f]) => {
+                const input = tr.querySelector(`[data-f="${f}"]`);
+                const empty = input && !input.value.trim();
+                input?.classList.toggle('input-missing', Boolean(empty));
+                return empty;
+            }).map(([, label]) => label);
+            note.textContent = missing.length ? `Còn thiếu ${missing.join(', ')}` : '';
+        };
+        const note = document.createElement('div');
+        note.className = 'review-missing';
+        tr.querySelector('[data-f="ten_mon"]').closest('td').append(note);
+        tr.addEventListener('input', check);
+        check();
+    });
+}
+
+/** Máy đã thử mà không đọc nổi, và người dùng đã đồng ý gửi ảnh: nhớ tới khi đóng app. */
+let cannotHere = false;
+let serverAllowed = false;
+
+const OTHER_WAY = {
+    computer: 'Vào Kết quả học tập, bấm Nhập điểm rồi dán bảng điểm chép từ QLHT hoặc chọn tệp Excel.',
+    timetable: 'Chọn loại ảnh Thời khóa biểu rồi bấm Dán bảng từ QLHT để nhập thời khóa biểu không cần ảnh.',
+    auto: 'Thời khóa biểu và lịch thi: chọn đúng loại ảnh rồi bấm Dán bảng từ QLHT. Bảng điểm: vào Kết quả học tập, bấm Nhập điểm.',
+    exam: 'Chọn loại ảnh Lịch thi rồi bấm Dán bảng từ QLHT để nhập lịch thi không cần ảnh.',
+};
 
 export async function renderOcrCenter(container, navigate, params = {}) {
     const [semesters, profile] = await Promise.all([getAll('semesters'), getProfile()]);
@@ -74,36 +134,16 @@ export async function renderOcrCenter(container, navigate, params = {}) {
 
     async function markDuplicatesFor(modeKey, semId, rows) {
         if (!Array.isArray(rows)) return;
-        if (modeKey === 'timetable') {
-            const existing = (await getAll('timetables')).filter((t) => t.semesterId === semId);
-            const keys = new Set(existing.map(lessonKey));
-            rows.forEach((r) => {
-                const k = lessonKey(r);
-                r._duplicate = keys.has(k);
-                r._include = !r._duplicate;
-            });
-        } else if (modeKey === 'exam') {
-            const existing = (await getAll('examinations')).filter((e) => e.semesterId === semId);
-            const keys = new Set(existing.map((e) => `${(e.courseCode || e.courseName || '').toLowerCase()}|${e.examDate}|${e.startTime}`));
-            rows.forEach((r) => {
-                let iso = r.iso_date || '';
-                if (!iso && r.ngay && /^\d{2}-\d{2}-\d{4}$/.test(r.ngay)) {
-                    const [d, m, y] = r.ngay.split('-');
-                    iso = `${y}-${m}-${d}`;
-                }
-                const k = `${(r.ma_hp || r.ten_mon || '').toLowerCase()}|${iso}|${r.gio || ''}`;
-                r._duplicate = keys.has(k);
-                r._include = !r._duplicate;
-            });
-        } else if (modeKey === 'transcript') {
-            const existing = (await getAll('student_courses')).filter((c) => c.semesterId === semId);
-            const keys = new Set(existing.map((c) => `${(c.courseCode || c.courseName || '').toLowerCase()}|${c.attemptNumber || 1}`));
-            rows.forEach((r) => {
-                const k = `${(r.ma_hp || (r.ten_mon || '')).toLowerCase()}|${Number(r.lan) || 1}`;
-                r._duplicate = keys.has(k);
-                r._include = !r._duplicate;
-            });
-        }
+        const store = { timetable: 'timetables', exam: 'examinations', transcript: 'student_courses' }[modeKey];
+        if (!store) return;
+        const plan = planMerge(modeKey, (await getAll(store)).filter((x) => x.semesterId === semId), rows);
+        rows.forEach((r, i) => {
+            r._duplicate = plan.rows[i].state === 'same';
+            r._update = plan.rows[i].state === 'update';
+            r._include = !r._duplicate;
+        });
+        state.leftover = modeKey === 'timetable' ? plan.left.length : 0;
+        state.replaceAll = false;
     }
 
     let roster;
@@ -116,6 +156,12 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         <input class="input" type="search" placeholder="Ví dụ 31621056, A1-201, thứ 2…" aria-label="Tra lịch dự kiến UED">
         <div class="small" aria-live="polite" style="max-height:320px;overflow:auto"></div>`;
         stage.before(box);
+        // Tệp dữ liệu này chỉ có trên bản triển khai cũ. Không có thì chỉ giữ hai liên kết tới lịch của trường.
+        fetch('/static/ued-thu-2026.json', { method: 'HEAD' }).then((r) => { if (!r.ok) throw 0; }).catch(() => {
+            if (state.step !== 'pick') return box.remove();
+            box.querySelector('summary').textContent = 'Xem lịch dự kiến của trường';
+            box.querySelectorAll('input, div').forEach((el) => el.remove());
+        });
         if(state.step==='review' && !state.editedRows.length) box.open=true;
         const input = box.querySelector('input'), result = box.querySelector('div');
         const fold = x => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d');
@@ -149,8 +195,40 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         };
     }
 
+    /** Không có ảnh, hay máy không quét được: chép bảng từ QLHT rồi dán. */
+    function addPaste(stage) {
+        const kind = state.mode, title = kind === 'exam' ? 'lịch thi' : 'thời khóa biểu';
+        const box = document.createElement('details');
+        box.className = 'card';
+        box.style.marginTop = '14px';
+        box.open = Boolean(params.paste);
+        box.innerHTML = `<summary style="cursor:pointer;font-weight:700">Dán bảng từ QLHT, không cần ảnh</summary>
+            <p class="small muted">Mở ${title} trên QLHT, bôi đen cả bảng, chép rồi dán vào đây. Có tệp Excel thì chọn tệp. Máy bạn tự đọc, không gửi đi đâu.</p>
+            <textarea class="textarea" rows="5" aria-label="Bảng ${title} đã chép"></textarea>
+            <div class="row" style="margin-top:10px"><button type="button" class="btn btn-primary">Đọc bảng</button>
+            <label class="btn btn-soft">${icon('upload')} Chọn tệp .xlsx, .csv<input type="file" accept=".xlsx,.csv,.txt" hidden></label></div>
+            <p class="small" role="alert" style="color:var(--red,#c0392b);margin:10px 0 0"></p>`;
+        stage.append(box);
+        renderIcons(box);
+        if (params.paste) { params.paste = false; box.scrollIntoView({ block: 'center' }); box.querySelector('textarea').focus({ preventScroll: true }); }
+        const use = async (rows) => {
+            const json = readSchedule(rows, kind);
+            if (!json.rows.length) { box.querySelector('[role=alert]').textContent = `Chưa thấy môn nào. Hãy chép cả bảng ${title}, gồm cột mã học phần.`; return; }
+            const h = await hydrateResult(json, kind);
+            Object.assign(state, { result: json, resolvedMode: kind, targetSemesterId: h.targetSemId, editedRows: h.editedRows, editedSummary: null, rawFile: null, processedFile: null, error: '', step: 'review' });
+            paint();
+        };
+        box.querySelector('button').onclick = () => use(pastedRows(box.querySelector('textarea').value));
+        box.querySelector('input').onchange = async ({ target }) => {
+            const [file] = target.files;
+            if (!file) return;
+            try { await use(/\.xlsx$/i.test(file.name) ? await parseXlsx(await file.arrayBuffer()) : pastedRows(await file.text())); } catch (e) { box.querySelector('[role=alert]').textContent = e.message; }
+            target.value = '';
+        };
+    }
+
     function progress(text) {
-        const el=container.querySelector('#ocrProgress');
+        const el=container.querySelector('#ocrProgress') || container.querySelector('#batchProgress');
         if (el) el.textContent=text;
     }
 
@@ -161,7 +239,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data), signal: AbortSignal.timeout(30000)
             });
-            if (!res.ok) throw new Error(res.status === 429 ? 'Vui lòng đợi một chút rồi quét lại.' : 'Không thể tạo tác vụ OCR (' + res.status + ').');
+            if (!res.ok) throw new Error(res.status === 429 ? 'Vui lòng đợi một chút rồi quét lại.' : 'Không thể tạo lượt quét (' + res.status + ').');
             return res.json();
         };
         const { id, upload } = await post('uploads', { mode });
@@ -187,7 +265,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 cache: 'no-store', signal: AbortSignal.timeout(15000)
             }).catch(() => null);
             if (!res || res.status === 429 || res.status >= 500) continue;
-            if (!res.ok) throw new Error('Không tìm thấy tác vụ OCR. Hãy quét lại.');
+            if (!res.ok) throw new Error('Không tìm thấy lượt quét. Hãy quét lại.');
             const job = await res.json();
             progress((job.status==='running'?'Đang đọc chữ và đối chiếu học phần':'Đang chờ xử lý')+' · '+Math.round((Date.now()-started)/1000)+' giây');
             if (job.status === 'done' && job.result?.success) return job.result;
@@ -196,24 +274,93 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         throw new Error('Quét ảnh quá thời gian chờ. Hãy thử lại.');
     }
 
+    /** Đọc ngay trên máy trước. Máy không làm được thì hỏi rồi mới gửi ảnh cho máy chủ. */
     async function callOcrApi(file, requestedMode) {
-        if (!navigator.onLine) throw new Error('OCR cần mạng. Bạn có thể nhập tay tại Lịch học hoặc Lịch thi.');
-        if (['https://d36qno8kvkjnnn.cloudfront.net', 'https://uedcalculategrade.id.vn'].includes(location.origin)) {
-            return cloudOcr(file, requestedMode === 'transcript' ? state.sourceMode || 'computer' : requestedMode);
+        if (!navigator.onLine) throw new Error('Quét ảnh cần mạng để đối chiếu mã môn. Bạn có thể nhập tay tại Lịch học hoặc Lịch thi.');
+        const mode = requestedMode === 'transcript' ? state.sourceMode || 'computer' : requestedMode;
+        if (['https://d36qno8kvkjnnn.cloudfront.net', 'https://uedcalculategrade.id.vn'].includes(location.origin)) return cloudOcr(file, mode);
+        const options = await fetch('/api/ocr/options').then((r) => (r.ok ? r.json() : null)).catch(() => null) || { server: 'off', phone: true };
+        if (options.phone && !cannotHere && canScanHere()) {
+            const awake = await navigator.wakeLock?.request('screen').catch(() => null); // máy yếu đọc lâu, đừng tắt màn hình
+            try {
+                return await scanHere(file, mode, readingText());
+            } catch (error) {
+                if (!(error instanceof CannotScanHere)) throw error;
+                console.warn('[scan]', error.message);
+                if (/tải|fetch|network|load failed/i.test(error.message)) throw new Error('Chưa tải xong bộ đọc ảnh. Kiểm tra mạng rồi quét lại, lần sau sẽ không phải tải nữa.');
+                cannotHere = true;
+            } finally {
+                awake?.release().catch(() => {});
+            }
         }
-        const modeMeta = modeMetaById(requestedMode);
+        if (options.server === 'off') throw new Error(`Máy này không tự đọc được ảnh. ${OTHER_WAY[mode] || OTHER_WAY.computer}`);
+        serverAllowed ||= await confirmDialog('Nhờ máy chủ đọc ảnh?', 'Máy này không tự đọc được ảnh. Nếu bạn đồng ý, ảnh được gửi lên máy chủ để đọc rồi xóa ngay.', 'Gửi ảnh');
+        if (!serverAllowed) throw new Error(`Ảnh chưa được gửi đi. ${OTHER_WAY[mode] || OTHER_WAY.computer}`);
+        return options.server === 'direct' ? sendAndWait(file, mode) : queueOnServer(file, mode);
+    }
+
+    /** Câu báo tiến độ khi máy tự đọc. */
+    function readingText() {
+        const started = Date.now();
+        return (stage, share) => {
+            const waited = Math.round((Date.now() - started) / 1000), done = Math.round(share * 100);
+            progress({
+                load: `Đang tải bộ đọc ảnh, chỉ lần đầu · ${done}%`,
+                start: 'Đang mở bộ đọc ảnh…',
+                prepare: 'Đang nắn thẳng và chỉnh sáng…',
+                read: done ? `Đang đọc chữ trên máy bạn · ${done}% · ${waited} giây` : 'Đang tìm các dòng chữ…',
+                table: 'Đang xếp thành bảng…',
+            }[stage]);
+        };
+    }
+
+    async function sendAndWait(file, mode) {
+        progress('Máy chủ đang đọc ảnh, khoảng 10 giây…');
         const fd = new FormData();
-        fd.append('file_anh', file);
-        fd.append('mode', requestedMode);
-        if (requestedMode === 'transcript') {
-            fd.append('source_mode', state.sourceMode || 'computer');
-        }
-        const res = await fetch(modeMeta.endpoint, { method: 'POST', body: fd });
-        const json = await res.json().catch(() => ({ success: false, error: `Lỗi máy chủ (${res.status})` }));
-        if (!res.ok || !json.success) {
-            throw new Error(json.error || 'Không thể xử lý ảnh OCR. Vui lòng thử ảnh rõ nét hơn.');
-        }
+        fd.append('file_anh', await shrinkForUpload(file, 4_000_000)); // Vercel nhận tối đa 4,5 MB
+        fd.append('mode', mode);
+        const res = await fetch('/api/ocr/scan', { method: 'POST', body: fd, signal: AbortSignal.timeout(60000) })
+            .catch(() => { throw new Error('Không gửi được ảnh. Kiểm tra mạng rồi quét lại.'); });
+        const json = await res.json().catch(() => ({}));
+        if (!json.success) throw new Error(json.error || 'Chưa đọc được ảnh này. Hãy thử ảnh rõ hơn.');
         return json;
+    }
+
+    async function queueOnServer(file, mode) {
+        progress('Đang gửi ảnh…');
+        const fd = new FormData();
+        fd.append('file_anh', await shrinkForUpload(file));
+        fd.append('mode', mode);
+        const sent = await fetch('/api/ocr/jobs', { method: 'POST', body: fd, signal: AbortSignal.timeout(120000) })
+            .catch(() => { throw new Error('Không gửi được ảnh. Kiểm tra mạng rồi quét lại.'); });
+        let job = await sent.json().catch(() => ({}));
+        if (!sent.ok || !job.id) throw new Error(job.error || `Máy chủ chưa nhận được ảnh (${sent.status}). Hãy thử lại sau ít phút.`);
+        const { id } = job;
+        const started = Date.now();
+        let lastSeen = Date.now();
+        while (job.status === 'queued' || job.status === 'running') {
+            progress(waitingText(job, started));
+            await new Promise((done) => setTimeout(done, job.ahead > 3 ? 3000 : 1200));
+            const res = await fetch('/api/ocr/jobs/' + encodeURIComponent(id), { cache: 'no-store', signal: AbortSignal.timeout(15000) }).catch(() => null);
+            if (res?.status === 404) throw new Error('Máy chủ vừa khởi động lại nên mất ảnh đang chờ. Hãy quét lại.');
+            if (res?.ok) {
+                job = await res.json();
+                lastSeen = Date.now();
+            } else if (Date.now() - lastSeen > 90000) {
+                throw new Error('Mất kết nối khi đang chờ kết quả. Hãy quét lại.');
+            }
+        }
+        const json = job.result;
+        if (!json?.success) throw new Error(json?.error || job.error || 'Chưa đọc được ảnh này. Hãy thử ảnh rõ hơn.');
+        return json;
+    }
+
+    function waitingText(job, started) {
+        const waited = Math.round((Date.now() - started) / 1000);
+        if (job.status === 'running') return `Đang đọc ảnh của bạn · ${waited} giây`;
+        if (!job.ahead) return 'Sắp đến lượt ảnh của bạn…';
+        const eta = job.eta_seconds >= 90 ? `khoảng ${Math.round(job.eta_seconds / 60)} phút` : `khoảng ${job.eta_seconds} giây`;
+        return `Còn ${job.ahead} ảnh trước bạn · ${eta} nữa. Cứ để trang này mở nhé.`;
     }
 
     async function hydrateResult(json, requestedMode) {
@@ -225,6 +372,9 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         if (termObj && termObj.nam_hoc && termObj.hoc_ky) {
             const matchSem = semesters.find((s) => s.academicYear === termObj.nam_hoc && s.semesterType === String(termObj.hoc_ky));
             if (matchSem) targetSemId = matchSem.semesterId;
+        } else if (effMode === 'timetable' && Array.isArray(json.rows)) {
+            const known = semesterOfCodes(json.rows, await getAll('student_courses'));
+            if (semesters.some((s) => s.semesterId === known)) targetSemId = known;
         }
         let editedRows = Array.isArray(json.rows) ? json.rows.map((r) => ({ ...r, _include: true })) : [];
         if (effMode === 'transcript' && !editedRows.length && Array.isArray(json.data)) {
@@ -253,7 +403,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             state.step = 'review';
             paint();
         } catch (err) {
-            state.error = err.message || 'Lỗi kết nối OCR.';
+            state.error = err.message || 'Không kết nối được máy chủ.';
             state.step = 'pick';
             paint();
             toast(state.error, 'error', 4500);
@@ -298,13 +448,13 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 }
             } catch (err) {
                 item.status = 'error';
-                item.error = err.message || 'Lỗi OCR';
+                item.error = err.message || 'Chưa đọc được';
             }
             paint();
         }
         const readyCnt = state.batchQueue.filter((q) => q.status === 'ready').length;
         if (readyCnt > 0) {
-            toast(`Đã quét xong ${readyCnt}/${state.batchQueue.length} ảnh. Hãy duyệt & xác nhận từng ảnh trước khi lưu.`, 'success');
+            toast(`Đã quét xong ${readyCnt}/${state.batchQueue.length} ảnh. Kiểm tra rồi lưu từng ảnh nhé.`, 'success');
         }
     }
 
@@ -330,6 +480,12 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         item.resolvedMode = state.resolvedMode;
     }
 
+    /** Ngày tuần 1 dùng cho học kỳ đang chọn: ngày tự nhập, rồi ngày đọc được nếu hợp mùa, rồi ngày đã lưu. */
+    function weekOneFor(sem) {
+        const meta = state.result?.meta || {};
+        return meta.week_typed || (weekStartFits(meta.week_start, sem) ? meta.week_start : sem?.weekStartDate || '');
+    }
+
     async function saveConfirmed() {
         const effMode = activeEffectiveMode();
         const semList = await getAll('semesters');
@@ -349,27 +505,24 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             return;
         }
         const origDataUrl = state.keepImage && state.rawFile ? await readAsDataUrl(state.rawFile) : null;
-        let savedCount = 0;
+        let savedCount = 0, changed = 0, removed = 0;
 
         if (effMode === 'timetable') {
             for (const r of activeRows) {
                 if (![2,3,4,5,6,7,8].includes(Number(r.thu)) || !r.tiet?.length || !r.tiet.every((n,i)=>PERIODS[n] && (!i || n===r.tiet[i-1]+1)) || r.tuan?.some(n=>!Number.isInteger(n)) || (r.provisional && !r.tuan?.length)) return toast('Kiểm tra thứ, tiết liên tiếp và tuần học từng dòng. Ví dụ 1-3,5 cho tuần học.', 'error');
 
             }
-            const existing = (await getAll('timetables')).filter((t) => t.semesterId === sem.semesterId);
-            const dupKeys = new Set(existing.map(lessonKey));
+            const plan = planMerge('timetable', (await getAll('timetables')).filter((t) => t.semesterId === sem.semesterId), state.editedRows);
             const palette = ['#E8F0FF', '#EEE8FF', '#FEF5DC', '#FDE8EA', '#DCF4EE', '#E6F4FE'];
             const toAdd = [];
             activeRows.forEach((r, idx) => {
-                const key = lessonKey(r);
-                if (!r.ten_mon && !r.ma_hp) return;
-                if (dupKeys.has(key)) return;
-                dupKeys.add(key);
+                const step = plan.rows[state.editedRows.indexOf(r)]; // tính cả dòng không chọn, để buổi đó không bị coi là ảnh không có
+                if ((!r.ten_mon && !r.ma_hp) || step.state === 'same') return;
                 const periods = Array.isArray(r.tiet) ? r.tiet : String(r.tiet || '').split(',').map(Number).filter(Boolean);
                 const weeks = Array.isArray(r.tuan) ? r.tuan : String(r.tuan || '').split(',').map(Number).filter(Boolean);
                 const startT = r.start || (periods.length && PERIODS[periods[0]] ? PERIODS[periods[0]][0] : '07:00');
                 const endT = r.end || (periods.length && PERIODS[periods[periods.length - 1]] ? PERIODS[periods[periods.length - 1]][1] : '08:45');
-                toAdd.push({
+                const fresh = {
                     timetableId: uid('tt'),
                     semesterId: sem.semesterId,
                     courseCode: r.ma_hp || '',
@@ -391,17 +544,23 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                     classType: r.loai_hp || 'Lý thuyết',
                     color: palette[idx % palette.length],
                     sourceImageId: state.keepImage ? 'ocr' : '',
-                });
+                };
+                const { old } = step;
+                toAdd.push(old ? updated('timetable', old, fresh, ['color', 'classType', 'sourceImageId']) : fresh);
+                changed += old ? 1 : 0;
             });
-            if (state.result?.meta?.week_start) {
-                sem.weekStartDate = state.result.meta.week_start;
+            if (weekOneFor(sem)) {
+                sem.weekStartDate = weekOneFor(sem);
                 await putItem('semesters', sem, true);
+            }
+            if (state.replaceAll && state.batchQueue.length < 2) {
+                for (const t of plan.left) await deleteItem('timetables', t.timetableId, true);
+                removed = plan.left.length;
             }
             await bulkPut('timetables', toAdd);
             savedCount = toAdd.length;
         } else if (effMode === 'exam') {
-            const existing = (await getAll('examinations')).filter((e) => e.semesterId === sem.semesterId);
-            const dupKeys = new Set(existing.map((e) => `${e.courseCode || e.courseName}|${e.examDate}|${e.startTime}`));
+            const plan = planMerge('exam', (await getAll('examinations')).filter((e) => e.semesterId === sem.semesterId), state.editedRows);
             const toAdd = [];
             activeRows.forEach((r) => {
                 let iso = r.iso_date || '';
@@ -409,11 +568,9 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                     const [d, m, y] = r.ngay.split('-');
                     iso = `${y}-${m}-${d}`;
                 }
-                const key = `${r.ma_hp || r.ten_mon}|${iso}|${r.gio || ''}`;
-                if (!r.ten_mon && !r.ma_hp) return;
-                if (dupKeys.has(key)) return;
-                dupKeys.add(key);
-                toAdd.push({
+                const step = plan.rows[state.editedRows.indexOf(r)]; // tính cả dòng không chọn, để buổi đó không bị coi là ảnh không có
+                if ((!r.ten_mon && !r.ma_hp) || step.state === 'same') return;
+                const fresh = {
                     examId: uid('ex'),
                     semesterId: sem.semesterId,
                     courseCode: r.ma_hp || '',
@@ -435,7 +592,10 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                     notes: '',
                     status: 'upcoming',
                     reminderLeads: ['7d', '3d', '1d', '3h', '30m'],
-                });
+                };
+                const { old } = step;
+                toAdd.push(old ? updated('exam', old, fresh, ['reminderLeads']) : fresh);
+                changed += old ? 1 : 0;
             });
             if (state.result?.meta?.faculty_courses?.length) {
                 sem.facultyCourses = state.result.meta.faculty_courses;
@@ -445,15 +605,14 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             savedCount = toAdd.length;
         } else if (effMode === 'transcript') {
             const rule = ruleForCohort(profile?.cohort);
-            const existing = (await getAll('student_courses')).filter((c) => c.semesterId === sem.semesterId);
-            const dupKeys = new Set(existing.map((c) => `${c.courseCode || c.courseName.toLowerCase()}|${c.attemptNumber || 1}`));
+            const before = await getAll('student_courses');
+            const plan = planMerge('transcript', before.filter((c) => c.semesterId === sem.semesterId), state.editedRows);
             const toAdd = [];
             activeRows.forEach((r) => {
                 if (!r.ten_mon) return;
                 const attempt = Number(r.lan) || 1;
-                const key = `${r.ma_hp || r.ten_mon.toLowerCase()}|${attempt}`;
-                if (dupKeys.has(key)) return;
-                dupKeys.add(key);
+                const step = plan.rows[state.editedRows.indexOf(r)]; // tính cả dòng không chọn, để buổi đó không bị coi là ảnh không có
+                if (step.state === 'same') return;
                 const s10 = r.diem_10 !== null && r.diem_10 !== undefined && r.diem_10 !== '' ? Number(r.diem_10) : null;
                 let letter = r.diem_he_4 || '';
                 let gp = null;
@@ -465,21 +624,25 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 const status = r.course_status === 'in_progress' || (!letter && s10 === null)
                     ? 'in_progress'
                     : (letter === 'F' ? 'failed' : (r.course_status === 'completed_suggested' ? 'completed' : (r.course_status || 'completed')));
-                toAdd.push({
+                const fresh = {
                     recordId: uid('sc'),
                     semesterId: sem.semesterId,
                     academicYear: sem.academicYear,
                     semesterType: sem.semesterType,
                     courseCode: r.ma_hp || '',
                     courseName: r.ten_mon,
-                    credits: Number(r.tin_chi) || 3,
+                    credits: r.tin_chi === 0 || r.tin_chi === "0" ? 0 : Number(r.tin_chi) || 3,
                     score10: s10,
                     letterGrade: letter,
                     gradePoint: gp,
                     courseStatus: status,
-                    attemptNumber: attempt,
+                    passOnly: letter === 'P' || (!letter && isConditionCourse(r.ten_mon)) || undefined,
                     source: 'ocr_transcript',
-                });
+                };
+                fresh.attemptNumber = attempt > 1 ? attempt : attemptOf(fresh, before);
+                const { old } = step;
+                toAdd.push(old ? updated('transcript', old, fresh, r.tin_chi ? [] : ['credits']) : fresh);
+                changed += old ? 1 : 0;
             });
             await bulkPut('student_courses', toAdd);
             savedCount = toAdd.length;
@@ -497,13 +660,13 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             const sum = state.editedSummary || {};
             const s10 = sum.diem_10 !== null && sum.diem_10 !== undefined && sum.diem_10 !== '' ? Number(sum.diem_10) : null;
             const conv = s10 !== null ? letterFromScore10(s10, rule) : { letter: sum.diem_chu || '', points: null };
-            await putItem('student_courses', {
+            const fresh = {
                 recordId: uid('sc'),
                 semesterId: sem.semesterId,
                 academicYear: sem.academicYear,
                 semesterType: sem.semesterType,
                 courseCode: sum.ma_hp || '',
-                courseName: sum.ten_mon || sum.ma_hp || 'Học phần từ OCR',
+                courseName: sum.ten_mon || sum.ma_hp || 'Học phần từ ảnh quét',
                 credits: Number(sum.tin_chi) || 3,
                 bp: sum.bp !== '' && sum.bp != null ? Number(sum.bp) : null,
                 gk: sum.gk !== '' && sum.gk != null ? Number(sum.gk) : null,
@@ -512,9 +675,14 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 letterGrade: sum.diem_chu || conv.letter,
                 gradePoint: conv.points,
                 courseStatus: (s10 === null && !sum.diem_chu) ? 'in_progress' : ((sum.diem_chu || conv.letter) === 'F' ? 'failed' : 'completed'),
-                attemptNumber: 1,
                 source: 'ocr_grade_summary',
-            });
+            };
+            // Môn đang học đã có sẵn trong học kỳ này thì điền điểm vào đó, không tạo thêm một dòng trùng.
+            const all = await getAll('student_courses');
+            const key = courseKeys([...all, fresh]);
+            const old = all.find((c) => c.semesterId === sem.semesterId && key(c) === key(fresh));
+            await putItem('student_courses', old ? updated('transcript', old, fresh, ['source', !sum.ten_mon && 'courseName', !Number(sum.tin_chi) && 'credits', !fresh.letterGrade && 'courseStatus']) : { ...fresh, attemptNumber: attemptOf(fresh, all) });
+            changed += old ? 1 : 0;
             savedCount = 1;
         }
 
@@ -529,7 +697,9 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             semesterId: sem.semesterId,
         });
 
-        toast(`Đã xác nhận và lưu ${savedCount} bản ghi vào ${semesterFullLabel(sem)}!`, 'success');
+        const added = savedCount - changed;
+        const done = [added && `thêm ${added}`, changed && `sửa ${changed}`, removed && `bỏ ${removed} buổi cũ`].filter(Boolean).join(', ');
+        toast(done ? `Đã lưu vào ${semesterFullLabel(sem)}: ${done}.` : 'Các dòng này đã có sẵn nên không lưu thêm.', 'success');
 
         // If working inside a batch queue, advance to the next unconfirmed item instead of leaving!
         if (state.activeQueueId && state.batchQueue.length > 1) {
@@ -568,9 +738,10 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         return `
             <div class="card" style="margin-bottom:14px;padding:12px 14px;">
                 <div class="row-between" style="margin-bottom:8px;">
-                    <div class="small fw-800">${icon('layers')} Hàng đợi quét nhiều ảnh (${state.batchQueue.filter((q) => q.status === 'saved').length}/${state.batchQueue.length} đã lưu)</div>
-                    <button class="btn btn-outline btn-sm" id="btnClearBatch">Đóng hàng đợi</button>
+                    <div class="small fw-800">${icon('layers')} Các ảnh đang quét (${state.batchQueue.filter((q) => q.status === 'saved').length}/${state.batchQueue.length} đã lưu)</div>
+                    <button class="btn btn-outline btn-sm" id="btnClearBatch">Đóng</button>
                 </div>
+                <div class="xs muted" id="batchProgress" aria-live="polite"></div>
                 <div class="batch-strip">
                     ${state.batchQueue.map((q) => {
                         const [lbl, cls] = statusMap[q.status] || statusMap.pending;
@@ -583,6 +754,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                         `;
                     }).join('')}
                 </div>
+                ${state.batchQueue.filter((q) => q.status === 'error').map((q) => `<div class="warn-strip" style="margin-top:8px;">${icon('alert-triangle')}<span><strong>${esc(q.name)}</strong>: ${esc(q.error)}</span></div>`).join('')}
             </div>
         `;
     }
@@ -593,26 +765,19 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         const effObj = modeMetaById(effMode);
 
         container.innerHTML = `
+            ${state.step === 'pick' ? `
             <section class="hero-blue">
-                <div class="hero-meta">Nhận diện ảnh chụp màn hình cổng thông tin sinh viên UED</div>
-                <h1 class="hero-title">Trung tâm OCR thông minh</h1>
-                <div class="small" style="opacity:0.9;margin-top:6px;">Hỗ trợ <strong>tự động nhận diện</strong> &amp; <strong>quét nhiều ảnh cùng lúc</strong> (tối đa 6 ảnh). Ứng dụng <strong>không bao giờ</strong> tự lưu dữ liệu chưa xác nhận.</div>
+                <h1 class="hero-title">Quét ảnh từ QLHT</h1>
+                <div class="small" style="opacity:0.9;margin-top:6px;">Chụp màn hình hoặc chụp bằng điện thoại đều được. App đọc ảnh rồi cho bạn kiểm tra, bạn bấm lưu thì mới lưu.</div>
             </section>
 
-            <!-- Auto + 5 Mode Cards -->
-            <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px;">
-                ${OCR_MODES.map((m) => `
-                    <button class="kpi-card" data-mode="${m.id}" style="text-align:left;border:${state.mode === m.id ? '2px solid var(--blue)' : '1px solid var(--border)'};background:${state.mode === m.id ? 'var(--blue-light)' : 'var(--card)'};">
-                        <div class="row" style="gap:8px;margin-bottom:4px;">
-                            <span class="quick-icon ${state.mode === m.id ? 'yellow' : ''}" style="width:30px;height:30px;">${icon(m.ic)}</span>
-                            <strong style="font-size:13px;">${esc(m.title)}</strong>
-                        </div>
-                        <div class="xs muted">${esc(m.desc)}</div>
-                    </button>
-                `).join('')}
+            <div class="scan-modes" role="group" aria-label="Loại ảnh">
+                ${OCR_MODES.map((m) => `<button type="button" class="chip ${state.mode === m.id ? 'active' : ''}" data-mode="${m.id}" aria-pressed="${state.mode === m.id}">${icon(m.ic)} ${esc(m.title)}</button>`).join('')}
             </div>
+            <p class="xs muted" style="margin:0 0 12px;">${esc(modeObj.desc)}</p>
+            ` : `<h1 style="font-size:20px;margin:4px 0 12px;">${{ edit: 'Cắt ảnh sát bảng', loading: 'Đang đọc ảnh', review: 'Kiểm tra trước khi lưu' }[state.step]}</h1>`}
 
-            ${state.mode === 'transcript' ? `
+            ${state.mode === 'transcript' && state.step === 'pick' ? `
                 <div class="row" style="gap:8px;margin-bottom:12px;">
                     <span class="xs muted fw-700">Nguồn ảnh bảng điểm:</span>
                     ${SOURCE_MODES.map((sm) => `
@@ -668,7 +833,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         const stage = container.querySelector('#ocrStage');
         if ((state.step==='pick' && state.mode==='timetable' && !state.batchQueue.length) || (state.step==='review' && effMode==='timetable')) {
             addLookup(stage);
-            stage.insertAdjacentHTML('beforebegin','<p class="small muted" style="margin:10px 0">Để chữ nằm ngang và giữ hàng tiêu đề. Nếu bảng dài, cắt 5–10 dòng mỗi ảnh. Kiểm tra thứ, nhóm và tuần nghỉ trước khi lưu. <a href="https://daotao.ued.udn.vn/wp-content/uploads/2025/08/2025-0804-ThongBao-DieuChinh-KhungThoiGian-GiangDay.pdf" target="_blank" rel="noopener">Giờ tiết 1–12 của UED</a></p>');
+            if (state.step === 'pick') stage.insertAdjacentHTML('beforebegin','<p class="small muted" style="margin:10px 0">Để chữ nằm ngang và giữ hàng tiêu đề. Nếu bảng dài, cắt 5–10 dòng mỗi ảnh. Kiểm tra thứ, nhóm và tuần nghỉ trước khi lưu. <a href="https://daotao.ued.udn.vn/wp-content/uploads/2025/08/2025-0804-ThongBao-DieuChinh-KhungThoiGian-GiangDay.pdf" target="_blank" rel="noopener">Giờ tiết 1–12 của UED</a></p>');
         }
 
         if (state.step === 'pick') {
@@ -676,20 +841,25 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 <div class="card">
                     <div class="dropzone" id="ocrDrop">
                         <div class="quick-icon" style="width:52px;height:52px;margin:0 auto 10px;">${icon('upload-cloud')}</div>
-                        <div class="fw-800" style="font-size:16px;">Tải ảnh ${esc(modeObj.title)} lên để quét OCR</div>
-                        <div class="small muted" style="margin:6px 0 14px;">Chọn <strong>1 ảnh</strong> để mở trình cắt &amp; chỉnh sáng, hoặc chọn <strong>2–6 ảnh</strong> để quét hàng loạt theo lô. Hỗ trợ JPG, PNG, WebP, HEIC.</div>
+                        <div class="fw-800" style="font-size:16px;">Chọn ảnh ${state.mode === 'auto' ? 'chụp trang QLHT' : esc(modeObj.title.toLowerCase())}</div>
+                        <div class="small muted" style="margin:6px 0 14px;">Một ảnh thì cắt và chỉnh được trước khi quét. Chọn 2 đến 6 ảnh thì quét lần lượt. Để chữ nằm ngang, thấy cả hàng tiêu đề.</div>
                         <div class="row" style="justify-content:center;">
-                            <label class="btn btn-primary">${icon('image')} Chọn 1 hoặc nhiều ảnh<input type="file" id="fileGallery" accept="image/*" multiple hidden /></label>
-                            <label class="btn btn-yellow">${icon('camera')} Chụp bằng camera<input type="file" id="fileCamera" accept="image/*" capture="environment" hidden /></label>
+                            <label class="btn btn-primary">${icon('image')} Chọn ảnh<input type="file" id="fileGallery" accept="image/*" multiple hidden /></label>
+                            <label class="btn btn-yellow">${icon('camera')} Chụp ảnh<input type="file" id="fileCamera" accept="image/*" capture="environment" hidden /></label>
                         </div>
                     </div>
                     <div class="warn-strip" style="margin-top:14px;">
                         ${icon('info')}
-                        <span>Lưu ý bảo mật trên iOS/Android: ứng dụng chỉ đọc ảnh chụp màn hình bạn chọn từ thư viện hoặc camera, không tự đọc màn hình ứng dụng khác.</span>
+                        <span id="scanWhere">${canScanHere() && !cannotHere
+                            ? 'Máy bạn tự đọc ảnh, ảnh không gửi đi đâu. Chỉ chữ trong ảnh được gửi lên để đối chiếu mã môn, máy chủ không lưu lại.'
+                            : 'Máy này không tự đọc được ảnh. App sẽ hỏi bạn trước khi gửi ảnh cho máy chủ đọc.'}</span>
                     </div>
                 </div>
             `;
             renderIcons(stage);
+            if (canScanHere() && !cannotHere) readerSaved().then((saved) => {
+                if (!saved) stage.querySelector('#scanWhere')?.append(' Lần đầu cần tải bộ đọc ảnh khoảng 20 MB, nên dùng Wi-Fi.');
+            });
 
             const handleFiles = (fileList) => {
                 const files = Array.from(fileList || []).filter(Boolean);
@@ -715,6 +885,8 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 handleFiles(e.dataTransfer.files);
             };
 
+            if (['timetable', 'exam'].includes(state.mode)) addPaste(stage);
+
             // Render OCR Scan History (ocr_jobs)
             getAll('ocr_jobs').then((jobs) => {
                 if (!jobs.length || state.step !== 'pick') return;
@@ -724,14 +896,14 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 histEl.style.marginTop = '16px';
                 const modeLabel = (id) => modeMetaById(id).title || id;
                 histEl.innerHTML = `
-                    <div class="card-title"><span>Lịch sử quét OCR gần đây (${jobs.length})</span></div>
+                    <div class="card-title"><span>Đã quét gần đây (${jobs.length})</span></div>
                     <div class="stack" style="gap:8px;">
                         ${sorted.map((j) => {
                             const cnt = Array.isArray(j.extractedData) ? `${j.extractedData.length} dòng` : 'Tóm tắt';
                             return `
                                 <div class="row-between" style="border:1px solid var(--border);border-radius:12px;padding:8px 12px;">
                                     <div class="row" style="gap:10px;min-width:0;">
-                                        ${j.originalImage ? `<img src="${esc(j.originalImage)}" alt="Ảnh OCR" style="width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />` : `<span class="quick-icon" style="width:36px;height:36px;">${icon('file-text')}</span>`}
+                                        ${j.originalImage ? `<img src="${esc(j.originalImage)}" alt="Ảnh đã quét" style="width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />` : `<span class="quick-icon" style="width:36px;height:36px;">${icon('file-text')}</span>`}
                                         <div style="min-width:0;">
                                             <div class="fw-700 small">${esc(modeLabel(j.imageType))} · ${cnt}</div>
                                             <div class="xs muted tabular">${esc((j.createdAt || '').replace('T', ' ').slice(0, 16))} · Độ tin cậy ${j.confidence || 0}%</div>
@@ -748,7 +920,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 histEl.querySelectorAll('[data-del-job]').forEach((btn) => {
                     btn.onclick = async () => {
                         await deleteItem('ocr_jobs', btn.dataset.delJob);
-                        toast('Đã xóa mục lịch sử OCR', 'success');
+                        toast('Đã xóa', 'success');
                         paint();
                     };
                 });
@@ -768,7 +940,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             stage.innerHTML = `
                 <div class="card empty-state">
                     <div class="empty-icon">${icon('scan-text')}</div>
-                    <h4>Đang nhận diện ${esc(modeObj.title)}...</h4>
+                    <h4>Đang đọc ảnh</h4>
                     <p><span id="ocrProgress" aria-live="polite">Đang chuẩn bị ảnh…</span></p>
                 </div>
             `;
@@ -778,9 +950,10 @@ export async function renderOcrCenter(container, navigate, params = {}) {
 
         // Step: review
         const warnings = state.result?.warnings || [];
+        const targetSem = semesters.find((s) => s.semesterId === state.targetSemesterId);
         const semOptions = semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.targetSemesterId ? 'selected' : ''}>${esc(semesterFullLabel(s))}</option>`).join('');
         const autoBanner = state.result?.autoDetected
-            ? `<div class="ok-strip">${icon('sparkles')}<span>Đã tự nhận diện: <strong>${esc(effObj.title)}</strong> (${state.result.detectionConfidence || 0}%) — ${esc(state.result.detectionReason || '')}</span></div>`
+            ? `<div class="ok-strip">${icon('sparkles')}<span>App nhận ra đây là <strong>${esc(effObj.title.toLowerCase())}</strong>. Không đúng thì bấm Ảnh khác và chọn loại ảnh.</span></div>`
             : '';
         const mismatchMeta = state.result?.modeMismatch ? modeMetaById(state.result.detectedMode) : null;
         const mismatchBanner = mismatchMeta
@@ -794,11 +967,11 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             <div class="card stack">
                 <div class="row-between">
                     <div>
-                        <h3 style="margin:0;">Xem &amp; chỉnh sửa kết quả OCR (${esc(effObj.title)})</h3>
-                        <div class="xs muted">Engine: ${esc(state.result?.engine || 'rapidocr-onnx')} · Hãy kiểm tra các ô tô vàng trước khi nhấn Xác nhận &amp; Lưu.</div>
+                        <h3 style="margin:0;">${esc(effObj.title)}</h3>
+                        <div class="xs muted">So với ảnh bên dưới, nhất là các dòng tô vàng.</div>
                     </div>
                     <div class="row">
-                        <button class="btn btn-outline btn-sm" id="btnReprocess">${icon('rotate-cw')} Xử lý lại ảnh</button>
+                        <button class="btn btn-outline btn-sm" id="btnReprocess">${icon('rotate-cw')} Cắt lại</button>
                         <button class="btn btn-outline btn-sm" id="btnNewScan">${icon('image-plus')} Ảnh khác</button>
                     </div>
                 </div>
@@ -807,33 +980,46 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 ${mismatchBanner}
                 ${warnings.map((w) => `<div class="warn-strip">${icon('alert-triangle')}<span>${esc(w)}</span></div>`).join('')}
 
+                ${state.processedFile ? '<details class="scan-image" open><summary>Ảnh đã quét</summary><div><img alt="Ảnh đã quét"></div></details>' : ''}
+
                 <div class="form-grid" style="align-items:end;">
                     <div class="field">
-                        <label>Lưu vào học kỳ (bắt buộc xác nhận)</label>
+                        <label>Lưu vào học kỳ</label>
                         <select class="select" id="ocrTargetSem">${semOptions}</select>
                     </div>
                     <label class="row small" style="cursor:pointer;padding-bottom:10px;">
                         <input type="checkbox" id="chkKeepImg" ${state.keepImage ? 'checked' : ''} />
-                        Lưu giữ ảnh gốc trong lịch sử OCR trên máy
+                        Giữ ảnh gốc trên máy này
                     </label>
                 </div>
 
                 ${effMode==='timetable'?`<label>Ngày bắt đầu tuần 1 (áp dụng cho học kỳ đã chọn)
-                    <input class="input" type="date" id="weekOne" value="${esc(state.result?.meta?.week_start||'')}"></label>`:''}
+                    <input class="input" type="date" id="weekOne" value="${esc(weekOneFor(targetSem))}"></label>${state.result?.meta?.week_start && !state.result.meta.week_typed && targetSem && !weekStartFits(state.result.meta.week_start, targetSem) ? `<div class="warn-strip" id="weekOff"><span>QLHT ghi tuần 1 từ ${esc(state.result.meta.week_start.split('-').reverse().join('/'))}, đó là ngày của học kỳ khác. Ứng dụng giữ ngày của ${esc(semesterFullLabel(targetSem).toLowerCase())}.</span></div>` : ''}`:''}
                 ${effMode==='exam' && state.result?.meta?.faculty_courses?.length?`<details><summary>Học phần khoa bố trí · chưa có ngày thi</summary>
                     ${state.result.meta.faculty_courses.map((c,i)=>`<div class="form-grid">${Object.entries({ma_hp:'Mã HP',ten_mon:'Tên môn',nhom:'Nhóm',tin_chi:'TC',hinh_thuc:'Hình thức'}).map(([k,l])=>`<label>${l}<input class="input" data-faculty="${i}" data-prop="${k}" value="${esc(c[k]??'')}"></label>`).join('')}</div>`).join('')}</details>`:''}
                 <div id="ocrReviewBody"></div>
+                ${effMode === 'timetable' && state.leftover && state.batchQueue.length < 2 ? `<label class="row small" style="cursor:pointer;">
+                    <input type="checkbox" id="chkReplaceAll" ${state.replaceAll ? 'checked' : ''} />
+                    Bỏ ${state.leftover} buổi đã lưu trong học kỳ này mà ảnh không có. Chọn khi lần quét trước bị sai.
+                </label>` : ''}
 
-                <div class="row-between" style="padding-top:8px;border-top:1px solid var(--border);">
-                    <button class="btn btn-outline" id="btnCancelReview">Hủy bỏ</button>
-                    <button class="btn btn-success" id="btnConfirmSave">${icon('check')} Xác nhận &amp; Lưu</button>
+                <div class="row-between review-save">
+                    <button class="btn btn-outline" id="btnCancelReview">Bỏ</button>
+                    <button class="btn btn-success" id="btnConfirmSave">${icon('check')} Lưu</button>
                 </div>
             </div>
         `;
         renderIcons(stage);
 
+        const preview = stage.querySelector('.scan-image img');
+        if (preview) {
+            preview.src = URL.createObjectURL(state.processedFile);
+            preview.onload = () => URL.revokeObjectURL(preview.src);
+            preview.onerror = () => preview.closest('details').remove(); // HEIC trên trình duyệt không mở được
+            preview.onclick = () => preview.classList.toggle('zoomed');
+        }
         const weekOne = stage.querySelector('#weekOne');
-        if(weekOne) weekOne.onchange=()=>{(state.result.meta??={}).week_start=weekOne.value;};
+        if(weekOne) weekOne.onchange=()=>{(state.result.meta??={}).week_typed=weekOne.value;};
         stage.querySelectorAll('[data-faculty]').forEach(input=>input.oninput=()=>{
             state.result.meta.faculty_courses[+input.dataset.faculty][input.dataset.prop]=input.value;
         });
@@ -851,6 +1037,8 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             syncBackToActiveQueue();
             paint();
         };
+        const replace = stage.querySelector('#chkReplaceAll');
+        if (replace) replace.onchange = () => { state.replaceAll = replace.checked; };
         stage.querySelector('#chkKeepImg').onchange = (e) => { state.keepImage = e.target.checked; };
         stage.querySelector('#btnReprocess').onclick = () => { state.step = 'edit'; paint(); };
         stage.querySelector('#btnNewScan').onclick = () => { state.step = 'pick'; paint(); };
@@ -920,7 +1108,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
 
         // Table review for timetable, exam, transcript
         if (!state.editedRows.length) {
-            body.innerHTML = `<div class="empty-state"><p>Không tách được dòng dữ liệu nào. Bạn có thể nhấn <strong>Xử lý lại ảnh</strong> để cắt sát bảng hơn hoặc thêm thủ công ở màn hình chính.</p></div>`;
+            body.innerHTML = `<div class="empty-state"><p>Không tách được dòng dữ liệu nào. Bạn có thể nhấn <strong>Cắt lại</strong> để cắt sát bảng hơn hoặc thêm thủ công ở màn hình chính.</p></div>`;
             return;
         }
 
@@ -931,6 +1119,9 @@ export async function renderOcrCenter(container, navigate, params = {}) {
         };
 
         const dupCount = state.editedRows.filter((r) => r._duplicate).length;
+        const clash = effMode === 'timetable' ? clashesInside(state.editedRows) : [];
+        const marks = (r, i) => [r._duplicate && 'Đã lưu', r._update && 'Sửa bản đã lưu', clash[i] && `Trùng giờ với ${esc(clash[i])}, xem lại`]
+            .filter(Boolean).map((t) => `<div class="xs"><span class="badge badge-orange">${t}</span></div>`).join('');
         const toolbarHtml = `
             <div class="row-between" style="margin-bottom:8px;">
                 <div class="row" style="gap:8px;">
@@ -943,18 +1134,18 @@ export async function renderOcrCenter(container, navigate, params = {}) {
 
         if (effMode === 'timetable') {
             body.innerHTML = toolbarHtml + `
-                <div class="table-wrap">
-                    <table class="data-table">
+                <div class="table-wrap review-wrap">
+                    <table class="data-table review-table">
                         <thead><tr><th>Lưu</th><th>Mã HP</th><th>Tên học phần</th><th>Thứ</th><th>Tiết</th><th>Tuần học</th><th>Phòng</th><th>Nhóm HP</th><th>TC</th><th>Sĩ số</th><th>Buổi</th><th>Giảng viên</th><th>Bắt đầu</th><th>Kết thúc</th><th>Độ tin cậy</th><th></th></tr></thead>
                         <tbody>
                             ${state.editedRows.map((r, i) => `
-                                <tr class="${r._duplicate ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
+                                <tr class="${r._duplicate || clash[i] ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
                                     <td><input type="checkbox" data-inc="${i}" ${r._include !== false ? 'checked' : ''} /></td>
                                     <td><input class="input tabular" style="min-width:92px;padding:6px;" data-i="${i}" data-f="ma_hp" value="${esc(r.ma_hp || '')}" /></td>
-                                    <td><input class="input" style="min-width:170px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${r._duplicate ? '<div class="xs"><span class="badge badge-orange">Trùng đã lưu</span></div>' : ''}</td>
+                                    <td><input class="input" style="min-width:170px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${marks(r, i)}</td>
                                     <td><select class="input" style="min-width:105px" data-i="${i}" data-f="thu"><option value="">Chọn thứ</option>${[2,3,4,5,6,7,8].map(d=>`<option value="${d}" ${Number(r.thu)===d?'selected':''}>${d===8?'Chủ nhật':'Thứ '+d}</option>`).join('')}</select></td>
                                     <td><input class="input tabular" style="width:86px;padding:6px;" data-i="${i}" data-f="tiet" value="${esc(Array.isArray(r.tiet) ? r.tiet.join(',') : (r.tiet || ''))}" /></td>
-                                    <td><input class="input tabular" style="min-width:120px;padding:6px;" data-i="${i}" data-f="tuan" value="${esc(Array.isArray(r.tuan) ? r.tuan.join(',') : (r.tuan || ''))}" placeholder="1,2,3,5" /></td>
+                                    <td><input class="input tabular" style="min-width:120px;padding:6px;" data-i="${i}" data-f="tuan" value="${esc(Array.isArray(r.tuan) ? weekRanges(r.tuan) : (r.tuan || ''))}" placeholder="1-8, 10-15" /></td>
                                     <td><input class="input" style="width:86px;padding:6px;" data-i="${i}" data-f="phong" value="${esc(r.phong || '')}" /></td>
                                     <td><input class="input" style="min-width:99px" data-i="${i}" data-f="nhom" value="${esc(r.nhom || '')}"/>${r.provisional?'Dự kiến':''}</td>
                                     <td><input class="input" style="min-width:63px" type="number" min="1" max="30" data-i="${i}" data-f="tin_chi" value="${esc(r.tin_chi || '')}"/></td>
@@ -973,15 +1164,15 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             `;
         } else if (effMode === 'exam') {
             body.innerHTML = toolbarHtml + `
-                <div class="table-wrap">
-                    <table class="data-table">
+                <div class="table-wrap review-wrap">
+                    <table class="data-table review-table">
                         <thead><tr><th>Lưu</th><th>Mã HP</th><th>Môn thi</th><th>Ngày thi</th><th>Giờ</th><th>Phòng</th><th>SBD</th><th>Hình thức</th><th>Nhóm HP</th><th>Nhóm thi</th><th>Buổi</th><th>Ngày đăng ký hoãn</th><th>Lý do</th><th>Trạng thái duyệt</th><th>Ngày duyệt</th><th>Độ tin cậy</th><th></th></tr></thead>
                         <tbody>
                             ${state.editedRows.map((r, i) => `
-                                <tr class="${r._duplicate ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
+                                <tr class="${r._duplicate || clash[i] ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
                                     <td><input type="checkbox" data-inc="${i}" ${r._include !== false ? 'checked' : ''} /></td>
                                     <td><input class="input tabular" style="min-width:88px;padding:6px;" data-i="${i}" data-f="ma_hp" value="${esc(r.ma_hp || '')}" /></td>
-                                    <td><input class="input" style="min-width:160px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${r._duplicate ? '<div class="xs"><span class="badge badge-orange">Trùng đã lưu</span></div>' : ''}</td>
+                                    <td><input class="input" style="min-width:160px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${marks(r, i)}</td>
                                     <td><input class="input tabular" style="width:130px;padding:6px;" type="date" data-i="${i}" data-f="iso_date" value="${esc(r.iso_date || (r.ngay && r.ngay.includes('-') && r.ngay.length === 10 ? r.ngay.split('-').reverse().join('-') : ''))}" /></td>
                                     <td><input class="input tabular" style="width:84px;padding:6px;" type="time" data-i="${i}" data-f="gio" value="${esc(r.gio || '')}" /></td>
                                     <td><input class="input" style="width:86px;padding:6px;" data-i="${i}" data-f="phong" value="${esc(r.phong || '')}" /></td>
@@ -1004,16 +1195,16 @@ export async function renderOcrCenter(container, navigate, params = {}) {
             `;
         } else {
             body.innerHTML = toolbarHtml + `
-                <div class="table-wrap">
-                    <table class="data-table">
+                <div class="table-wrap review-wrap">
+                    <table class="data-table review-table">
                         <thead><tr><th>Lưu</th><th>Mã HP</th><th>Tên học phần</th><th>TC</th><th>Điểm 10</th><th>Chữ</th><th>Lần</th><th>Độ tin cậy</th><th></th></tr></thead>
                         <tbody>
                             ${state.editedRows.map((r, i) => `
-                                <tr class="${r._duplicate ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
+                                <tr class="${r._duplicate || clash[i] ? 'row-warn' : ((r.confidence || 70) < 65 || r.validation_status === 'needs_review' ? 'row-warn' : '')}">
                                     <td><input type="checkbox" data-inc="${i}" ${r._include !== false ? 'checked' : ''} /></td>
                                     <td><input class="input tabular" style="min-width:88px;padding:6px;" data-i="${i}" data-f="ma_hp" value="${esc(r.ma_hp || '')}" /></td>
-                                    <td><input class="input" style="min-width:170px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${r._duplicate ? '<div class="xs"><span class="badge badge-orange">Trùng đã lưu</span></div>' : ''}</td>
-                                    <td><input class="input tabular" style="width:52px;padding:6px;" type="number" min="1" max="15" data-i="${i}" data-f="tin_chi" value="${esc(r.tin_chi ?? 3)}" /></td>
+                                    <td><input class="input" style="min-width:170px;padding:6px;" data-i="${i}" data-f="ten_mon" value="${esc(r.ten_mon || '')}" />${marks(r, i)}</td>
+                                    <td><input class="input tabular" style="width:52px;padding:6px;" type="number" min="0" max="15" data-i="${i}" data-f="tin_chi" value="${esc(r.tin_chi ?? 3)}" /></td>
                                     <td><input class="input tabular" style="width:68px;padding:6px;" type="number" step="0.1" min="0" max="10" data-i="${i}" data-f="diem_10" value="${esc(r.diem_10 ?? '')}" /></td>
                                     <td><input class="input" style="width:58px;padding:6px;" data-i="${i}" data-f="diem_he_4" value="${esc(r.diem_he_4 || '')}" /></td>
                                     <td><input class="input tabular" style="width:50px;padding:6px;" type="number" min="1" max="5" data-i="${i}" data-f="lan" value="${esc(r.lan ?? 1)}" /></td>
@@ -1026,6 +1217,7 @@ export async function renderOcrCenter(container, navigate, params = {}) {
                 </div>
             `;
         }
+        markReviewTable(body, effMode);
         renderIcons(body);
 
         const btnAll = body.querySelector('#btnOcrSelectAll');

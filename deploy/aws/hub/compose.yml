@@ -1,0 +1,120 @@
+# Một máy chủ chạy trọn Student Hub: web, quét ảnh, Redis, MongoDB, HTTPS. Biến lấy từ .env cùng thư mục.
+# Dùng MongoDB trong máy: COMPOSE_PROFILES=local-db và MONGO_PASSWORD. Dùng Atlas: đặt MONGODB_URI, bỏ COMPOSE_PROFILES.
+name: ued-hub
+
+x-app: &app
+  image: ued-hub-app
+  restart: always
+  ulimits: { nofile: 65536 }
+  logging: &logs
+    driver: json-file
+    options: { max-size: 20m, max-file: "5" }
+  environment: &env
+    MONGODB_URI: ${MONGODB_URI:-mongodb://hub:${MONGO_PASSWORD:-}@mongo:27017/?authSource=admin}
+    MONGODB_DB_NAME: ${MONGODB_DB_NAME:-ued_hub}
+    MONGODB_ALLOW_FALLBACK: "0"
+    MONGODB_POOL: "20"
+    DB_PREPARED: "1"
+    HUB_REQUIRE_DB: "1"
+    # Tài khoản quản trị đầu tiên, chỉ dùng khi chưa có quản trị nào
+    HUB_ADMIN_LOGIN: ${HUB_ADMIN_LOGIN:-}
+    HUB_ADMIN_PASSWORD: ${HUB_ADMIN_PASSWORD:-}
+    HUB_RETENTION_DAYS: ${HUB_RETENTION_DAYS:-180}
+    HUB_AI_DAILY: ${HUB_AI_DAILY:-2000}
+    STUDENT_API_URL: ${STUDENT_API_URL:-}
+    STUDENT_API_KEY: ${STUDENT_API_KEY:-}
+    STUDENT_API_HEADER: ${STUDENT_API_HEADER:-}
+    STUDENT_API_FIELDS: ${STUDENT_API_FIELDS:-}
+    RATE_LIMIT_STORAGE: redis://redis:6379/0
+    OCR_ENABLED: ${OCR_ENABLED:-1}
+    OCR_QUEUE_MAX: ${OCR_QUEUE_MAX:-200}
+    OCR_AVG_SECONDS: "4"
+    TRUST_PROXY: "1"
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+
+services:
+  # Nạp danh mục môn và tạo chỉ mục đúng một lần, trước khi các tiến trình web cùng khởi động.
+  prepare:
+    <<: *app
+    build:
+      context: ../../..
+      dockerfile: deploy/aws/Dockerfile
+    restart: "no"
+    command: ["python", "seed_db.py", "--skip-if-seeded"]
+    depends_on:
+      mongo: { condition: service_healthy, required: false }
+
+  app:
+    <<: *app
+    command: ["gunicorn", "--bind", "0.0.0.0:8000", "--worker-class", "gthread", "--workers", "${WEB_WORKERS:-6}", "--threads", "16", "--timeout", "60", "--keep-alive", "75", "--max-requests", "20000", "--max-requests-jitter", "4000", "app:app"]
+    depends_on: &ready
+      prepare: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    healthcheck: &alive
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 40s
+
+  # Quét ảnh ăn trọn CPU nên chạy riêng, có trần, để không kéo chậm các trang khác.
+  # Phải đúng một tiến trình: hàng đợi nằm trong bộ nhớ của nó.
+  ocr:
+    <<: *app
+    command: ["gunicorn", "--bind", "0.0.0.0:8000", "--worker-class", "gthread", "--workers", "1", "--threads", "64", "--timeout", "180", "app:app"]
+    environment:
+      <<: *env
+      OMP_NUM_THREADS: "2"
+      WARMUP: ${OCR_ENABLED:-1}
+    cpus: 2
+    cpu_shares: 256 # lúc máy bận, các trang khác được ưu tiên trước
+    mem_limit: 800m
+    depends_on: *ready
+    healthcheck: *alive
+
+  redis:
+    image: redis:8-alpine
+    restart: always
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-ttl"]
+    logging: *logs
+
+  mongo:
+    image: mongo:8
+    profiles: [local-db]
+    restart: always
+    command: ["--wiredTigerCacheSizeGB", "${MONGO_CACHE_GB:-2}"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: hub
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-}
+    ulimits: { nofile: 65536 }
+    volumes:
+      - ${DATA_DIR:-./data}/mongo:/data/db
+    logging: *logs
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # Chỉ chạy khi deploy/vps/backup.sh gọi.
+  dump:
+    image: mongo:8
+    profiles: [tools]
+    environment:
+      MONGODB_URI: ${MONGODB_URI:-mongodb://hub:${MONGO_PASSWORD:-}@mongo:27017/?authSource=admin}
+      MONGODB_DB_NAME: ${MONGODB_DB_NAME:-ued_hub}
+
+  proxy:
+    build:
+      context: ../../..
+      dockerfile: deploy/aws/hub/Dockerfile.proxy
+    restart: always
+    ports: ["${HUB_BIND:-}80:80", "${HUB_BIND:-}443:443", "${HUB_BIND:-}443:443/udp"]
+    environment:
+      HUB_DOMAIN: ${HUB_DOMAIN:?}
+    ulimits: { nofile: 65536 }
+    volumes:
+      - ${DATA_DIR:-./data}/caddy:/data
+    logging: *logs
+    depends_on:
+      app: { condition: service_healthy }

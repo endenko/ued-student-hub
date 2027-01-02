@@ -4,11 +4,16 @@
  *   1. Pomodoro & Nhật ký tự học (study_sessions)
  *   2. Theo dõi chuyên cần 20% / Cảnh báo cấm thi UED (attendance_logs)
  *   3. Dự toán học phí tín chỉ UED (Sư phạm NĐ116 vs Cử nhân ngoài SP)
- *   4. Trợ lý ôn thi thông minh (phát hiện dồn lịch thi + tạo lộ trình ôn 1 chạm)
+ *   4. Kế hoạch ôn thi (hub/review-plan.js)
  */
-import { deleteItem, getAll, getCurrentSemester, putItem, uid } from '../db.js';
-import { formatVnNumber } from '../calc-engine.js';
-import { confirmDialog, esc, formatCountdown, icon, renderIcons, semesterShortLabel, setFocusLock, toast } from '../ui.js';
+import { deleteItem, getAll, getById, getCurrentSemester, putItem, uid } from '../db.js';
+import { renderReview } from '../hub/review-plan.js';
+import { dueOf, isDue, review } from '../hub/srs.js';
+import { localIso, vnDate } from '../hub/agenda.js';
+import { attendanceOf, lastMeeting, periodsOf } from '../hub/attendance.js';
+import { courseKey, semesterCourses } from '../hub/courses.js';
+import { attemptOf, formatVnNumber } from '../calc-engine.js';
+import { confirmDialog, esc, icon, renderIcons, semesterShortLabel, setFocusLock, toast } from '../ui.js';
 
 const PRESETS = [
     { id: '40_20', work: 40, brk: 20, label: '40/20 Học sâu' },
@@ -188,8 +193,11 @@ function formatVnd(n) {
     return `${Math.round(Number(n) || 0).toLocaleString('vi-VN')} đ`;
 }
 
+/** Ngày học theo giờ máy: `completedAt` lưu theo giờ quốc tế nên cắt chuỗi sẽ lệch một ngày trước 7 giờ sáng. */
+const dayOf = (s) => (s.completedAt ? localIso(new Date(s.completedAt)) : '');
+
 function computeStreak(sessions) {
-    const days = new Set(sessions.map((s) => String(s.completedAt || '').slice(0, 10)).filter(Boolean));
+    const days = new Set(sessions.map(dayOf).filter(Boolean));
     if (!days.size) return 0;
     let streak = 0;
     let cursor = todayIso();
@@ -202,19 +210,19 @@ function computeStreak(sessions) {
 }
 
 export async function renderStudyHub(container, navigate, params = {}) {
-    const [semesters, curSem] = await Promise.all([getAll('semesters'), getCurrentSemester()]);
+    const [semesters, curSem, fee] = await Promise.all([getAll('semesters'), getCurrentSemester(), getById('app_settings', 'tuition')]);
     const state = {
         tab: ['pomodoro', 'attendance', 'tuition', 'exam_prep', 'flashcards'].includes(params.tab) ? params.tab : 'pomodoro',
         semesterId: curSem?.semesterId || semesters[0]?.semesterId || '',
         fcDeck: 'all',
-        fcOnlyUnmastered: false,
+        fcOnlyDue: true,
         fcIndex: 0,
         fcFlipped: false,
         fcShuffledIds: null,
         fcShowBatch: false,
-        tuitionType: 'su_pham', // su_pham | ngoai_sp
-        ratePerCredit: 480000,
-        retakeMultiplier: 1.0,
+        tuitionType: fee?.type || 'su_pham', // su_pham | ngoai_sp
+        ratePerCredit: fee?.rate || 0,
+        retakeMultiplier: fee?.multiplier || 1,
         overrideNewCredits: null,
         overrideRetakeCredits: null,
         tuitionDueDate: addDaysIso(todayIso(), 14),
@@ -289,24 +297,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
     async function discoverSemesterCourses(semId) {
         const [classes, courses] = await Promise.all([getAll('timetables'), getAll('student_courses')]);
-        const map = new Map();
-        const add = (code, name, credits) => {
-            const key = (code || name || '').trim().toLowerCase();
-            if (!key) return;
-            if (!map.has(key)) {
-                map.set(key, {
-                    courseKey: key,
-                    courseCode: code || '',
-                    courseName: name || code || 'Học phần',
-                    credits: Number(credits) || 3,
-                });
-            } else if (credits && map.get(key).credits === 3) {
-                map.get(key).credits = Number(credits);
-            }
-        };
-        classes.filter((c) => !semId || c.semesterId === semId).forEach((c) => add(c.courseCode, c.courseName, 3));
-        courses.filter((c) => !semId || c.semesterId === semId || c.courseStatus === 'in_progress').forEach((c) => add(c.courseCode, c.courseName, c.credits));
-        return Array.from(map.values());
+        return semesterCourses(classes, courses, semId).map((c) => ({ courseKey: c.key, courseCode: c.code, courseName: c.name, credits: c.credits || 3 }));
     }
 
     async function logStudySession(durationMin, labelOverride = '') {
@@ -357,8 +348,10 @@ export async function renderStudyHub(container, navigate, params = {}) {
             startAmbient(timerState.ambientMode, timerState.ambientVol);
         }
         acquireWakeLock();
+        // Đếm theo giờ thật: tắt màn hình thì trình duyệt ngưng nhịp, mở lại vẫn đúng.
+        const endsAt = Date.now() + timerState.remainingSec * 1000;
         timerState.intervalId = setInterval(async () => {
-            timerState.remainingSec -= 1;
+            timerState.remainingSec = Math.ceil((endsAt - Date.now()) / 1000);
             if (timerState.remainingSec <= 0) {
                 const finishedPhase = timerState.phase;
                 clearTicker(true);
@@ -391,19 +384,18 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
     async function paint() {
         const sem = semesters.find((s) => s.semesterId === state.semesterId) || curSem;
-        const [sessions, attLogs, courses, exams, reminders, flashcards] = await Promise.all([
+        const [classes, sessions, attLogs, courses, flashcards] = await Promise.all([
+            getAll('timetables'),
             getAll('study_sessions'),
             getAll('attendance_logs'),
             getAll('student_courses'),
-            getAll('examinations'),
-            getAll('reminders'),
             getAll('flashcards'),
         ]);
         const semCourses = await discoverSemesterCourses(state.semesterId);
 
         const today = todayIso();
         const todayMins = sessions
-            .filter((s) => String(s.completedAt || '').slice(0, 10) === today)
+            .filter((s) => dayOf(s) === today)
             .reduce((acc, s) => acc + (Number(s.durationMin) || 0), 0);
         const streak = computeStreak(sessions);
 
@@ -411,7 +403,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
             <section class="hero-blue">
                 <div class="hero-top-row">
                     <div>
-                        <div class="hero-meta">Tiện ích đồng hành cùng sinh viên UED · Local-first</div>
+                        <div class="hero-meta">Dữ liệu tự học lưu trên máy của bạn</div>
                         <h1 class="hero-title">Tự học &amp; Tiện ích</h1>
                     </div>
                     <div class="row">
@@ -419,14 +411,14 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         ${streak > 0 ? `<span class="badge badge-green tabular">Chuỗi ${streak} ngày</span>` : ''}
                     </div>
                 </div>
-                <div class="small" style="opacity:0.9;margin-top:6px;">Bấm giờ tập trung, theo dõi giới hạn vắng 20% cấm thi, dự toán học phí tín chỉ và tạo lộ trình ôn thi tự động.</div>
+                <div class="small" style="opacity:0.9;margin-top:6px;">Bấm giờ tập trung, theo dõi số tiết vắng, dự toán học phí tín chỉ và tạo lộ trình ôn thi tự động.</div>
             </section>
 
             <div class="segmented" style="margin-bottom:16px;">
                 <button class="seg-btn ${state.tab === 'pomodoro' ? 'active' : ''}" data-tab="pomodoro">${icon('timer')} Tự học</button>
-                <button class="seg-btn ${state.tab === 'attendance' ? 'active' : ''}" data-tab="attendance">${icon('user-check')} Chuyên cần 20%</button>
+                <button class="seg-btn ${state.tab === 'attendance' ? 'active' : ''}" data-tab="attendance">${icon('user-check')} Chuyên cần</button>
                 <button class="seg-btn ${state.tab === 'tuition' ? 'active' : ''}" data-tab="tuition">${icon('wallet')} Học phí</button>
-                <button class="seg-btn ${state.tab === 'exam_prep' ? 'active' : ''}" data-tab="exam_prep">${icon('sparkles')} Trợ lý ôn thi</button>
+                <button class="seg-btn ${state.tab === 'exam_prep' ? 'active' : ''}" data-tab="exam_prep">${icon('sparkles')} Kế hoạch ôn thi</button>
                 <button class="seg-btn ${state.tab === 'flashcards' ? 'active' : ''}" data-tab="flashcards">${icon('layers')} Thẻ nhớ</button>
             </div>
 
@@ -442,6 +434,8 @@ export async function renderStudyHub(container, navigate, params = {}) {
         });
 
         const body = container.querySelector('#studyTabBody');
+        const tabs = container.querySelector('[data-tab].active').parentElement;
+        tabs.scrollLeft = tabs.querySelector('.active').offsetLeft - tabs.offsetLeft - 24;
 
         // ── TAB 1: DEEP FOCUS 40-20, FOCUS LOCK & STUDY LOG ──────
         if (state.tab === 'pomodoro') {
@@ -449,7 +443,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
             const total = Math.max(1, currentPhaseTotalMin() * 60);
             const frac = Math.max(0, Math.min(1, timerState.remainingSec / total));
             const sortedSessions = [...sessions].sort((a, b) => String(b.completedAt || '').localeCompare(String(a.completedAt || '')));
-            const todayCycles = sessions.filter((s) => String(s.completedAt || '').slice(0, 10) === today).length;
+            const todayCycles = sessions.filter((s) => dayOf(s) === today).length;
             const goalPct = Math.min(100, Math.round((todayCycles / Math.max(1, timerState.dailyGoalCycles)) * 100));
             const bySubject = new Map();
             sortedSessions.forEach((s) => {
@@ -503,14 +497,14 @@ export async function renderStudyHub(container, navigate, params = {}) {
                             </div>
                         </div>
 
-                        <div class="xs fw-700" id="pomoFocusScore" style="color:${timerState.distractions > 0 ? 'var(--orange)' : 'var(--green)'};">
+                        <div class="xs fw-700" id="pomoFocusScore" style="color:${timerState.distractions > 0 ? 'var(--orange-text)' : 'var(--green-text)'};">
                             Điểm tập trung: ${computeFocusScore()}%${timerState.distractions > 0 ? ` (${timerState.distractions} lần rời tab)` : ''}
                         </div>
 
                         <div class="form-grid" style="width:100%;text-align:left;">
                             <div class="field">
                                 <label>Môn đang học</label>
-                                <select class="select" id="pomoCourse">
+                                <select class="select" id="pomoCourse" aria-label="Môn học">
                                     <option value="">-- Tự học chung --</option>
                                     ${semCourses.map((c) => `<option value="${esc(c.courseKey)}" ${timerState.selectedCourseKey === c.courseKey ? 'selected' : ''}>${esc(c.courseName)}</option>`).join('')}
                                 </select>
@@ -553,7 +547,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                             </div>
                             <div class="row" style="gap:8px;padding-top:6px;border-top:1px solid var(--border);align-items:center;">
                                 <span class="xs fw-700">${icon('volume-2')} Âm nền:</span>
-                                <select class="select" id="ambientMode" style="width:auto;padding:5px 10px;font-size:12.5px;">
+                                <select class="select" id="ambientMode" aria-label="Âm thanh nền" style="width:auto;padding:5px 10px;font-size:12.5px;">
                                     ${AMBIENT_MODES.map((am) => `<option value="${am.id}" ${timerState.ambientMode === am.id ? 'selected' : ''}>${esc(am.label)}</option>`).join('')}
                                 </select>
                                 <input type="range" id="ambientVol" min="0" max="1" step="0.05" value="${timerState.ambientVol}" style="width:90px;" aria-label="Âm lượng âm nền" />
@@ -562,14 +556,14 @@ export async function renderStudyHub(container, navigate, params = {}) {
                     </div>
 
                     <div class="stack">
-                        <div class="grid grid-3" style="gap:10px;">
+                        <div class="grid grid-3 kpi-trio" style="gap:10px;">
                             <div class="kpi-card">
                                 <div class="kpi-label">Hôm nay</div>
-                                <div class="kpi-val tabular" style="color:var(--blue);">${todayMins}<span class="small muted">p</span></div>
+                                <div class="kpi-val tabular" style="color:var(--accent-text);">${todayMins}<span class="small muted">p</span></div>
                             </div>
                             <div class="kpi-card">
                                 <div class="kpi-label">Chuỗi ngày</div>
-                                <div class="kpi-val tabular" style="color:var(--green);">${streak}</div>
+                                <div class="kpi-val tabular" style="color:var(--green-text);">${streak}</div>
                             </div>
                             <div class="kpi-card">
                                 <div class="kpi-label">Mục tiêu</div>
@@ -720,6 +714,10 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
             // Merge discovered courses + any manually added attendance records
             const rows = [...semCourses];
+            const attSem = semesters.find((s) => s.semesterId === state.semesterId) || curSem;
+            const mine = (c) => classes.filter((t) => t.semesterId === attSem?.semesterId && (courseKey(t) === c.courseKey || (t.courseName || '').trim().toLowerCase() === String(c.courseName || '').trim().toLowerCase()));
+            const meetOf = (c) => lastMeeting(mine(c), attSem);
+            const eachOf = (c) => periodsOf(mine(c)[0]) || 3;
             logMap.forEach((l) => {
                 if (!rows.some((r) => r.courseKey === l.courseKey)) {
                     rows.push({ courseKey: l.courseKey, courseCode: l.courseCode, courseName: l.courseName, credits: l.credits || 3 });
@@ -730,10 +728,10 @@ export async function renderStudyHub(container, navigate, params = {}) {
                 <div class="card" style="margin-bottom:14px;">
                     <div class="row-between">
                         <div>
-                            <div class="fw-800">Theo dõi chuyên cần &amp; Giới hạn vắng 20% (Quy chế UED)</div>
-                            <div class="xs muted">Sinh viên nghỉ vượt quá 20% tổng số tiết của học phần có nguy cơ bị cấm thi kết thúc học phần. (Mặc định 1 TC = 15 tiết, có thể chỉnh theo môn.)</div>
+                            <div class="fw-800">Theo dõi chuyên cần</div>
+                            <div class="xs muted">Ứng dụng tính theo mức thường dùng là vắng không quá 20% số tiết. Mức thật nằm trong đề cương từng môn, hãy hỏi giảng viên. 1 tín chỉ tính 15 tiết, bạn chỉnh được theo môn.</div>
                         </div>
-                        <select class="select" id="attSemSel" style="width:auto;min-width:150px;">
+                        <select class="select" id="attSemSel" aria-label="Học kỳ" style="width:auto;min-width:150px;">
                             ${semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.semesterId ? 'selected' : ''}>${esc(semesterShortLabel(s))}</option>`).join('')}
                         </select>
                     </div>
@@ -744,15 +742,15 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         ${rows.map((c) => {
                             const existing = logMap.get(c.courseKey);
                             const credits = existing?.credits || c.credits || 3;
-                            const totalPeriods = existing?.totalPeriods || credits * 15;
-                            const maxAllowed = Math.max(1, Math.floor(totalPeriods * 0.2));
+                            const { total: totalPeriods, max: maxAllowed, used: absentPeriods, ratio, state: level } = attendanceOf(existing, credits);
                             const absences = Array.isArray(existing?.absences) ? existing.absences : [];
-                            const absentPeriods = absences.reduce((acc, a) => acc + (Number(a.periods) || 0), 0);
-                            const ratio = absentPeriods / maxAllowed;
                             const pct = Math.min(100, Math.round(ratio * 100));
-                            const statusCls = ratio >= 0.85 ? 'danger' : (ratio >= 0.5 ? 'warn' : 'safe');
-                            const badgeCls = ratio >= 0.85 ? 'badge-red' : (ratio >= 0.5 ? 'badge-orange' : 'badge-green');
-                            const badgeText = absentPeriods > maxAllowed ? 'Vượt 20% — Nguy cơ cấm thi!' : (ratio >= 0.85 ? 'Sát giới hạn cấm thi!' : (ratio >= 0.5 ? 'Cần chú ý' : 'An toàn'));
+                            const statusCls = level !== 'ok' ? 'danger' : (ratio >= 0.5 ? 'warn' : 'safe');
+                            const badgeCls = level !== 'ok' ? 'badge-red' : (ratio >= 0.5 ? 'badge-orange' : 'badge-green');
+                            const badgeText = absentPeriods > maxAllowed ? 'Vượt mức 20%, có thể bị cấm thi' : (level === 'near' ? 'Sát mức 20%' : (ratio >= 0.5 ? 'Cần chú ý' : 'An toàn'));
+                            const meet = meetOf(c);
+                            const each = meet?.count || eachOf(c);
+                            const again = meet && absences.some((a) => a.date === meet.date);
                             const expanded = state.expandedCourseKey === c.courseKey || state.expandedCourseKey === c.courseCode;
                             return `
                                 <div class="card att-card">
@@ -770,7 +768,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                                     <div class="att-meter"><div class="att-fill ${statusCls}" style="width:${pct}%;"></div></div>
                                     <div class="row-between" style="margin-top:10px;">
                                         <div class="row" style="gap:6px;">
-                                            <button class="btn btn-danger btn-sm" data-abs-quick="${esc(c.courseKey)}" data-cname="${esc(c.courseName)}" data-ccode="${esc(c.courseCode)}" data-cr="${credits}">${icon('plus')} Vắng 1 buổi (3 tiết)</button>
+                                            <button class="btn btn-danger btn-sm" data-abs-quick="${esc(c.courseKey)}" data-cname="${esc(c.courseName)}" data-ccode="${esc(c.courseCode)}" data-cr="${credits}" ${again ? 'disabled' : ''}>${icon('plus')} ${again ? `Đã ghi vắng ${esc(vnDate(meet.date).toLowerCase())}` : meet ? `Vắng ${esc(vnDate(meet.date).toLowerCase())} (${each} tiết)` : `Vắng 1 buổi (${each} tiết)`}</button>
                                             <button class="btn btn-outline btn-sm" data-abs-toggle="${esc(c.courseKey)}">${expanded ? 'Ẩn chi tiết' : `Chi tiết (${absences.length})`}</button>
                                         </div>
                                         ${absences.length ? `<button class="btn btn-outline btn-sm" data-abs-undo="${esc(c.courseKey)}">Hoàn tác</button>` : ''}
@@ -779,14 +777,14 @@ export async function renderStudyHub(container, navigate, params = {}) {
                                         <div class="stack" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);gap:8px;">
                                             <div class="row" style="gap:8px;align-items:end;">
                                                 <div class="field" style="width:120px;"><label>Tổng số tiết môn</label><input class="input tabular" type="number" min="5" max="150" data-total-p="${esc(c.courseKey)}" value="${totalPeriods}" /></div>
-                                                <div class="field" style="width:130px;"><label>Ngày vắng</label><input class="input tabular" type="date" id="absDate_${esc(c.courseKey)}" value="${todayIso()}" /></div>
-                                                <div class="field" style="width:86px;"><label>Số tiết</label><input class="input tabular" type="number" min="1" max="10" id="absPeriods_${esc(c.courseKey)}" value="2" /></div>
+                                                <div class="field" style="width:130px;"><label>Ngày vắng</label><input class="input tabular" type="date" id="absDate_${esc(c.courseKey)}" value="${meet?.date || todayIso()}" /></div>
+                                                <div class="field" style="width:86px;"><label>Số tiết</label><input class="input tabular" type="number" min="1" max="10" id="absPeriods_${esc(c.courseKey)}" value="${each}" /></div>
                                                 <div class="field" style="flex:1;min-width:120px;"><label>Lý do</label><input class="input" id="absNote_${esc(c.courseKey)}" placeholder="Ốm / công tác..." /></div>
                                                 <button class="btn btn-primary btn-sm" data-abs-add="${esc(c.courseKey)}" data-cname="${esc(c.courseName)}" data-ccode="${esc(c.courseCode)}" data-cr="${credits}">Lưu</button>
                                             </div>
                                             ${absences.map((a) => `
                                                 <div class="row-between xs" style="background:var(--muted);padding:6px 10px;border-radius:10px;">
-                                                    <span class="tabular"><strong>${esc(a.date)}</strong> · ${a.periods} tiết ${a.note ? `· ${esc(a.note)}` : ''}</span>
+                                                    <span class="tabular"><strong>${esc(vnDate(a.date))}</strong> · ${a.periods} tiết ${a.note ? `· ${esc(a.note)}` : ''}</span>
                                                     <button class="btn btn-outline btn-sm" style="padding:2px 8px;" data-abs-del="${esc(c.courseKey)}|${esc(a.id)}">Xóa</button>
                                                 </div>
                                             `).join('') || '<div class="xs muted">Chưa ghi nhận buổi vắng nào.</div>'}
@@ -801,7 +799,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         <div class="empty-icon">${icon('user-check')}</div>
                         <h4>Chưa có môn học trong học kỳ này</h4>
                         <p>Nhập thời khóa biểu hoặc bảng điểm học kỳ để hệ thống tự động lập danh sách theo dõi chuyên cần.</p>
-                        <button class="btn btn-primary" id="btnGoOcrAtt">${icon('camera')} Quét TKB bằng OCR</button>
+                        <button class="btn btn-primary" id="btnGoOcrAtt">${icon('camera')} Quét ảnh thời khóa biểu</button>
                     </div>
                 `}
             `;
@@ -834,10 +832,13 @@ export async function renderStudyHub(container, navigate, params = {}) {
             body.querySelectorAll('[data-abs-quick]').forEach((btn) => {
                 btn.onclick = async () => {
                     const key = btn.dataset.absQuick;
+                    const row = rows.find((r) => r.courseKey === key);
+                    const meet = meetOf(row);
+                    const periods = meet?.count || eachOf(row);
                     await upsertAttendance(key, { name: btn.dataset.cname, code: btn.dataset.ccode, cr: btn.dataset.cr }, (rec) => {
-                        rec.absences.push({ id: uid('ab'), date: todayIso(), periods: 3, excused: false, note: 'Nghỉ 1 buổi' });
+                        rec.absences.push({ id: uid('ab'), date: meet?.date || todayIso(), periods, excused: false, note: '' });
                     });
-                    toast('Đã ghi nhận vắng 3 tiết', 'info');
+                    toast(`Đã ghi vắng ${periods} tiết`, 'info');
                     paint();
                 };
             });
@@ -907,8 +908,10 @@ export async function renderStudyHub(container, navigate, params = {}) {
         // ── TAB 3: TUITION ESTIMATOR ──────────────────────────────
         if (state.tab === 'tuition') {
             const semCourses = courses.filter((c) => !state.semesterId || c.semesterId === state.semesterId);
-            const autoNew = semCourses.filter((c) => (Number(c.attemptNumber) || 1) === 1).reduce((s, c) => s + (Number(c.credits) || 0), 0);
-            const autoRetake = semCourses.filter((c) => (Number(c.attemptNumber) || 1) >= 2).reduce((s, c) => s + (Number(c.credits) || 0), 0);
+            const again = (c) => Number(c.attemptNumber) > 1 || attemptOf(c, courses) > 1;
+            const autoNew = semCourses.filter((c) => !again(c)).reduce((s, c) => s + (Number(c.credits) || 0), 0);
+            const autoRetake = semCourses.filter(again).reduce((s, c) => s + (Number(c.credits) || 0), 0);
+            const keepFee = () => putItem('app_settings', { settingId: 'tuition', type: state.tuitionType, rate: state.ratePerCredit, multiplier: state.retakeMultiplier }, true);
             const newCr = state.overrideNewCredits !== null ? state.overrideNewCredits : autoNew;
             const retakeCr = state.overrideRetakeCredits !== null ? state.overrideRetakeCredits : autoRetake;
 
@@ -923,7 +926,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         <div class="fw-800">Cấu hình dự toán học phí UED</div>
                         <div class="field">
                             <label>Học kỳ tính toán</label>
-                            <select class="select" id="tuiSemSel">
+                            <select class="select" id="tuiSemSel" aria-label="Học kỳ">
                                 ${semesters.map((s) => `<option value="${esc(s.semesterId)}" ${s.semesterId === state.semesterId ? 'selected' : ''}>${esc(semesterShortLabel(s))}</option>`).join('')}
                             </select>
                         </div>
@@ -934,17 +937,17 @@ export async function renderStudyHub(container, navigate, params = {}) {
                         <div class="form-grid">
                             <div class="field"><label>Số TC học lần đầu</label><input class="input tabular" type="number" min="0" id="tuiNewCr" value="${newCr}" /></div>
                             <div class="field"><label>Số TC học lại / cải thiện</label><input class="input tabular" type="number" min="0" id="tuiRetCr" value="${retakeCr}" /></div>
-                            <div class="field"><label>Đơn giá (đ/tín chỉ)</label><input class="input tabular" type="number" step="10000" min="0" id="tuiRate" value="${state.ratePerCredit}" /></div>
+                            <div class="field"><label>Đơn giá (đ/tín chỉ)</label><input class="input tabular" type="number" step="10000" min="0" id="tuiRate" placeholder="Xem thông báo thu" value="${state.ratePerCredit || ''}" /></div>
                             <div class="field"><label>Hệ số học lại</label><input class="input tabular" type="number" step="0.1" min="0.5" max="3" id="tuiMult" value="${state.retakeMultiplier}" /></div>
                         </div>
-                        <div class="warn-strip xs">Số liệu mang tính <strong>ước tính</strong> theo đơn giá bạn nhập — vui lòng đối chiếu thông báo thu học phí chính thức trên cổng sinh viên UED.</div>
+                        <div class="warn-strip xs"><span>Trường công bố học phí theo năm học và theo ngành, đơn giá mỗi tín chỉ ghi trong thông báo thu của từng kỳ. Số dưới đây là <strong>ước tính</strong> theo đơn giá bạn nhập.</span></div>
                     </div>
 
                     <div class="stack">
                         <div class="card-yellow">
                             <div class="xs fw-800">TỔNG HỌC PHÍ DỰ KIẾN</div>
-                            <div class="tabular fw-800" style="font-size:32px;margin:4px 0;">${formatVnd(totalFee)}</div>
-                            <div class="small fw-600">${state.tuitionType === 'su_pham' ? 'Học phí lần đầu miễn theo Nghị định 116 (+ hỗ trợ 3,63 triệu/tháng).' : `Tương đương tiết kiệm khoảng ${formatVnd(monthlySave)}/tháng trong 4 tháng.`}</div>
+                            <div class="tabular fw-800" style="font-size:32px;margin:4px 0;" id="tuiTotal">${state.ratePerCredit || !(retakeCr || state.tuitionType !== 'su_pham') ? formatVnd(totalFee) : 'Nhập đơn giá'}</div>
+                            <div class="small fw-600">${state.tuitionType === 'su_pham' ? 'Nếu đã đăng ký hưởng Nghị định 116: học phí lần đầu được Nhà nước hỗ trợ, thêm 3,63 triệu đồng mỗi tháng tiền sinh hoạt, tối đa 10 tháng mỗi năm học. Chưa đăng ký thì chọn Ngoài Sư phạm.' : totalFee ? `Để dành khoảng ${formatVnd(monthlySave)} mỗi tháng trong 4 tháng là đủ.` : 'Đơn giá nằm trong thông báo thu học phí của Trường.'}</div>
                         </div>
                         <div class="card stack" style="gap:10px;">
                             <div class="row-between small"><span>Học phí chính quy (${newCr} TC)</span><strong class="tabular">${formatVnd(newFee)}</strong></div>
@@ -967,17 +970,17 @@ export async function renderStudyHub(container, navigate, params = {}) {
                 paint();
             };
             body.querySelectorAll('[data-tui-type]').forEach((b) => {
-                b.onclick = () => { state.tuitionType = b.dataset.tuiType; paint(); };
+                b.onclick = () => { state.tuitionType = b.dataset.tuiType; keepFee(); paint(); };
             });
             body.querySelector('#tuiNewCr').onchange = (e) => { state.overrideNewCredits = Math.max(0, Number(e.target.value) || 0); paint(); };
             body.querySelector('#tuiRetCr').onchange = (e) => { state.overrideRetakeCredits = Math.max(0, Number(e.target.value) || 0); paint(); };
-            body.querySelector('#tuiRate').onchange = (e) => { state.ratePerCredit = Math.max(0, Number(e.target.value) || 0); paint(); };
-            body.querySelector('#tuiMult').onchange = (e) => { state.retakeMultiplier = Math.max(0.5, Number(e.target.value) || 1); paint(); };
+            body.querySelector('#tuiRate').onchange = (e) => { state.ratePerCredit = Math.max(0, Number(e.target.value) || 0); keepFee(); paint(); };
+            body.querySelector('#tuiMult').onchange = (e) => { state.retakeMultiplier = Math.max(0.5, Number(e.target.value) || 1); keepFee(); paint(); };
             body.querySelector('#tuiDueDate').onchange = (e) => { state.tuitionDueDate = e.target.value; };
             body.querySelector('#btnAddTuitionRem').onclick = async () => {
                 await putItem('reminders', {
                     reminderId: uid('rm'),
-                    title: `Đóng học phí ${semesterShortLabel(sem)} (${formatVnd(totalFee)})`,
+                    title: `Đóng học phí ${semesterShortLabel(semesters.find((s) => s.semesterId === state.semesterId))}${totalFee ? ` (${formatVnd(totalFee)})` : ''}`,
                     description: `Dự toán từ UED Calculate: ${newCr} TC lần đầu, ${retakeCr} TC học lại.`,
                     subject: '',
                     category: 'tuition',
@@ -1005,7 +1008,9 @@ export async function renderStudyHub(container, navigate, params = {}) {
             const masteredInDeck = filtered.filter((f) => f.mastered).length;
             const masteryPct = totalInDeck ? Math.round((masteredInDeck / totalInDeck) * 100) : 0;
 
-            let reviewPool = state.fcOnlyUnmastered ? filtered.filter((f) => !f.mastered) : [...filtered];
+            const dueCount = filtered.filter((f) => isDue(f, today)).length;
+            const nextDue = filtered.map((f) => dueOf(f, today)).filter((d) => d > today).sort()[0];
+            let reviewPool = state.fcOnlyDue ? filtered.filter((f) => isDue(f, today)) : [...filtered];
             if (Array.isArray(state.fcShuffledIds) && state.fcShuffledIds.length) {
                 const order = new Map(state.fcShuffledIds.map((id, i) => [id, i]));
                 reviewPool.sort((a, b) => (order.get(a.cardId) ?? 999) - (order.get(b.cardId) ?? 999));
@@ -1013,17 +1018,17 @@ export async function renderStudyHub(container, navigate, params = {}) {
             const curCard = reviewPool.length ? reviewPool[state.fcIndex % reviewPool.length] : null;
 
             body.innerHTML = `
-                <div class="grid grid-3" style="gap:10px;margin-bottom:14px;">
+                <div class="grid grid-3 kpi-tri" style="margin-bottom:14px;">
                     <div class="kpi-card">
                         <div class="kpi-label">Tổng số thẻ</div>
-                        <div class="kpi-val tabular" style="color:var(--blue);">${totalInDeck}</div>
+                        <div class="kpi-val tabular" style="color:var(--accent-text);">${totalInDeck}</div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-label">Đã thuộc</div>
-                        <div class="kpi-val tabular" style="color:var(--green);">${masteredInDeck}</div>
+                        <div class="kpi-label">Ôn hôm nay</div>
+                        <div class="kpi-val tabular" style="color:var(--green-text);">${dueCount}</div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-label">Độ thành thạo</div>
+                        <div class="kpi-label">Đã nhớ lâu</div>
                         <div class="kpi-val tabular">${masteryPct}%</div>
                         <div class="progress-track" style="margin-top:6px;"><div class="progress-fill" style="width:${masteryPct}%;background:var(--green);"></div></div>
                     </div>
@@ -1031,14 +1036,14 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
                 <div class="card stack" style="margin-bottom:14px;">
                     <div class="row-between" style="flex-wrap:wrap;gap:8px;">
-                        <select class="select" id="fcDeckSel" style="width:auto;min-width:170px;">
+                        <select class="select" id="fcDeckSel" aria-label="Bộ thẻ" style="width:auto;min-width:170px;">
                             <option value="all" ${state.fcDeck === 'all' ? 'selected' : ''}>Tất cả môn học (${flashcards.length})</option>
                             ${Array.from(deckNames.entries()).map(([k, name]) => `<option value="${esc(k)}" ${state.fcDeck === k ? 'selected' : ''}>${esc(name)}</option>`).join('')}
                         </select>
                         <div class="row" style="gap:8px;">
                             <label class="row xs muted" style="cursor:pointer;">
-                                <input type="checkbox" id="chkFcUnmastered" ${state.fcOnlyUnmastered ? 'checked' : ''} />
-                                Chỉ ôn thẻ chưa thuộc
+                                <input type="checkbox" id="chkFcUnmastered" ${state.fcOnlyDue ? 'checked' : ''} />
+                                Chỉ ôn thẻ đến hạn
                             </label>
                             <button type="button" class="btn btn-outline btn-sm" id="btnFcShuffle">${icon('shuffle')} Trộn thẻ</button>
                         </div>
@@ -1046,20 +1051,21 @@ export async function renderStudyHub(container, navigate, params = {}) {
 
                     ${curCard ? `
                         <div class="flashcard-box ${state.fcFlipped ? 'flipped' : ''}" id="fcFlipBox" role="button" tabindex="0" aria-label="Nhấn để lật thẻ">
-                            <span class="badge ${state.fcFlipped ? 'badge-green' : 'badge-blue'}">${state.fcFlipped ? 'Đáp án / Giải thích' : 'Câu hỏi / Khái niệm'} · ${esc(curCard.courseName || 'Chung')}</span>
+                            <span class="badge ${state.fcFlipped ? 'badge-green' : 'badge-blue'}" style="white-space:normal;max-width:100%;text-align:center;">${state.fcFlipped ? 'Đáp án / Giải thích' : 'Câu hỏi / Khái niệm'} · ${esc(curCard.courseName || 'Chung')}</span>
                             <div class="fc-text">${esc(state.fcFlipped ? curCard.back : curCard.front)}</div>
                             <div class="xs muted">${(state.fcIndex % reviewPool.length) + 1} / ${reviewPool.length} · Chạm vào thẻ để lật</div>
                         </div>
                         <div class="row" style="justify-content:center;gap:8px;">
                             <button type="button" class="btn btn-outline" id="btnFcFlip">${icon('refresh-cw')} Lật đáp án</button>
                             <button type="button" class="btn btn-danger" id="btnFcAgain">${icon('x')} Chưa nhớ</button>
-                            <button type="button" class="btn btn-success" id="btnFcKnow">${icon('check')} Đã thuộc!</button>
+                            <button type="button" class="btn btn-success" id="btnFcKnow">${icon('check')} Nhớ</button>
+                            <button type="button" class="btn btn-soft" id="btnFcEasy">${icon('zap')} Rất dễ</button>
                         </div>
                     ` : `
                         <div class="empty-state" style="padding:20px;">
                             <div class="empty-icon">${icon('layers')}</div>
-                            <h4>${totalInDeck && state.fcOnlyUnmastered ? 'Tuyệt vời! Bạn đã thuộc hết bộ thẻ này!' : 'Chưa có thẻ ghi nhớ nào'}</h4>
-                            <p>Thêm từng thẻ hoặc nhập nhanh danh sách <code>Câu hỏi | Đáp án</code> bên dưới để ôn thi chủ động.</p>
+                            <h4>${totalInDeck ? 'Hôm nay ôn xong rồi' : 'Chưa có thẻ ghi nhớ nào'}</h4>
+                            <p>${totalInDeck ? `Lượt ôn kế tiếp: ${esc(vnDate(nextDue))}. Bỏ chọn "Chỉ ôn thẻ đến hạn" nếu muốn ôn thêm.` : `Thêm từng thẻ hoặc nhập nhanh danh sách <code>Câu hỏi | Đáp án</code> bên dưới.`}</p>
                         </div>
                     `}
                 </div>
@@ -1072,7 +1078,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                     <form id="fcAddForm" class="stack" style="gap:10px;">
                         <div class="form-grid">
                             <div class="field"><label>Môn học</label>
-                                <select class="select" id="fcNewDeck">
+                                <select class="select" id="fcNewDeck" aria-label="Lưu vào bộ thẻ">
                                     <option value="chung">Tự học chung</option>
                                     ${semCourses.map((c) => `<option value="${esc(c.courseKey)}" ${state.fcDeck === c.courseKey ? 'selected' : ''}>${esc(c.courseName)}</option>`).join('')}
                                 </select>
@@ -1102,7 +1108,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                                         <div class="xs muted">${esc(f.back)}</div>
                                     </div>
                                     <div class="row" style="gap:6px;flex-shrink:0;">
-                                        <span class="badge ${f.mastered ? 'badge-green' : 'badge-muted'}">${f.mastered ? 'Đã thuộc' : 'Cần ôn'}</span>
+                                        <span class="badge ${isDue(f, today) ? 'badge-yellow' : 'badge-green'}">${isDue(f, today) ? 'Ôn hôm nay' : `Ôn ${esc(vnDate(dueOf(f, today)))}`}</span>
                                         <button type="button" class="btn btn-outline btn-sm btn-icon" data-del-fc="${esc(f.cardId)}" aria-label="Xóa thẻ">${icon('trash-2')}</button>
                                     </div>
                                 </div>
@@ -1120,7 +1126,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
                 paint();
             };
             body.querySelector('#chkFcUnmastered').onchange = (e) => {
-                state.fcOnlyUnmastered = e.target.checked;
+                state.fcOnlyDue = e.target.checked;
                 state.fcIndex = 0;
                 state.fcFlipped = false;
                 paint();
@@ -1140,20 +1146,17 @@ export async function renderStudyHub(container, navigate, params = {}) {
             const flipAction = () => { state.fcFlipped = !state.fcFlipped; paint(); };
             body.querySelector('#fcFlipBox')?.addEventListener('click', flipAction);
             body.querySelector('#btnFcFlip')?.addEventListener('click', flipAction);
-            const markCard = async (isMastered) => {
+            const markCard = async (answer) => {
                 if (!curCard) return;
-                await putItem('flashcards', {
-                    ...curCard,
-                    mastered: isMastered,
-                    reviewCount: (Number(curCard.reviewCount) || 0) + 1,
-                    lastReviewedAt: new Date().toISOString(),
-                });
+                await putItem('flashcards', review(curCard, answer, today));
                 state.fcFlipped = false;
-                state.fcIndex += 1;
+                // Thẻ đã nhớ rời khỏi lượt ôn hôm nay nên thẻ kế tiếp trượt vào đúng vị trí này.
+                if (!state.fcOnlyDue || answer === 'again') state.fcIndex += 1;
                 paint();
             };
-            body.querySelector('#btnFcAgain')?.addEventListener('click', () => markCard(false));
-            body.querySelector('#btnFcKnow')?.addEventListener('click', () => markCard(true));
+            body.querySelector('#btnFcAgain')?.addEventListener('click', () => markCard('again'));
+            body.querySelector('#btnFcKnow')?.addEventListener('click', () => markCard('good'));
+            body.querySelector('#btnFcEasy')?.addEventListener('click', () => markCard('easy'));
             body.querySelector('#btnFcToggleBatch').onclick = () => { state.fcShowBatch = !state.fcShowBatch; paint(); };
             body.querySelector('#fcAddForm').onsubmit = async (ev) => {
                 ev.preventDefault();
@@ -1210,109 +1213,7 @@ export async function renderStudyHub(container, navigate, params = {}) {
             return;
         }
 
-        // ── TAB 4: SMART EXAM READINESS ───────────────────────────
-        const upcoming = exams
-            .filter((e) => e.status !== 'completed' && e.examDate)
-            .map((e) => ({ ...e, cd: formatCountdown(e.examDate, e.startTime) }))
-            .filter((e) => !e.cd.past)
-            .sort((a, b) => (a.examDate + (a.startTime || '')).localeCompare(b.examDate + (b.startTime || '')));
-
-        // Detect heavy exam clusters (>= 2 exams within 3 days)
-        const clusters = [];
-        for (let i = 0; i < upcoming.length - 1; i++) {
-            const d1 = new Date(`${upcoming[i].examDate}T00:00:00`).getTime();
-            const d2 = new Date(`${upcoming[i + 1].examDate}T00:00:00`).getTime();
-            const diffDays = Math.round((d2 - d1) / 86400000);
-            if (diffDays >= 0 && diffDays <= 3) {
-                clusters.push(`${upcoming[i].courseName} ↔ ${upcoming[i + 1].courseName} (cách ${diffDays} ngày)`);
-            }
-        }
-
-        body.innerHTML = `
-            ${clusters.length ? `
-                <div class="error-strip" style="margin-bottom:14px;">
-                    ${icon('alert-triangle')}
-                    <div>
-                        <strong>Phát hiện ${clusters.length} cụm lịch thi sát nhau (≤ 3 ngày):</strong>
-                        ${clusters.map((c) => `<div>${esc(c)}</div>`).join('')}
-                    </div>
-                </div>
-            ` : ''}
-
-            ${upcoming.length ? `
-                <div class="stack">
-                    ${upcoming.map((ex) => {
-                        const linked = reminders.filter((r) => r.examRefId === ex.examId);
-                        const done = linked.filter((r) => r.isCompleted).length;
-                        const pct = linked.length ? Math.round((done / linked.length) * 100) : 0;
-                        return `
-                            <div class="card">
-                                <div class="row-between" style="margin-bottom:8px;">
-                                    <div>
-                                        <div class="fw-800">${esc(ex.courseName)}</div>
-                                        <div class="xs muted tabular">Ngày thi: ${esc(ex.examDate)} · ${esc(ex.startTime || '—')} · Phòng ${esc(ex.classroom || '—')}</div>
-                                    </div>
-                                    <span class="badge ${ex.cd.days !== null && ex.cd.days <= 3 ? 'badge-red' : 'badge-blue'} tabular">Còn ${esc(ex.cd.label)} ${esc(ex.cd.unit || '')}</span>
-                                </div>
-                                ${linked.length ? `
-                                    <div style="margin-bottom:10px;">
-                                        <div class="row-between xs" style="margin-bottom:3px;"><span>Độ sẵn sàng ôn thi</span><strong class="tabular">${done}/${linked.length} nhiệm vụ (${pct}%)</strong></div>
-                                        <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:var(--green);"></div></div>
-                                    </div>
-                                ` : `<div class="xs muted" style="margin-bottom:10px;">Chưa có lộ trình ôn thi tự động cho môn này.</div>`}
-                                <div class="row" style="gap:8px;">
-                                    <button class="btn ${linked.length ? 'btn-soft' : 'btn-primary'} btn-sm" data-gen-prep="${esc(ex.examId)}">${icon('sparkles')} ${linked.length ? 'Cập nhật lộ trình ôn thi' : 'Tạo lộ trình ôn thi (3 mốc)'}</button>
-                                    <button class="btn btn-outline btn-sm" data-go-rem>Xem nhắc nhở</button>
-                                </div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            ` : `
-                <div class="card empty-state">
-                    <div class="empty-icon">${icon('sparkles')}</div>
-                    <h4>Chưa có lịch thi sắp tới để lập kế hoạch ôn</h4>
-                    <p>Quét ảnh lịch thi bằng OCR hoặc thêm lịch thi thủ công — trợ lý sẽ tự sinh các mốc ôn tập T-7, T-3 và T-1 ngày.</p>
-                    <button class="btn btn-primary" id="btnGoOcrExam">${icon('camera')} Quét ảnh lịch thi</button>
-                </div>
-            `}
-        `;
-        renderIcons(body);
-
-        const goEx = body.querySelector('#btnGoOcrExam');
-        if (goEx) goEx.onclick = () => navigate('ocr', { type: 'exam' });
-        body.querySelectorAll('[data-go-rem]').forEach((b) => { b.onclick = () => navigate('reminders'); });
-        body.querySelectorAll('[data-gen-prep]').forEach((btn) => {
-            btn.onclick = async () => {
-                const ex = upcoming.find((x) => x.examId === btn.dataset.genPrep);
-                if (!ex) return;
-                const existingTitles = new Set(reminders.filter((r) => r.examRefId === ex.examId).map((r) => r.title));
-                const plan = [
-                    { offset: -7, label: `Hệ thống đề cương: ${ex.courseName}`, desc: 'Tổng hợp slide, công thức và câu hỏi trọng tâm.', prio: 'medium' },
-                    { offset: -3, label: `Luyện đề mẫu: ${ex.courseName}`, desc: 'Làm thử đề cũ và rà soát phần còn yếu.', prio: 'high' },
-                    { offset: -1, label: `Tổng ôn & kiểm tra phòng/SBD: ${ex.courseName}`, desc: `Phòng ${ex.classroom || '—'} · SBD ${ex.sbd || '—'} · Giờ ${ex.startTime || '—'}.`, prio: 'high' },
-                ];
-                let added = 0;
-                for (const step of plan) {
-                    if (existingTitles.has(step.label)) continue;
-                    await putItem('reminders', {
-                        reminderId: uid('rm'),
-                        examRefId: ex.examId,
-                        title: step.label,
-                        description: step.desc,
-                        subject: ex.courseName,
-                        category: 'midterm',
-                        dueDate: `${addDaysIso(ex.examDate, step.offset)}T19:00`,
-                        priority: step.prio,
-                        isCompleted: false,
-                        notificationSettings: { leads: ['1d', '3h'] },
-                    });
-                    added += 1;
-                }
-                toast(added > 0 ? `Đã tạo ${added} mốc ôn thi cho ${ex.courseName}!` : 'Lộ trình ôn thi đã tồn tại đầy đủ.', 'success');
-                paint();
-            };
-        });
+        await renderReview(body, navigate);
     }
 
     paint();

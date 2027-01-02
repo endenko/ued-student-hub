@@ -1,0 +1,730 @@
+{
+ "checkedAt": "2026-12-27",
+ "contact": {
+  "phone": "0236 3841 323",
+  "email": "ued@ued.udn.vn",
+  "address": "459 Tôn Đức Thắng, phường Hòa Khánh, Đà Nẵng"
+ },
+ "categories": [
+  {
+   "id": "giay-to",
+   "name": "Giấy tờ",
+   "icon": "file-text"
+  },
+  {
+   "id": "hoc-vu",
+   "name": "Học vụ",
+   "icon": "book-open"
+  },
+  {
+   "id": "thi-cu",
+   "name": "Thi cử",
+   "icon": "pencil"
+  },
+  {
+   "id": "ren-luyen",
+   "name": "Rèn luyện",
+   "icon": "medal"
+  },
+  {
+   "id": "tot-nghiep",
+   "name": "Tốt nghiệp",
+   "icon": "graduation-cap"
+  },
+  {
+   "id": "tai-chinh",
+   "name": "Học phí, hỗ trợ",
+   "icon": "wallet"
+  },
+  {
+   "id": "doi-song",
+   "name": "Đời sống",
+   "icon": "home"
+  }
+ ],
+ "procedures": [
+  {
+   "id": "giay-xac-nhan",
+   "title": "Xin giấy xác nhận sinh viên, vay vốn, bảng điểm, thẻ sinh viên",
+   "category": "giay-to",
+   "office": "Phòng Công tác sinh viên, Phòng 102, nhà Khai Trí",
+   "channel": "Trực tuyến trên QLHT hoặc trực tiếp",
+   "time": "Nhận sau 2 ngày làm việc kể từ khi đăng ký",
+   "fee": "Lần đầu trong học kỳ miễn phí. Từ lần 2 cùng học kỳ: 10.000 đ mỗi mẫu",
+   "documents": [
+    "Đăng ký trực tuyến: không cần hồ sơ",
+    "Đăng ký trực tiếp: văn bản yêu cầu (nếu có)"
+   ],
+   "steps": [
+    "Đăng nhập QLHT bằng tài khoản sinh viên",
+    "Chọn đúng mẫu giấy cần xác nhận rồi bấm đăng ký",
+    "Sau 2 ngày làm việc, đến phòng nhận giấy"
+   ],
+   "forms": [],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "giấy xác nhận sinh viên vay vốn ngân hàng chính sách bảng điểm thẻ sinh viên mất thẻ tạm hoãn nghĩa vụ quân sự"
+  },
+  {
+   "id": "sua-thong-tin",
+   "title": "Chỉnh sửa thông tin cá nhân trên hệ thống đào tạo",
+   "category": "giay-to",
+   "office": "Phòng Công tác sinh viên, Phòng 102, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Trong ngày. Thông tin lệch với quyết định trúng tuyển phải chờ Đại học Đà Nẵng ra quyết định",
+   "fee": "Trang của Trường không ghi phí",
+   "documents": [
+    "Đơn xin điều chỉnh thông tin",
+    "Giấy khai sinh",
+    "Thẻ căn cước"
+   ],
+   "steps": [
+    "Tải và điền đơn xin điều chỉnh",
+    "Mang đơn, giấy khai sinh và căn cước đến phòng",
+    "Đăng nhập QLHT kiểm tra lại thông tin sau khi sửa"
+   ],
+   "forms": [
+    {
+     "name": "Đơn xin điều chỉnh thông tin người học",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/02/DON-XIN-DIEU-CHINH-THONG-TIN-NGUOI-HOC.doc"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "sai tên sai ngày sinh cccd căn cước đổi thông tin"
+  },
+  {
+   "id": "giay-gioi-thieu",
+   "title": "Xin giấy giới thiệu",
+   "category": "giay-to",
+   "office": "Phòng Tổ chức – Hành chính",
+   "channel": "Trực tiếp",
+   "time": "Trong ngày",
+   "fee": "Trang của Trường không ghi phí",
+   "documents": [
+    "Phiếu yêu cầu cấp giấy giới thiệu"
+   ],
+   "steps": [
+    "Điền phiếu yêu cầu",
+    "Nộp trực tiếp tại phòng và chờ nhận trong ngày"
+   ],
+   "forms": [
+    {
+     "name": "Phiếu yêu cầu giấy giới thiệu",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/02/YC_GIAY-GIOI-THIEU.docx"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "giới thiệu thực tập liên hệ cơ quan"
+  },
+  {
+   "id": "nghi-tam-thoi",
+   "title": "Xin nghỉ học tạm thời (bảo lưu)",
+   "category": "hoc-vu",
+   "office": "Phòng Công tác sinh viên, Phòng 102, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Hồ sơ đủ: có kết quả sau 7 ngày",
+   "fee": "Trang của Trường không ghi phí",
+   "documents": [
+    "Đơn xin nghỉ học tạm thời",
+    "Minh chứng lý do nghỉ (giấy khám bệnh, giấy điều động…)"
+   ],
+   "steps": [
+    "Hỏi giảng viên đồng hành về ảnh hưởng đến lộ trình học",
+    "Điền đơn, kèm minh chứng",
+    "Nộp trực tiếp. Hồ sơ thiếu được báo ngay trong ngày",
+    "Ghi lại ngày hết hạn nghỉ để nộp đơn trở lại học"
+   ],
+   "forms": [
+    {
+     "name": "Đơn xin nghỉ học tạm thời",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/12/CTSV-05-BM.01-don-xin-nghi-hoc-tam-thoi.docx"
+    },
+    {
+     "name": "Đơn xin gia hạn nghỉ học tạm thời",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/12/CTSV-05-BM.03-don-xin-gia-han-nghi-hoc-tam-thoi.docx"
+    }
+   ],
+   "note": "Hết thời gian nghỉ mà không làm thủ tục học lại là một trường hợp buộc thôi học (QĐ 1586, Điều 10 khoản 3).",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "bảo lưu nghỉ ốm nghĩa vụ quân sự gia hạn"
+  },
+  {
+   "id": "tro-lai-hoc",
+   "title": "Xin trở lại học tập sau thời gian nghỉ",
+   "category": "hoc-vu",
+   "office": "Phòng Công tác sinh viên, Phòng 102, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Hồ sơ đủ: có kết quả sau 7 ngày",
+   "fee": "Trang của Trường không ghi phí",
+   "documents": [
+    "Đơn xin trở lại học tập",
+    "Quyết định nghỉ học tạm thời (nên mang theo)"
+   ],
+   "steps": [
+    "Điền đơn trước khi hết hạn nghỉ",
+    "Nộp trực tiếp tại phòng",
+    "Đăng ký học phần cho học kỳ quay lại"
+   ],
+   "forms": [
+    {
+     "name": "Đơn xin trở lại học tập",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/12/CTSV-05-BM.02-don-xin-tro-lai-hoc-tap.docx"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "đi học lại quay lại sau bảo lưu"
+  },
+  {
+   "id": "thoi-hoc",
+   "title": "Xin thôi học",
+   "category": "hoc-vu",
+   "office": "Phòng Công tác sinh viên, Phòng 102, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Hồ sơ đủ: có kết quả sau 7 ngày",
+   "fee": "Trang của Trường không ghi phí",
+   "documents": [
+    "Đơn xin thôi học",
+    "Phiếu xác nhận thanh toán"
+   ],
+   "steps": [
+    "Trao đổi với giảng viên đồng hành và gia đình trước khi quyết định",
+    "Lấy xác nhận thanh toán ở các đơn vị trên phiếu",
+    "Nộp đơn và phiếu trực tiếp"
+   ],
+   "forms": [
+    {
+     "name": "Đơn xin thôi học",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/12/CTSV-04-BM.01-don-xin-thoi-hoc.docx"
+    },
+    {
+     "name": "Phiếu xác nhận thanh toán",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/09/CTSV-04-BM.04-phieu-xac-nhan-thoi-hoc.docx"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "bỏ học rút hồ sơ nghỉ luôn"
+  },
+  {
+   "id": "chuyen-truong",
+   "title": "Xin chuyển trường",
+   "category": "hoc-vu",
+   "office": "Phòng Công tác sinh viên, Phòng 102, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Hồ sơ đủ: có kết quả sau 7 ngày",
+   "fee": "Trang của Trường không ghi phí",
+   "documents": [
+    "Đơn xin chuyển trường đi hoặc đến",
+    "Minh chứng lý do",
+    "Chuyển đến: giấy cho phép chuyển trường của trường cũ"
+   ],
+   "steps": [
+    "Hỏi trường tiếp nhận về điều kiện trước",
+    "Điền đơn tương ứng, kèm minh chứng",
+    "Nộp trực tiếp tại phòng"
+   ],
+   "forms": [
+    {
+     "name": "Đơn xin chuyển trường đi",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/12/CTSV-04-BM.02-don-xin-chuyen-truong-di.docx"
+    },
+    {
+     "name": "Đơn xin chuyển trường đến",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/12/CTSV-04-BM.03-don-xin-chuyen-truong-den.docx"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "chuyển đi chuyển đến"
+  },
+  {
+   "id": "dang-ky-bo-sung",
+   "title": "Đăng ký bổ sung học phần, xác nhận chuyển điểm",
+   "category": "hoc-vu",
+   "office": "Phòng Đào tạo, Phòng 201, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Theo thông báo của từng học kỳ",
+   "fee": "Trang của Trường không ghi phí",
+   "documents": [
+    "Đơn đăng ký học phần hoặc đơn xác nhận chuyển điểm"
+   ],
+   "steps": [
+    "Xem kế hoạch đăng ký của học kỳ",
+    "Điền đúng mẫu đơn",
+    "Nộp cho Phòng Đào tạo trong thời hạn thông báo"
+   ],
+   "forms": [
+    {
+     "name": "Đơn đăng ký bổ sung học phần",
+     "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/Don-DangKy-HocPhan.doc"
+    },
+    {
+     "name": "Đơn chuyển điểm học phần ngoài khung CTĐT",
+     "url": "https://daotao.ued.udn.vn/wp-content/uploads/2022/08/Mau-DonChuyenDiem-NgoaiKhung-CTDT.doc"
+    }
+   ],
+   "note": "",
+   "source": "https://daotao.ued.udn.vn/bieu-mau-dang-ky-tin-chi/",
+   "keywords": "đăng ký tín chỉ trễ thêm môn quên đăng ký chuyển điểm"
+  },
+  {
+   "id": "cong-nhan-tin-chi",
+   "title": "Công nhận kết quả học tập, chuyển đổi tín chỉ",
+   "category": "hoc-vu",
+   "office": "Phòng Đào tạo, Phòng 201, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Xem quy trình QT.ĐT-19",
+   "fee": "Xem quy trình QT.ĐT-19",
+   "documents": [
+    "Theo quy trình QT.ĐT-19"
+   ],
+   "steps": [
+    "Đọc quy trình QT.ĐT-19",
+    "Liên hệ Phòng Đào tạo để xác nhận hồ sơ cho trường hợp của bạn"
+   ],
+   "forms": [
+    {
+     "name": "Quy trình QT.ĐT-19 (PDF)",
+     "url": "https://daotao.ued.udn.vn/wp-content/uploads/2024/11/QT.DT-19-CongNhanKQHTVaChuyenDoiTinChi-DHCQ.pdf"
+    }
+   ],
+   "note": "",
+   "source": "https://daotao.ued.udn.vn/quy-trinh-cong-nhan-ket-qua-hoc-tap-va-chuyen-doi-tin-chi/",
+   "keywords": "miễn học học trường khác văn bằng hai"
+  },
+  {
+   "id": "hoan-thi",
+   "title": "Xin hoãn thi và thi bổ sung",
+   "category": "thi-cu",
+   "office": "Phòng Khảo thí – Bảo đảm chất lượng, Phòng 301, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Hỏi phòng trước ngày thi",
+   "fee": "Trang của Trường không ghi phí",
+   "documents": [
+    "Đơn xin hoãn thi",
+    "Minh chứng lý do (ví dụ giấy khám bệnh)"
+   ],
+   "steps": [
+    "Điền đơn hoãn thi ngay khi biết mình không dự thi được",
+    "Nộp đơn kèm minh chứng, hỏi phòng về thời hạn",
+    "Kỳ sau nộp đơn thi bổ sung để hoàn thành điểm I"
+   ],
+   "forms": [
+    {
+     "name": "Đơn xin hoãn thi",
+     "url": "https://ued.udn.vn/wp-content/uploads/2025/12/don-xin-hoan-thi.doc"
+    },
+    {
+     "name": "Đơn xin thi bổ sung",
+     "url": "https://ued.udn.vn/wp-content/uploads/2025/12/don-xin-thi-bo-sung.doc"
+    }
+   ],
+   "note": "Trang biểu mẫu không ghi thời hạn nộp và nơi nhận. Hãy gọi 0236 3841 323 để xác nhận trước.",
+   "source": "https://ued.udn.vn/2025/12/24/bieu-mau-lien-quan-den-thi-ket-thuc-hoc-phan/",
+   "keywords": "vắng thi ốm bệnh trùng lịch thi điểm I"
+  },
+  {
+   "id": "phuc-khao",
+   "title": "Phúc khảo bài thi kết thúc học phần",
+   "category": "thi-cu",
+   "office": "Phòng Khảo thí – Bảo đảm chất lượng, Phòng 301, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Theo thông báo từng học kỳ. Đợt học kỳ Thu 2025–2026 nhận đơn 16–21/01/2026",
+   "fee": "Xem thông báo của học kỳ",
+   "documents": [
+    "Đơn xin phúc khảo"
+   ],
+   "steps": [
+    "Xem điểm trên QLHT ngay khi công bố",
+    "Điền đơn phúc khảo",
+    "Nộp trực tiếp tại Phòng 301 trong thời hạn thông báo"
+   ],
+   "forms": [
+    {
+     "name": "Đơn xin phúc khảo",
+     "url": "https://ued.udn.vn/wp-content/uploads/2025/12/mau-don-xin-phuc-khao-bai-thi-1.doc"
+    }
+   ],
+   "note": "Đợt học kỳ Thu 2025–2026: học phần công bố điểm muộn được nộp trong 3 ngày sau khi có điểm. Quá hạn phòng không nhận đơn.",
+   "source": "https://ued.udn.vn/khao-thi-dbclgd/",
+   "keywords": "chấm lại điểm thi sai điểm khiếu nại điểm"
+  },
+  {
+   "id": "diem-ren-luyen",
+   "title": "Đánh giá điểm rèn luyện học kỳ",
+   "category": "ren-luyen",
+   "office": "Giảng viên đồng hành, khoa, rồi Phòng Công tác sinh viên",
+   "channel": "Trực tiếp",
+   "time": "Theo thông báo từng học kỳ. Học kỳ Thu 2025–2026: sinh viên tự chấm trước 20/01/2026",
+   "fee": "Không",
+   "documents": [
+    "Phiếu đánh giá kết quả rèn luyện B01.QT824-02",
+    "Minh chứng hoạt động"
+   ],
+   "steps": [
+    "Tự chấm phiếu và ký",
+    "Lớp họp, lớp trưởng ghi điểm lớp đánh giá",
+    "Giảng viên đồng hành xem, nhập điểm lên hệ thống",
+    "Khoa họp xét, gửi bảng tổng hợp B02.QT824-02"
+   ],
+   "forms": [
+    {
+     "name": "Phiếu B01.QT824-02 (PDF)",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/01/phieu-danh-gia-ket-qua-diem-ren-luyen.pdf"
+    }
+   ],
+   "note": "Thông tư 40/2026 có hiệu lực từ 30/6/2026 và đổi trần điểm các mặt. Hãy chờ mẫu phiếu mới của Trường cho học kỳ này.",
+   "source": "https://ued.udn.vn/2026/01/09/thong-bao-ve-viec-xet-diem-ren-luyen-hoc-ky-thu-nam-hoc-2025-2026/",
+   "keywords": "đrl drl điểm rèn luyện phiếu tự chấm lớp trưởng"
+  },
+  {
+   "id": "xet-tot-nghiep",
+   "title": "Xét tốt nghiệp",
+   "category": "tot-nghiep",
+   "office": "Phòng Đào tạo, Phòng 201, nhà Khai Trí",
+   "channel": "Trực tiếp hoặc bưu điện",
+   "time": "Theo thông báo từng đợt trong năm",
+   "fee": "Không",
+   "documents": [
+    "Đơn xin xét tốt nghiệp B03.QT.ĐT-21"
+   ],
+   "steps": [
+    "Mở mục Cảnh báo học vụ để tự kiểm tra điều kiện",
+    "Theo dõi thông báo đợt xét",
+    "Nộp đơn trực tiếp hoặc qua bưu điện",
+    "Nhận kết quả qua khoa"
+   ],
+   "forms": [
+    {
+     "name": "Đơn dự xét tốt nghiệp",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/02/B03.QT.DT_.21-DonDuXetTotNghiep-SinhVien.doc"
+    },
+    {
+     "name": "Quy trình QT.ĐT-21 (PDF)",
+     "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/02/QT.DT-21-XetCongNhanTotNghiep-DHCQ.pdf"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "ra trường điều kiện tốt nghiệp nhận bằng"
+  },
+  {
+   "id": "khoa-luan",
+   "title": "Đăng ký và bảo vệ khóa luận tốt nghiệp",
+   "category": "tot-nghiep",
+   "office": "Khoa quản lý ngành và Phòng Đào tạo",
+   "channel": "Trực tiếp",
+   "time": "Theo kế hoạch của khoa",
+   "fee": "Trang của Trường không ghi phí",
+   "documents": [
+    "Theo quy trình bảo vệ khóa luận"
+   ],
+   "steps": [
+    "Kiểm tra điều kiện: khóa 2021–2024 cần trình độ năm thứ 3 và CPA từ 2,50. Khóa 2025 cần 100 tín chỉ và CPA từ 2,50",
+    "Đăng ký với khoa theo kế hoạch",
+    "Làm theo quy trình bảo vệ"
+   ],
+   "forms": [],
+   "note": "",
+   "source": "https://ued.udn.vn/2025/06/25/quy-trinh-to-chuc-bao-ve-khoa-luan-tot-nghiep/",
+   "keywords": "khoá luận luận văn đồ án"
+  },
+  {
+   "id": "ban-sao-bang",
+   "title": "Cấp bản sao bằng tốt nghiệp từ sổ gốc",
+   "category": "tot-nghiep",
+   "office": "Phòng Đào tạo, Phòng 201, nhà Khai Trí",
+   "channel": "Trực tiếp hoặc bưu điện",
+   "time": "7 ngày làm việc. Trường hợp phức tạp 14 ngày",
+   "fee": "50.000 đ cho 2 bản",
+   "documents": [
+    "Đơn đề nghị cấp bản sao",
+    "Bản sao chứng thực căn cước hoặc hộ chiếu",
+    "Đơn trình báo mất có xác nhận của công an (nếu mất bằng)",
+    "Giấy ủy quyền (nếu nhận thay)"
+   ],
+   "steps": [
+    "Điền đơn đề nghị",
+    "Nộp trực tiếp hoặc gửi bưu điện đến Phòng 201",
+    "Nhận bản sao theo hẹn"
+   ],
+   "forms": [
+    {
+     "name": "Đơn đề nghị cấp bản sao bằng",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/02/DonXinCapBanSao-BangTotNghiep-Phuong.docx"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "mất bằng sao y bằng"
+  },
+  {
+   "id": "quoc-phong",
+   "title": "Miễn, tạm hoãn học Giáo dục quốc phòng, cấp lại chứng chỉ",
+   "category": "tot-nghiep",
+   "office": "Phòng Đào tạo, Phòng 201, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Theo thông báo",
+   "fee": "Trang của Trường không ghi phí",
+   "documents": [
+    "Đơn xin miễn hoặc tạm hoãn (Mẫu 03.PĐT)",
+    "Đơn xin cấp lại chứng chỉ (nếu mất)"
+   ],
+   "steps": [
+    "Tải đúng mẫu đơn",
+    "Kèm minh chứng lý do",
+    "Nộp theo hướng dẫn của Phòng Đào tạo"
+   ],
+   "forms": [
+    {
+     "name": "Đơn xin miễn, tạm hoãn GDQP-AN",
+     "url": "https://daotao.ued.udn.vn/wp-content/uploads/2025/01/Mau-03.-PDT-DonXin-Mien-TamHoan-GDQPAN.doc"
+    },
+    {
+     "name": "Đơn xin cấp lại chứng chỉ",
+     "url": "https://daotao.ued.udn.vn/wp-content/uploads/2018/07/Don-xin-cap-lai-chung-chi-GDQP.pdf"
+    }
+   ],
+   "note": "",
+   "source": "https://daotao.ued.udn.vn/bieu-mau-lien-quan-den-chung-chi-giao-duc-quoc-phong/",
+   "keywords": "gdqp quân sự an ninh chứng chỉ"
+  },
+  {
+   "id": "dong-hoc-phi",
+   "title": "Đóng học phí, lấy hóa đơn điện tử",
+   "category": "tai-chinh",
+   "office": "Phòng Kế hoạch – Tài chính",
+   "channel": "Trực tuyến hoặc trực tiếp",
+   "time": "Theo thông báo thu từng học kỳ",
+   "fee": "Theo mức học phí",
+   "documents": [
+    "Mã sinh viên"
+   ],
+   "steps": [
+    "Xem thông báo thu trên khtc.ued.udn.vn",
+    "Thanh toán trực tuyến",
+    "Kiểm tra biên lai. Cần gặp trực tiếp thì đến thứ Ba hoặc thứ Năm"
+   ],
+   "forms": [],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "học phí nộp tiền hoá đơn biên lai chuyển khoản"
+  },
+  {
+   "id": "hoan-hoc-phi",
+   "title": "Xin hoàn trả học phí",
+   "category": "tai-chinh",
+   "office": "Phòng Kế hoạch – Tài chính",
+   "channel": "Trực tiếp hoặc bưu điện",
+   "time": "Xử lý 3–5 ngày làm việc, chuyển trả trong 5 ngày",
+   "fee": "Không ghi phí",
+   "documents": [
+    "Giấy đề nghị hoàn học phí",
+    "Minh chứng đã nộp tiền",
+    "Bản photo căn cước và thẻ sinh viên"
+   ],
+   "steps": [
+    "Điền giấy đề nghị",
+    "Kèm minh chứng nộp tiền",
+    "Nộp trực tiếp hoặc qua bưu điện"
+   ],
+   "forms": [
+    {
+     "name": "Giấy đề nghị hoàn học phí",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/05/DON-RUT-HOC-PHI-1.doc"
+    },
+    {
+     "name": "Giấy đề nghị hoàn khoản khác",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/05/DON-RUT-TIEN-1.doc"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "rút học phí nộp thừa trả lại tiền"
+  },
+  {
+   "id": "che-do-chinh-sach",
+   "title": "Xin hưởng chế độ chính sách, miễn giảm học phí",
+   "category": "tai-chinh",
+   "office": "Phòng Công tác sinh viên, Phòng 102, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Theo kế hoạch từng học kỳ",
+   "fee": "Không ghi phí",
+   "documents": [
+    "Đơn theo mẫu",
+    "Bản sao công chứng giấy khai sinh",
+    "Bản sao công chứng minh chứng theo diện"
+   ],
+   "steps": [
+    "Tải bộ mẫu đơn, chọn đúng diện",
+    "Công chứng giấy tờ",
+    "Nộp trực tiếp trong thời hạn của học kỳ"
+   ],
+   "forms": [
+    {
+     "name": "Bộ mẫu đơn chế độ chính sách",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/02/Mau-Don-Xin-Xet-Huong-CDCS.zip"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "miễn giảm học phí hộ nghèo dân tộc thiểu số trợ cấp nghị định 116 sinh hoạt phí"
+  },
+  {
+   "id": "ho-tro-kho-khan",
+   "title": "Xin hỗ trợ khi gặp hoàn cảnh khó khăn",
+   "category": "tai-chinh",
+   "office": "Phòng Công tác sinh viên, Phòng 102, nhà Khai Trí",
+   "channel": "Trực tiếp",
+   "time": "Theo thời hạn của nhà tài trợ",
+   "fee": "Không ghi phí",
+   "documents": [
+    "Đơn xin hỗ trợ",
+    "Xác nhận hoàn cảnh gia đình",
+    "Giấy tờ khác theo tiêu chí của nhà tài trợ"
+   ],
+   "steps": [
+    "Hỏi phòng các suất hỗ trợ đang mở",
+    "Xin xác nhận hoàn cảnh ở địa phương",
+    "Nộp hồ sơ trực tiếp"
+   ],
+   "forms": [],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "khó khăn học bổng tài trợ quỹ"
+  },
+  {
+   "id": "bao-hiem-y-te",
+   "title": "Đăng ký bảo hiểm y tế sinh viên",
+   "category": "doi-song",
+   "office": "Phòng Y tế, Phòng 104, nhà Cân Bằng",
+   "channel": "Trực tuyến trên QLHT hoặc trực tiếp",
+   "time": "10 ngày làm việc sau khi đủ hồ sơ",
+   "fee": "Theo công văn hằng năm của BHXH thành phố Đà Nẵng",
+   "documents": [
+    "Đăng ký trực tiếp: tờ khai BHYT"
+   ],
+   "steps": [
+    "Đăng ký trên QLHT trong đợt thông báo",
+    "Không đăng ký được trên hệ thống thì nộp tờ khai tại Phòng 104"
+   ],
+   "forms": [
+    {
+     "name": "Tờ khai đăng ký BHYT",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/03/MAU-to-khai-DK-BHYT-nam-2025.docx"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "bhyt thẻ bảo hiểm khám bệnh"
+  },
+  {
+   "id": "ky-tuc-xa",
+   "title": "Đăng ký ở ký túc xá",
+   "category": "doi-song",
+   "office": "Văn phòng Ký túc xá",
+   "channel": "Trực tuyến hoặc trực tiếp",
+   "time": "5 ngày làm việc sau khi đủ hồ sơ",
+   "fee": "Miễn phí thủ tục. Giá phòng khoảng 400.000–550.000 đ, chưa gồm điện nước",
+   "documents": [
+    "Đơn đăng ký nội trú",
+    "Bản photo căn cước",
+    "Giấy xác nhận sinh viên",
+    "Ảnh 3×4",
+    "Giấy tờ ưu tiên (nếu có)"
+   ],
+   "steps": [
+    "Nộp hồ sơ tại văn phòng hoặc qua liên kết của Trường",
+    "Ký hợp đồng nội trú và cam kết nội quy khi nhận phòng",
+    "Khai báo cư trú bằng tờ khai CT01"
+   ],
+   "forms": [
+    {
+     "name": "Đơn đăng ký nội trú",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/02/Don-dang-ky-o-noi-tru.docx"
+    },
+    {
+     "name": "Tờ khai cư trú CT01",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/02/Mau-To-Khai-Thay-Doi-Thong-Tin-Cu-Tru-CT01.docx"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "ktx nội trú phòng ở"
+  },
+  {
+   "id": "thu-vien-so",
+   "title": "Mở tài khoản thư viện số, gia hạn mượn sách",
+   "category": "doi-song",
+   "office": "Thư viện, Phòng Công tác sinh viên",
+   "channel": "Trực tuyến hoặc trực tiếp",
+   "time": "Trong ngày",
+   "fee": "Miễn phí với sinh viên chính quy",
+   "documents": [
+    "Đơn đăng ký tài khoản thư viện số",
+    "Thẻ sinh viên"
+   ],
+   "steps": [
+    "Điền đơn đăng ký",
+    "Nộp trực tiếp hoặc trực tuyến",
+    "Nhận tài khoản trực tuyến"
+   ],
+   "forms": [
+    {
+     "name": "Đơn đăng ký tài khoản thư viện số",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/02/Don-dang-ky-tai-khoan-TVS.docx"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "mượn sách gia hạn tài liệu"
+  },
+  {
+   "id": "muon-phong",
+   "title": "Mượn hội trường, phòng họp, phòng sinh hoạt",
+   "category": "doi-song",
+   "office": "Phòng Tổ chức – Hành chính",
+   "channel": "Trực tiếp",
+   "time": "Trong ngày",
+   "fee": "Không ghi phí",
+   "documents": [
+    "Phiếu yêu cầu mượn phòng"
+   ],
+   "steps": [
+    "Chọn phòng và giờ",
+    "Điền phiếu yêu cầu",
+    "Nộp trực tiếp"
+   ],
+   "forms": [
+    {
+     "name": "Phiếu mượn hội trường, phòng họp",
+     "url": "https://ued.udn.vn/wp-content/uploads/2026/02/PYC-MUON-HT-PHONG-HOP.doc"
+    }
+   ],
+   "note": "",
+   "source": "https://ued.udn.vn/thu-tuc-hanh-chinh/",
+   "keywords": "câu lạc bộ sinh hoạt lớp mượn phòng học"
+  },
+  {
+   "id": "tham-van",
+   "title": "Gặp chuyên viên tham vấn tâm lý",
+   "category": "doi-song",
+   "office": "Văn phòng Tham vấn Tâm lý, Phòng 107, nhà Cân Bằng (C3)",
+   "channel": "Trực tiếp",
+   "time": "Hẹn trước với văn phòng",
+   "fee": "Hỏi văn phòng",
+   "documents": [],
+   "steps": [
+    "Liên hệ văn phòng để hẹn giờ",
+    "Đến Phòng 107, nhà Cân Bằng"
+   ],
+   "forms": [],
+   "note": "Nếu bạn hoặc bạn mình đang gặp nguy hiểm, hãy gọi 115 hoặc nhờ người ở gần giúp ngay.",
+   "source": "https://ued.udn.vn/nguoi-hoc-new/",
+   "keywords": "tâm lý căng thẳng stress lo âu buồn áp lực"
+  }
+ ]
+}

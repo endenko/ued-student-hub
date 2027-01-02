@@ -1,0 +1,1944 @@
+{
+ "roles": [
+  {
+   "id": "student",
+   "name": "Sinh viên",
+   "topics": [
+    {
+     "id": "bat-dau",
+     "title": "Bắt đầu lần đầu",
+     "route": "dashboard",
+     "icon": "rocket",
+     "why": "Bốn bước, làm một lần. Không cần tài khoản.",
+     "tips": [
+      "Điểm và lịch nằm trên máy bạn. Dùng cả điện thoại và máy tính thì xem bài Đồng bộ hai máy."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/bat-dau-1.webp",
+       "w": 600,
+       "h": 1508,
+       "steps": [
+        "Bấm **Chọn ngành**, chọn khóa và ngành của bạn. App dùng nó để tính đúng quy chế.",
+        "Thêm thời khóa biểu: **Chọn ảnh** chụp trang QLHT, hoặc **Dán từ QLHT** nếu đang dùng máy tính.",
+        "Thêm bảng điểm theo cách tương tự.",
+        "Bấm **Bật nhắc** để điện thoại báo trước giờ học, giờ thi.",
+        "Chưa có dữ liệu thì bấm **Xem thử**. App tạo một sinh viên mẫu, xóa lại được bất cứ lúc nào."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cai-app",
+     "title": "Cài app lên điện thoại",
+     "icon": "smartphone",
+     "route": "",
+     "why": "Cài xong thì mở được cả khi không có mạng và nhận được nhắc giờ.",
+     "list": [
+      "**Android:** mở [tệp cài đặt APK](https://github.com/endenko/ued-student-hub/releases/download/apk-thu-nghiem/ued-student-hub.apk) bằng Chrome trên điện thoại và tải về.",
+      "Mở tệp vừa tải. Nếu máy hỏi, cho phép Chrome **cài ứng dụng từ nguồn này**, rồi bấm **Cài đặt**. Đây là bản thử nghiệm chưa lên Google Play nên máy sẽ hỏi như vậy.",
+      "Mở app **Student Hub** và cho phép gửi thông báo.",
+      "**iPhone:** mở trang web bằng Safari, bấm nút Chia sẻ, chọn **Thêm vào MH chính**. Bản này nhắc giờ được khi app đang mở.",
+      "**Máy tính:** mở trang web bằng Chrome hoặc Edge, bấm biểu tượng cài đặt ở cuối thanh địa chỉ."
+     ],
+     "tips": [
+      "Khi có bản mới, app báo ngay ở trang Tổng quan. Cài đè lên bản cũ, không cần gỡ, dữ liệu vẫn còn."
+     ],
+     "pics": []
+    },
+    {
+     "id": "hom-nay",
+     "title": "Xem hôm nay học gì",
+     "route": "dashboard",
+     "icon": "home",
+     "why": "Trang Tổng quan gom buổi học, lịch thi và hạn nộp của bảy ngày tới.",
+     "pics": [
+      {
+       "src": "/static/help/hom-nay-1.webp",
+       "w": 600,
+       "h": 1354,
+       "steps": [
+        "Dải xanh cho biết hôm nay còn mấy buổi, vào lúc nào.",
+        "Thẻ này là buổi học kế tiếp và phòng học.",
+        "Chạm vào một dòng để xem phòng, giảng viên hoặc sửa.",
+        "Bấm **Hạn nộp** để ghi bài tập, tiểu luận."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "lich-hoc",
+     "title": "Nhập và xem thời khóa biểu",
+     "route": "timetable",
+     "also": [
+      "semesters"
+     ],
+     "icon": "calendar-days",
+     "why": "Nhập một lần cho cả học kỳ. App tự biết tuần nào có học, tuần nào nghỉ.",
+     "tips": [
+      "Sắp tới ngày lễ có buổi học, app hỏi bạn có được nghỉ không. App không tự bỏ buổi học.",
+      "Bấm **Đồng bộ lịch** để đưa lịch vào Google Calendar hoặc lịch của iPhone.",
+      "Tuần 1 bị lệch ngày thì vào Quản lý học kỳ, sửa ngày bắt đầu tuần 1."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/lich-hoc-1.webp",
+       "w": 600,
+       "h": 985,
+       "steps": [
+        "Trên QLHT, mở thời khóa biểu, bôi đen cả bảng rồi chép. Dán vào ô này.",
+        "Bấm **Đọc bảng**. App hiện các buổi đọc được để bạn soát, đúng thì bấm lưu."
+       ]
+      },
+      {
+       "src": "/static/help/lich-hoc-2.webp",
+       "w": 600,
+       "h": 1200,
+       "steps": [
+        "Chạm vào một cột để xem tuần đó. Cột cao là tuần học nhiều.",
+        "Thiếu buổi nào thì bấm **Thêm buổi học**.",
+        "Đổi cách xem: theo tuần, lưới giờ hoặc theo môn.",
+        "Chạm vào buổi học để báo nghỉ, dời, đổi phòng, sửa hoặc ghi vắng.",
+        "Nghỉ lễ, nghỉ Tết thì bấm **Ngày nghỉ** và chọn từ ngày nào đến ngày nào."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "quet-anh",
+     "title": "Quét ảnh từ QLHT",
+     "route": "ocr",
+     "icon": "camera",
+     "why": "Chụp màn hình hoặc chụp giấy, app tự đọc thành lịch và điểm.",
+     "tips": [
+      "Luôn soát lại kết quả trước khi lưu, nhất là mã phòng và điểm.",
+      "Ảnh chụp màn hình đọc đúng hơn ảnh chụp bằng máy ảnh. Dùng máy tính thì **Dán từ QLHT** là chắc nhất.",
+      "Phải chụp bằng máy ảnh thì bật sáng màn hình, để bảng đầy khung hình, thấy cả cột Thứ, giữ chắc tay.",
+      "Lần quét trước bị sai thì quét lại, app sửa các buổi cũ.",
+      "Lần quét đầu trên web tải khoảng 20 MB bộ đọc ảnh, nên dùng Wi-Fi."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/quet-anh-1.webp",
+       "w": 600,
+       "h": 1077,
+       "steps": [
+        "Chọn loại ảnh. Không chắc thì để **Tự nhận loại ảnh**.",
+        "Bấm **Chọn ảnh** để lấy ảnh có sẵn, chọn được nhiều ảnh một lần.",
+        "Hoặc bấm **Chụp ảnh**. Giữ máy thẳng, đủ sáng, thấy hết bảng."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "lich-thi",
+     "title": "Lịch thi và hạn nộp",
+     "route": "exams",
+     "also": [
+      "reminders"
+     ],
+     "icon": "clock-alert",
+     "why": "Lịch thi, bài tập, tiểu luận nằm chung một danh sách theo ngày.",
+     "pics": [
+      {
+       "src": "/static/help/lich-thi-1.webp",
+       "w": 600,
+       "h": 1415,
+       "steps": [
+        "Thêm một buổi thi: tên môn, ngày, giờ, phòng, số báo danh.",
+        "Thêm một hạn nộp bài.",
+        "Bấm **Cần đạt** để biết phải thi mấy điểm.",
+        "Thi hoặc nộp xong thì chạm vào ô tròn để đánh dấu."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "ghi-nhanh",
+     "title": "Ghi nhanh một câu",
+     "route": "quick",
+     "icon": "zap",
+     "why": "Gõ như nói, app tự tách việc, ngày giờ và môn học. Dùng được với cả tin nhắn dài của lớp.",
+     "tips": [
+      "Trong Zalo hoặc Messenger: giữ tin nhắn, chọn **Chia sẻ**, chọn **Student Hub**. Cần cài app Android, hoặc cài bản web lên màn hình chính bằng Chrome.",
+      "Ô Ghi nhanh cũng có ở trang Tổng quan và trong ô tìm kiếm.",
+      "Câu bạn gõ được đọc ngay trên máy, không gửi lên máy chủ.",
+      "Trong **Nhắc nhở** bạn thêm được việc nhỏ bên trong và chọn lặp lại mỗi ngày, mỗi tuần, mỗi tháng."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/ghi-nhanh-1.webp",
+       "w": 600,
+       "h": 1554,
+       "steps": [
+        "Gõ hoặc dán nội dung. Mỗi dòng thành một mục.",
+        "Chọn lại loại nếu app đoán chưa đúng: việc cần làm, lịch thi hay khoản chi.",
+        "Soát ngày và giờ, sửa ngay tại đây.",
+        "Bấm **Lưu**. Lưu nhầm thì bấm **Hoàn tác**."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "so-mon",
+     "title": "Sổ môn học",
+     "route": "courses",
+     "icon": "notebook",
+     "why": "Mỗi môn một trang: buổi tới, số tiết vắng, lịch thi, hạn nộp, ghi chú và tài liệu.",
+     "tips": [
+      "Kéo xuống để thêm hạn nộp, lưu liên kết tài liệu và cách liên hệ giảng viên.",
+      "Trong Lịch học, chạm vào buổi học rồi bấm **Sổ môn học** cũng tới đây."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/so-mon-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Vào **Sổ môn học**, chọn một môn. Bốn ô đầu cho biết buổi tới, vắng, ngày thi và giờ đã tự học, chạm để mở.",
+        "Tính điểm thi cần đạt, xếp lịch ôn hoặc ôn thẻ nhớ của môn.",
+        "Sau mỗi buổi, bấm **Ghi chú** để viết ý chính hoặc chụp bảng.",
+        "Ghi chú xếp theo ngày, bấm **Sửa** để thêm hoặc xóa."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "bang-diem",
+     "title": "Nhập và xem bảng điểm",
+     "route": "grades",
+     "icon": "graduation-cap",
+     "why": "App tính điểm học kỳ và điểm tích lũy theo quy chế của Trường.",
+     "tips": [
+      "So số trên app với QLHT. Lệch thì thường do thiếu môn hoặc môn học lại chưa ghi lần học."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/bang-diem-1.webp",
+       "w": 600,
+       "h": 1077,
+       "steps": [
+        "Vào **Bảng điểm**, bấm **Nhập điểm**, chọn **Dán bảng**. Chép bảng điểm trên QLHT rồi dán vào đây.",
+        "Hoặc chọn tệp Excel đã tải từ QLHT.",
+        "Dòng nào không ghi học kỳ thì được đưa vào học kỳ chọn ở đây."
+       ]
+      },
+      {
+       "src": "/static/help/bang-diem-2.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Điểm tích lũy và số tín chỉ đã đạt.",
+        "Chọn một học kỳ để xem riêng.",
+        "Lọc môn chưa đạt, môn dưới B hoặc môn học lại.",
+        "Chạm vào môn để sửa điểm."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "diem-thi",
+     "title": "Phải thi mấy điểm",
+     "route": "targets",
+     "icon": "target",
+     "why": "Nhập điểm quá trình, giữa kỳ rồi chọn điểm chữ mong muốn.",
+     "tips": [
+      "Môn nào chia tỷ lệ khác thì sửa số phần trăm cạnh từng ô điểm."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/diem-thi-1.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Nhập điểm quá trình.",
+        "Nhập điểm giữa kỳ.",
+        "Chọn điểm chữ bạn muốn. App báo điểm thi cần đạt ngay bên cạnh.",
+        "Dòng trên cùng là điểm tích lũy nếu đạt hết các mức đã chọn."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "thu-diem",
+     "title": "Thử điểm trước khi quyết định",
+     "route": "simulator",
+     "icon": "calculator",
+     "why": "Xem học lại môn nào thì lợi nhất. Điểm thật không bị thay đổi.",
+     "pics": [
+      {
+       "src": "/static/help/thu-diem-1.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Chọn kiểu tính: mục tiêu, thử điểm, học lại hoặc điểm thi.",
+        "Chọn điểm bạn nghĩ sẽ đạt khi học lại.",
+        "Đánh dấu môn định học lại. Môn lợi nhất xếp trên cùng."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "xep-tin-chi",
+     "title": "Xếp tín chỉ cho các kỳ tới",
+     "route": "planner",
+     "icon": "sliders-horizontal",
+     "why": "App chia các môn còn thiếu ra từng học kỳ đến khi tốt nghiệp.",
+     "tips": [
+      "Dùng mũi tên cạnh từng môn để chuyển sang kỳ khác.",
+      "Đây là kế hoạch của riêng bạn. Đăng ký thật vẫn làm trên QLHT."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/xep-tin-chi-1.webp",
+       "w": 600,
+       "h": 1477,
+       "steps": [
+        "Chọn chương trình đào tạo của bạn.",
+        "Kéo để chọn mỗi kỳ học bao nhiêu tín chỉ.",
+        "Mỗi cột là một học kỳ. Chạm để xem môn của kỳ đó.",
+        "Xem **Gợi ý môn** nên học lại hoặc cải thiện."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "canh-bao",
+     "title": "Cảnh báo học vụ và tốt nghiệp",
+     "route": "warnings",
+     "also": [
+      "roadmap",
+      "catalog"
+     ],
+     "icon": "shield-alert",
+     "why": "Biết sớm nguy cơ bị cảnh báo và còn thiếu gì để ra trường.",
+     "tips": [
+      "Kết quả dựa trên điểm bạn đã nhập. Quyết định chính thức là của Trường."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/canh-bao-1.webp",
+       "w": 600,
+       "h": 1600,
+       "steps": [
+        "Kết luận chung: có rủi ro nào hay không.",
+        "Danh sách điều kiện tốt nghiệp. Tự đánh dấu chứng chỉ đã có.",
+        "Mở kế hoạch tín chỉ để bù phần còn thiếu."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "thu-tuc",
+     "title": "Thủ tục và mẫu đơn",
+     "route": "procedures",
+     "icon": "file-text",
+     "why": "Mỗi thủ tục ghi rõ nộp ở đâu, cần giấy gì, mấy ngày có.",
+     "pics": [
+      {
+       "src": "/static/help/thu-tuc-1.webp",
+       "w": 600,
+       "h": 985,
+       "steps": [
+        "Gõ việc cần làm, không cần dấu.",
+        "Hoặc chọn theo nhóm.",
+        "Chạm vào thủ tục để xem chi tiết."
+       ]
+      },
+      {
+       "src": "/static/help/thu-tuc-2.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Làm đến đâu đánh dấu đến đó, lần sau mở lại vẫn còn.",
+        "Giấy tờ cần chuẩn bị."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "ren-luyen",
+     "title": "Chấm điểm rèn luyện",
+     "route": "conduct",
+     "also": [
+      "conduct-review"
+     ],
+     "icon": "clipboard-check",
+     "why": "Tự chấm trên điện thoại, gửi lớp trưởng, giảng viên duyệt rồi in phiếu.",
+     "tips": [
+      "Lớp trưởng mở liên kết là chấm được, không cần tài khoản.",
+      "Giảng viên duyệt rồi thì điểm khóa lại. Cần sửa thì nhờ giảng viên mở phiếu."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/ren-luyen-1.webp",
+       "w": 600,
+       "h": 1262,
+       "steps": [
+        "Chọn học kỳ, mẫu phiếu và điền thông tin ở đầu trang. Sau đó nhập điểm từng mục, app không cho vượt mức tối đa."
+       ]
+      },
+      {
+       "src": "/static/help/ren-luyen-2.webp",
+       "w": 600,
+       "h": 954,
+       "steps": [
+        "Bấm **Gửi cho lớp trưởng**. App chép sẵn một liên kết, dán vào Zalo của lớp trưởng.",
+        "Xong thì in hoặc lưu PDF để nộp."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cv",
+     "title": "Hồ sơ năng lực và CV",
+     "route": "portfolio",
+     "icon": "id-card",
+     "why": "Ghi hoạt động một lần, dùng cho cả điểm rèn luyện và CV.",
+     "pics": [
+      {
+       "src": "/static/help/cv-1.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Bấm **Thêm hoạt động**: tên, vai trò, ngày, kèm ảnh minh chứng.",
+        "Bấm **Gửi xin xác nhận** để cán bộ Trường duyệt. Kết quả hiện tại đây."
+       ]
+      },
+      {
+       "src": "/static/help/cv-2.webp",
+       "w": 600,
+       "h": 1077,
+       "steps": [
+        "Điền vị trí mong muốn, liên hệ, kỹ năng.",
+        "Chọn **Chỉ đưa các mục đã xác nhận** nếu nơi tuyển dụng cần chắc chắn.",
+        "In hoặc lưu CV thành PDF. Mục đã duyệt có mã QR để kiểm tra."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "tro-ly",
+     "title": "Hỏi trợ lý và phòng ban",
+     "route": "assistant",
+     "icon": "message-circle",
+     "why": "Trợ lý trả lời ngay về điểm, lịch, quy định. Việc riêng thì hỏi phòng ban.",
+     "tips": [
+      "Điểm của bạn được tính ngay trên máy, không gửi cho máy chủ hay AI."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/tro-ly-1.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Gõ câu hỏi như nói chuyện bình thường.",
+        "Chạm vào nút dưới câu trả lời để mở đúng trang.",
+        "Chưa đủ thì bấm **Gửi câu hỏi** cho phòng ban. Có thể ẩn tên."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "giang-vien",
+     "title": "Nhắn và hẹn gặp giảng viên",
+     "route": "support",
+     "icon": "users",
+     "why": "Cần đăng nhập bằng tài khoản Nhà trường cấp cho Student Hub.",
+     "tips": [
+      "Không nhập mật khẩu QLHT vào Student Hub."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/giang-vien-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Mở cuộc trao đổi để đọc trả lời của thầy cô.",
+        "Việc thầy cô giao. Làm xong thì đánh dấu.",
+        "Viết trả lời rồi bấm **Gửi**."
+       ]
+      },
+      {
+       "src": "/static/help/giang-vien-2.webp",
+       "w": 600,
+       "h": 954,
+       "steps": [
+        "Chọn một giờ còn trống của giảng viên.",
+        "Ghi việc cần gặp rồi bấm **Đặt giờ này**."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "diem-danh",
+     "title": "Điểm danh sinh hoạt lớp",
+     "route": "rollcall",
+     "icon": "hand",
+     "why": "Nhập mã giảng viên đang chiếu, không cần gọi tên từng người.",
+     "tips": [
+      "Mã đổi sau mỗi 40 giây. Báo sai thì nhìn lại mã mới.",
+      "Các buổi đã đóng nằm bên dưới để bạn đối chiếu khi chấm rèn luyện.",
+      "Quên điện thoại hoặc hết pin thì nhờ giảng viên ghi có mặt giúp."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/diem-danh-1.webp",
+       "w": 600,
+       "h": 985,
+       "steps": [
+        "Nhập 6 số trên màn hình của giảng viên.",
+        "Bấm **Điểm danh**. Hiện **Bạn đã có mặt** là xong."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "khao-sat",
+     "title": "Trả lời khảo sát",
+     "route": "surveys",
+     "icon": "clipboard-list",
+     "why": "Góp ý cho giảng viên và Nhà trường ngay trong app.",
+     "tips": [
+      "Khảo sát ẩn danh chỉ ghi là bạn đã trả lời, không ghi bạn trả lời gì, nên gửi rồi thì không sửa được.",
+      "Khảo sát có tên thì sửa được tới khi đóng.",
+      "Viết dở thì app giữ nháp trên máy."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/khao-sat-1.webp",
+       "w": 600,
+       "h": 862,
+       "steps": [
+        "Bấm vào khảo sát đang chờ. Có khảo sát mới thì chuông cũng báo."
+       ]
+      },
+      {
+       "src": "/static/help/khao-sat-2.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Xem khảo sát có ẩn danh không trước khi trả lời.",
+        "Chọn mức, chọn ý, rồi bấm **Gửi câu trả lời**. Câu có dấu sao thì cần trả lời."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "su-kien",
+     "title": "Đăng ký hoạt động, sự kiện",
+     "route": "events",
+     "icon": "calendar-heart",
+     "why": "Đăng ký trong app, điểm danh tại chỗ. Dự xong thì hoạt động tự vào Hồ sơ năng lực.",
+     "tips": [
+      "Hết chỗ thì bạn vào danh sách chờ. Có chỗ trống, app báo và chuyển bạn vào theo thứ tự.",
+      "Chưa đăng ký mà có mặt vẫn điểm danh được.",
+      "Đã dự mà chưa được ghi nhận thì nhờ ban tổ chức ghi bổ sung."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/su-kien-1.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Chọn **Sắp tới**, **Tôi đăng ký** hoặc **Đã dự**.",
+        "Chạm vào một hoạt động để xem và đăng ký. Trùng giờ học hay giờ thi thì app báo trước."
+       ]
+      },
+      {
+       "src": "/static/help/su-kien-2.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Tới nơi, nhập 6 số ban tổ chức đang chiếu, hoặc quét mã QR bằng máy ảnh.",
+        "Bấm **Điểm danh**.",
+        "Không đi được thì hủy để nhường chỗ."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "thong-bao",
+     "title": "Xem thông báo",
+     "route": "inbox",
+     "icon": "bell",
+     "why": "Lời nhắc, cảnh báo học vụ và tin của thầy cô nằm chung một chỗ. Bấm hình chuông ở góc trên để mở, số trên chuông là số tin chưa đọc.",
+     "tips": [
+      "Việc cần làm có nút **Đã xong** và **Nhắc lại sau 1 giờ**, cả trong app lẫn trên thanh thông báo.",
+      "Xong hoặc xóa một việc thì lời nhắc của việc đó tự mất.",
+      "Tin của thầy cô không hiện nội dung ra màn hình khóa."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/thong-bao-1.webp",
+       "w": 600,
+       "h": 2185,
+       "steps": [
+        "Bấm vào một tin để mở đúng chỗ cần xem.",
+        "Phần **Sắp báo** cho biết điện thoại sẽ báo gì, lúc nào."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nhac-gio",
+     "title": "Bật và chỉnh giờ báo",
+     "route": "settings",
+     "icon": "bell-ring",
+     "why": "Điện thoại báo trước giờ học, giờ thi, hạn nộp và khi thầy cô trả lời.",
+     "tips": [
+      "Android 14 trở lên có thể hỏi thêm quyền Chuông báo và lời nhắc. Cho phép thì mới báo đúng phút.",
+      "App Android hỏi tin của thầy cô khoảng mỗi giờ khi đang đóng, máy bật tiết kiệm pin thì có thể muộn hơn.",
+      "Không thấy báo: vào Cài đặt của điện thoại, mục Pin, cho Student Hub chạy không giới hạn.",
+      "Trên trình duyệt, thông báo chỉ hiện khi trang còn mở."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nhac-gio-1.webp",
+       "w": 600,
+       "h": 1538,
+       "steps": [
+        "Vào **Cá nhân**, phần Thông báo, bấm **Bật thông báo** rồi chọn Cho phép.",
+        "Bỏ chọn loại nào không muốn nhận.",
+        "Chọn báo trước giờ vào lớp 15 phút, 30 phút hoặc 1 giờ.",
+        "Đặt giờ nhận tóm tắt buổi sáng và báo trước việc ngày mai.",
+        "Đặt giờ yên tĩnh. Lời nhắc rơi vào giờ này được báo sớm lên trước đó.",
+        "Bấm **Gửi thử một thông báo**. Máy phải hiện một thông báo."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "man-hinh-chinh",
+     "title": "Lịch trên màn hình chính",
+     "route": "settings",
+     "icon": "layout-grid",
+     "why": "Xem buổi học kế tiếp mà không cần mở app. Chỉ có trên bản cài Android.",
+     "list": [
+      "Vào **Cá nhân**, phần Giao diện, bấm **Thêm** ở dòng **Lịch trên màn hình chính**.",
+      "Máy hỏi thì chọn **Thêm vào màn hình chính**.",
+      "Máy không hỏi: giữ ngón tay trên chỗ trống của màn hình chính, chọn **Tiện ích**, tìm **Student Hub** rồi kéo ra.",
+      "Chạm vào ô lịch để mở app."
+     ],
+     "tips": [
+      "Ô này hiện ba việc sắp tới, hết việc hôm nay thì chuyển sang ngày kế tiếp. Máy làm mới khoảng nửa giờ một lần.",
+      "App ghi sẵn lịch cho 14 ngày. Lâu không mở app thì mở một lần để cập nhật."
+     ],
+     "pics": []
+    },
+    {
+     "id": "tu-hoc",
+     "title": "Tự học, chuyên cần, học phí",
+     "route": "study",
+     "also": [
+      "study/pomodoro",
+      "study/attendance",
+      "study/tuition"
+     ],
+     "icon": "timer",
+     "why": "Bấm giờ học, đếm số tiết đã vắng, dự toán học phí.",
+     "pics": [
+      {
+       "src": "/static/help/tu-hoc-1.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Chọn công cụ ở hàng này. Vuốt ngang để thấy hết.",
+        "Nghỉ buổi nào thì bấm **Vắng 1 buổi**. App báo khi gần chạm mức tối đa."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "on-thi",
+     "title": "Kế hoạch ôn thi",
+     "route": "study",
+     "tab": "exam_prep",
+     "icon": "sparkles",
+     "why": "App chia buổi ôn vào giờ bạn rảnh, môn thi trước được ôn trước.",
+     "tips": [
+      "Lỡ vài buổi thì bấm **Xếp lại**, app chia phần còn thiếu vào những ngày còn lại.",
+      "Buổi ôn hiện trong Tổng quan và được nhắc trước 30 phút nếu đã bật nhắc."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/on-thi-1.webp",
+       "w": 600,
+       "h": 1508,
+       "steps": [
+        "Đặt số giờ muốn ôn cho từng môn. Môn nào không cần thì để 0.",
+        "Chọn buổi trong ngày bạn học được.",
+        "Có giờ làm thêm hay câu lạc bộ thì khai ở **Giờ bận riêng** để app tránh ra.",
+        "Bấm **Xếp lịch ôn**."
+       ]
+      },
+      {
+       "src": "/static/help/on-thi-2.webp",
+       "w": 600,
+       "h": 985,
+       "steps": [
+        "Ôn xong buổi nào thì chạm ô vuông. Số giờ đã ôn được trừ vào lần xếp sau."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "the-nho",
+     "title": "Thẻ nhớ tự nhắc ôn",
+     "route": "study",
+     "tab": "flashcards",
+     "icon": "layers",
+     "why": "Thẻ đã nhớ thì lâu mới hỏi lại, thẻ quên thì hỏi lại ngay.",
+     "tips": [
+      "Bấm **Nhập nhanh nhiều thẻ** để dán cả danh sách từ vựng, định nghĩa."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/the-nho-1.webp",
+       "w": 600,
+       "h": 1446,
+       "steps": [
+        "Đọc câu hỏi, tự trả lời rồi chạm vào thẻ để xem đáp án.",
+        "Chưa nhớ thì thẻ quay lại trong hôm nay.",
+        "Nhớ thì thẻ hẹn sau 1 ngày, rồi 3, 8, 20 ngày. Rất dễ thì hẹn xa hơn."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nhom",
+     "title": "Chia việc bài tập nhóm",
+     "route": "team",
+     "icon": "users-round",
+     "why": "Ai làm gì, hạn ngày nào. Việc của bạn tự vào Nhắc nhở.",
+     "tips": [
+      "Mỗi máy giữ một bản, không tự cập nhật. Sửa xong thì gửi lại liên kết, việc nào sửa sau cùng thì lấy bản đó.",
+      "Liên kết chứa tên nhóm, tên thành viên và danh sách việc. Chỉ gửi cho người trong nhóm."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nhom-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Ghi từng việc, chọn người làm và hạn rồi bấm **Thêm**.",
+        "Bấm **Gửi cho nhóm**, gửi liên kết vào nhóm chat. Bạn mở ra là có cùng danh sách.",
+        "Xong việc nào thì đánh dấu việc đó."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gio-ranh",
+     "title": "Tìm giờ rảnh chung",
+     "route": "free",
+     "icon": "calendar-search",
+     "why": "So lịch của cả nhóm để chọn giờ họp hoặc học chung.",
+     "tips": [
+      "Liên kết chỉ có tên bạn đặt và giờ bận hay rảnh, không có tên môn, phòng hay điểm.",
+      "Lịch của bạn bè dùng được bốn tuần, sau đó nhờ họ gửi lại."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gio-ranh-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Bấm **Gửi giờ rảnh của tôi**, gửi liên kết vào nhóm Zalo hoặc cho bạn quét mã.",
+        "Bạn bè gửi lại liên kết của họ. Chạm vào liên kết, hoặc dán vào đây.",
+        "Phần xanh là lúc mọi người cùng rảnh. Chạm vào một khung giờ để đặt lịch họp."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "thuc-tap",
+     "title": "Sổ thực tập sư phạm",
+     "route": "practice",
+     "icon": "presentation",
+     "why": "Ghi từng buổi dự giờ, tập giảng, lên lớp, chủ nhiệm để cuối đợt viết báo cáo.",
+     "tips": [
+      "Đây là bản tự ghi, không thay mẫu báo cáo của khoa.",
+      "Đừng ghi họ tên học sinh."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/thuc-tap-1.webp",
+       "w": 600,
+       "h": 1262,
+       "steps": [
+        "Bấm **Ghi một buổi**, viết điều học được và điều cần sửa.",
+        "Nhập trường, giáo viên hướng dẫn và số tiết khoa yêu cầu.",
+        "Bốn ô này đếm số tiết đã làm.",
+        "In hoặc lưu PDF cả sổ."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "giao-an",
+     "title": "Soạn giáo án và tập giảng",
+     "route": "lessons",
+     "icon": "clipboard-pen",
+     "why": "Khung có sẵn theo Công văn 5512 cho THCS, THPT và Công văn 2345 cho tiểu học.",
+     "tips": [
+      "Điện thoại rung khi còn một phút và khi hết giờ. Màn hình được giữ sáng.",
+      "Tập xong, lưu kết quả vào Sổ thực tập để so lần sau.",
+      "Khoa có thể dùng mẫu riêng, hỏi giảng viên trước khi nộp."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/giao-an-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Vào **Giáo án, tập giảng**, chọn cấp học để tạo giáo án mới rồi điền từng ô. App tự lưu.",
+        "Tải **Tệp Word** để nộp hoặc chỉnh thêm, hoặc bấm **In**.",
+        "Bấm **Tập giảng** để đứng lớp thử theo đồng hồ."
+       ]
+      },
+      {
+       "src": "/static/help/giao-an-2.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Đồng hồ đếm ngược theo số phút của hoạt động. Quá giờ thì số chuyển sang dấu cộng.",
+        "Bấm **Bắt đầu**, dạy xong phần này thì bấm **Hoạt động sau**.",
+        "Lời bạn đã soạn hiện chữ to bên dưới."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "don-thu",
+     "title": "Viết đơn, viết thư cho thầy cô",
+     "route": "letters",
+     "icon": "mail",
+     "why": "Chọn mẫu, điền vài ô là có tờ đơn hoặc lá thư hoàn chỉnh.",
+     "tips": [
+      "Lời văn mẫu do nhóm làm app soạn, không phải mẫu chính thức của Trường.",
+      "App không tự gửi thư. Bạn chép hoặc mở hộp thư rồi tự gửi."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/don-thu-1.webp",
+       "w": 600,
+       "h": 1446,
+       "steps": [
+        "Chọn đơn cần in ra ký tên.",
+        "Hoặc chọn thư gửi qua email.",
+        "Hoãn thi, phúc khảo, bảo lưu phải dùng mẫu của Trường. Kéo xuống cuối trang để tải."
+       ]
+      },
+      {
+       "src": "/static/help/don-thu-2.webp",
+       "w": 600,
+       "h": 1815,
+       "steps": [
+        "Điền các ô. Chọn môn thì app tự điền tên thầy cô có trong lịch học.",
+        "Muốn nói theo ý mình thì mở **Sửa lời văn**."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "luyen-de",
+     "title": "Luyện đề trắc nghiệm",
+     "route": "quiz",
+     "icon": "square-check-big",
+     "why": "Dán đề cương có đáp án, app tách câu cho bạn làm thử và nhớ câu sai.",
+     "tips": [
+      "Trên máy tính, bấm phím A, B, C, D để chọn và phím mũi tên để sang câu.",
+      "Có thẻ nhớ rồi thì tạo đề từ thẻ nhớ.",
+      "Đáp án đúng hay sai là do đề bạn dán vào, app không tự giải."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/luyen-de-1.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Bấm **Thêm bộ đề**, dán câu hỏi và đáp án vào đây.",
+        "App báo ngay đọc được bao nhiêu câu, câu nào thiếu đáp án."
+       ]
+      },
+      {
+       "src": "/static/help/luyen-de-2.webp",
+       "w": 600,
+       "h": 1477,
+       "steps": [
+        "Chọn **Luyện** để xem đáp án ngay, hoặc **Thi thử** có bấm giờ.",
+        "Chỉ làm lại những câu lần trước sai.",
+        "Gửi bộ đề cho bạn cùng lớp bằng liên kết."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "khoa-luan",
+     "title": "Làm khóa luận, tiểu luận",
+     "route": "thesis",
+     "icon": "book-marked",
+     "why": "Biết tuần này phải xong phần nào, không quên góp ý của thầy cô.",
+     "tips": [
+      "Cách ghi theo Phụ lục III của Trường cho đề tài cấp Trường. Khoa có thể yêu cầu khác, hỏi người hướng dẫn trước khi nộp."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/khoa-luan-1.webp",
+       "w": 600,
+       "h": 1231,
+       "steps": [
+        "Thêm đề tài với hạn nộp, app chia sẵn các mốc. Xong mốc nào thì đánh dấu.",
+        "Đổi tên hoặc dời ngày của mốc.",
+        "Sau mỗi lần gặp thầy cô, ghi góp ý ở đây. Việc cần sửa tự thành mốc mới."
+       ]
+      },
+      {
+       "src": "/static/help/khoa-luan-2.webp",
+       "w": 600,
+       "h": 1415,
+       "steps": [
+        "Chọn kiểu trích dẫn.",
+        "Đọc tài liệu nào thì thêm vào ngay.",
+        "Chạm để chép phần trích trong bài.",
+        "Cuối cùng tải cả danh mục, đã xếp sẵn."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gui-de-tai",
+     "title": "Gửi đề tài cho thầy cô",
+     "route": "lecturers",
+     "icon": "send",
+     "why": "Tìm đúng người hướng dẫn, gửi đề tài và nhận góp ý ở một chỗ.",
+     "tips": [
+      "Thẻ ghi **Mẫu** là dữ liệu bịa để thử. Danh bạ thật sẽ thay vào khi Trường cung cấp.",
+      "Mỗi khóa luận chỉ gửi một thầy cô một lúc. Muốn đổi người thì rút lại trước.",
+      "Thầy cô đã nhận thì bấm **Viết từ Mốc việc** để báo tiến độ nhanh."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gui-de-tai-1.webp",
+       "w": 600,
+       "h": 1477,
+       "steps": [
+        "Tìm theo tên, khoa hoặc hướng nghiên cứu.",
+        "Chạm để gọi hoặc viết email.",
+        "Bấm để gửi đề tài cho thầy cô này."
+       ]
+      },
+      {
+       "src": "/static/help/gui-de-tai-2.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "App viết sẵn phần mở đầu. Ghi thêm lý do chọn đề tài và việc đã chuẩn bị.",
+        "Dán liên kết đề cương nếu có.",
+        "Thầy cô có tài khoản thì gửi ngay trong app. Người khác thì app mở email đã soạn."
+       ]
+      },
+      {
+       "src": "/static/help/gui-de-tai-3.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Thầy cô góp ý thì bạn được báo và đọc ở đây.",
+        "Sửa xong thì gửi lại.",
+        "Mỗi dòng góp ý thành một việc trong Mốc việc."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "xin-viec",
+     "title": "Theo dõi hồ sơ xin việc",
+     "route": "jobs",
+     "icon": "briefcase",
+     "why": "Mỗi nơi ứng tuyển một thẻ, không lỡ hạn nộp hồ sơ.",
+     "tips": [
+      "Mục **Thi viên chức giáo viên gồm những gì** ở cuối trang tóm tắt hai vòng thi. Mỗi nơi có thông báo riêng, luôn đọc thông báo đó."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/xin-viec-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Ghi nơi ứng tuyển cùng hạn nộp. Hạn tự vào Nhắc nhở.",
+        "Chuẩn bị xong giấy tờ nào thì đánh dấu.",
+        "Nộp xong thì chuyển sang bước sau."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "thoi-quen",
+     "title": "Giữ thói quen mỗi ngày",
+     "route": "habits",
+     "icon": "repeat",
+     "why": "Đánh dấu mỗi ngày để thấy mình đã làm đều bao lâu.",
+     "tips": [
+      "Thói quen của hôm nay cũng hiện ở trang Tổng quan, chạm là xong."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/thoi-quen-1.webp",
+       "w": 600,
+       "h": 1169,
+       "steps": [
+        "Thêm việc muốn làm đều, chọn ngày và giờ nhắc.",
+        "Chạm vào ô của ngày khi đã làm.",
+        "Chuỗi ngày và tỉ lệ làm được hiện ở dưới."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "tong-ket",
+     "title": "Tổng kết tuần",
+     "route": "week",
+     "icon": "calendar-check",
+     "why": "Một trang cho biết tuần này đã làm được gì và tuần tới cần chuẩn bị gì.",
+     "pics": [
+      {
+       "src": "/static/help/tong-ket-1.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Bốn ô: buổi học, việc đến hạn, thẻ nhớ đã ôn, tiền đã chi. Chạm để mở.",
+        "Số phút tự học từng ngày, lấy từ đồng hồ Tự học.",
+        "Xem lại tuần trước."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "chi-tieu",
+     "title": "Sổ chi tiêu",
+     "route": "money",
+     "icon": "wallet",
+     "why": "Biết tháng này còn bao nhiêu và mỗi ngày nên chi dưới mức nào.",
+     "tips": [
+      "Sổ này chỉ nằm trên máy bạn."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/chi-tieu-1.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Đặt mức chi cho mỗi tháng.",
+        "Gõ số tiền. 25k là 25.000 đ, 1tr2 là 1.200.000 đ.",
+        "Chọn khoản rồi bấm **Ghi**. Tiền nhà gửi thì chọn **Tiền nhận được**."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "phong-hoc",
+     "title": "Tìm phòng học",
+     "route": "campus",
+     "icon": "map-pin",
+     "why": "Gõ mã phòng để biết khu, tầng và lối đi.",
+     "pics": [
+      {
+       "src": "/static/help/phong-hoc-1.webp",
+       "w": 600,
+       "h": 1262,
+       "steps": [
+        "Gõ mã phòng như trên lịch, ví dụ A5-201.",
+        "App chỉ khu nhà, tầng và đường đi từ cổng.",
+        "Phòng trong lịch của bạn có sẵn ở đây, chạm là tìm."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "dong-bo",
+     "title": "Đồng bộ điện thoại và máy tính",
+     "route": "settings",
+     "icon": "refresh-cw",
+     "why": "Nhập điểm, lịch trên máy tính rồi mở điện thoại là thấy. Dữ liệu được mã hóa trên máy bạn nên máy chủ không đọc được.",
+     "tips": [
+      "Từ đó sửa ở máy nào thì máy kia tự có, chậm nhất vài phút, hoặc ngay khi bạn mở lại app.",
+      "Mất hết máy mà không có mã thì không ai mở lại được dữ liệu, kể cả Nhà trường.",
+      "Ảnh ghi chú môn học và giao diện sáng tối ở lại từng máy.",
+      "Hai máy cùng sửa một mục thì giữ lần sửa sau."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/dong-bo-1.webp",
+       "w": 600,
+       "h": 646,
+       "steps": [
+        "Đăng nhập tài khoản sinh viên, vào **Cá nhân**, bấm **Bật đồng bộ**."
+       ]
+      },
+      {
+       "src": "/static/help/dong-bo-2.webp",
+       "w": 600,
+       "h": 1323,
+       "steps": [
+        "Ghi lại mã này. Trên máy kia, đăng nhập cùng tài khoản, bấm **Bật đồng bộ** rồi nhập mã.",
+        "Máy kia dùng bản web thì quét mã QR cũng được."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "sao-luu",
+     "title": "Sao lưu và chuyển máy",
+     "route": "settings",
+     "icon": "hard-drive-download",
+     "why": "Nếu chưa bật đồng bộ, dữ liệu chỉ nằm trên máy bạn. Mất máy hoặc gỡ app là mất theo.",
+     "tips": [
+      "Khôi phục nhầm thì bấm **Hoàn tác khôi phục**.",
+      "Nên lưu lại mỗi khi có điểm mới."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/sao-luu-1.webp",
+       "w": 600,
+       "h": 862,
+       "steps": [
+        "Bấm **Lưu tệp dự phòng**, cất tệp vào Google Drive hoặc gửi cho chính mình.",
+        "Trên máy mới, bấm **Khôi phục từ tệp** và chọn tệp đó."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lecturer",
+   "name": "Giảng viên",
+   "topics": [
+    {
+     "id": "gv-dang-nhap",
+     "title": "Đăng nhập lần đầu",
+     "route": "login",
+     "icon": "log-in",
+     "why": "Tài khoản và mật khẩu tạm do quản trị Nhà trường cấp.",
+     "tips": [
+      "Quên mật khẩu thì nhờ quản trị bấm Cấp lại mật khẩu."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-dang-nhap-1.webp",
+       "w": 1400,
+       "h": 862,
+       "steps": [
+        "Chọn **Giảng viên**.",
+        "Nhập tên đăng nhập và mật khẩu tạm.",
+        "Bấm **Đăng nhập**. Lần đầu, app yêu cầu đặt mật khẩu mới từ 10 ký tự."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-tong-quan",
+     "title": "Việc cần làm hôm nay",
+     "route": "advisor",
+     "tab": "home",
+     "icon": "layout-dashboard",
+     "why": "Một trang cho biết ai cần liên hệ, ai đang chờ trả lời.",
+     "pics": [
+      {
+       "src": "/static/help/gv-tong-quan-1.webp",
+       "w": 1400,
+       "h": 942,
+       "steps": [
+        "Bấm vào từng ô để mở danh sách tương ứng.",
+        "Sinh viên có nguy cơ mà chưa được liên hệ trong 60 ngày.",
+        "Lịch hẹn sắp tới.",
+        "Phiếu rèn luyện lớp đã chấm, chờ thầy cô duyệt."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-lop",
+     "title": "Theo dõi và nhắn cả nhóm",
+     "route": "advisor",
+     "tab": "class",
+     "icon": "users",
+     "why": "Lọc sinh viên theo mức học vụ rồi nhắn một lần cho nhiều người.",
+     "pics": [
+      {
+       "src": "/static/help/gv-lop-1.webp",
+       "w": 1400,
+       "h": 862,
+       "steps": [
+        "Lọc theo mức: Khẩn, Cao, Để ý, Bình thường.",
+        "Chỉ hiện người chưa được liên hệ.",
+        "Đánh dấu những người cần nhắn.",
+        "Bấm nút này để soạn. Có sẵn mẫu, tên từng người được điền tự động.",
+        "Bấm vào tên để xem hồ sơ học vụ."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-tu-van",
+     "title": "Tư vấn, giao việc, hẹn gặp",
+     "route": "advisor",
+     "tab": "cases",
+     "icon": "messages-square",
+     "why": "Mỗi sinh viên một cuộc trao đổi, có việc cần làm và lịch hẹn.",
+     "tips": [
+      "Mục **Hẹn gặp** ở cuối trang gửi lời mời kèm giờ và địa điểm. Sinh viên nhận hoặc xin đổi."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-tu-van-1.webp",
+       "w": 1400,
+       "h": 1158,
+       "steps": [
+        "Chọn cuộc trao đổi. Nhãn cho biết đang chờ ai.",
+        "Giao việc kèm hạn. Sinh viên thấy và tự đánh dấu khi xong.",
+        "Trả lời sinh viên. Chọn **Ghi chú riêng** thì sinh viên không thấy.",
+        "In biên bản tư vấn để lưu hồ sơ.",
+        "Xong việc thì đánh dấu để danh sách gọn lại."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-khoa-luan",
+     "title": "Nhận và góp ý đề tài khóa luận",
+     "route": "advisor",
+     "tab": "theses",
+     "icon": "book-marked",
+     "why": "Mọi đề tài sinh viên gửi tới nằm một chỗ, kèm tiến độ từng bạn.",
+     "tips": [
+      "Sinh viên lớp nào cũng gửi được, không chỉ lớp thầy cô phụ trách.",
+      "Đủ số đề tài thì app tự ngừng nhận thêm.",
+      "Chỉ thầy cô và sinh viên gửi đọc được, quản trị cũng không xem được trong app."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-khoa-luan-1.webp",
+       "w": 1400,
+       "h": 1158,
+       "steps": [
+        "Điền email, số điện thoại, hướng nhận hướng dẫn và số đề tài nhận tối đa.",
+        "Chạm vào đề tài để đọc và trả lời.",
+        "Tải danh sách để mở bằng Excel."
+       ]
+      },
+      {
+       "src": "/static/help/gv-khoa-luan-2.webp",
+       "w": 1400,
+       "h": 1104,
+       "steps": [
+        "Ghi góp ý, mỗi ý một dòng, hoặc chạm câu có sẵn.",
+        "Nhận hướng dẫn.",
+        "Đề nghị sửa. Sinh viên được báo và gửi lại bản mới."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-gio-tiep",
+     "title": "Mở giờ tiếp sinh viên",
+     "route": "advisor",
+     "tab": "slots",
+     "icon": "calendar-clock",
+     "why": "Mở một buổi, app chia thành nhiều lượt để sinh viên tự đặt.",
+     "tips": [
+      "Trên điện thoại, mục này nằm trong **Menu**."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-gio-tiep-1.webp",
+       "w": 1400,
+       "h": 862,
+       "steps": [
+        "Chọn ngày và khoảng giờ.",
+        "Chọn mỗi lượt bao nhiêu phút.",
+        "Ghi địa điểm rồi bấm **Mở giờ**.",
+        "Lượt có người đặt hiện tên sinh viên. Bấm để mở cuộc tư vấn."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-diem-danh",
+     "title": "Điểm danh bằng mã",
+     "route": "advisor",
+     "tab": "rollcall",
+     "icon": "hand",
+     "why": "Chiếu mã lên màn hình, cả lớp nhập trong một phút.",
+     "tips": [
+      "Mã đổi liên tục nên khó gửi cho bạn vắng, nhưng không chặn được hẳn. Nên đếm nhanh số người trong phòng.",
+      "Mỗi lớp chỉ mở một buổi một lúc. Đóng rồi vẫn mở lại thêm 5 phút được."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-diem-danh-1.webp",
+       "w": 1400,
+       "h": 835,
+       "steps": [
+        "Chọn lớp, ghi tên buổi, chọn thời gian nhận mã.",
+        "Bấm **Mở và hiện mã**.",
+        "Tải bảng tổng hợp các buổi của lớp để mở bằng Excel."
+       ]
+      },
+      {
+       "src": "/static/help/gv-diem-danh-2.webp",
+       "w": 1400,
+       "h": 1252,
+       "steps": [
+        "Chiếu mã này. Mã tự đổi sau mỗi 40 giây.",
+        "Bấm vào một bạn để ghi có mặt, có phép hoặc vắng.",
+        "Đủ người thì đóng."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-su-kien",
+     "title": "Đăng hoạt động cho lớp",
+     "route": "advisor",
+     "tab": "events",
+     "icon": "calendar-heart",
+     "why": "Sinh viên lớp bạn đăng ký và điểm danh trong app. Người đã dự hiện ngay khi chấm rèn luyện.",
+     "tips": [
+      "Bạn chỉ đăng được cho lớp mình phụ trách.",
+      "Đổi giờ, đổi nơi hoặc hủy thì người đã đăng ký được báo."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-su-kien-1.webp",
+       "w": 1400,
+       "h": 700,
+       "steps": [
+        "Bấm **Đăng hoạt động**, ghi giờ, nơi và lớp được đăng ký.",
+        "Bấm vào hoạt động để xem ai đăng ký và mở điểm danh.",
+        "Xem sinh viên nào đã dự bao nhiêu hoạt động trong học kỳ."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-khao-sat",
+     "title": "Hỏi ý kiến lớp",
+     "route": "advisor",
+     "tab": "surveys",
+     "icon": "clipboard-list",
+     "why": "Biết lớp cần gì mà không phải gom tin nhắn. Kết quả tự cộng.",
+     "tips": [
+      "Khảo sát ẩn danh: bạn không thấy ai trả lời gì, và kết quả chỉ hiện khi có từ 5 người.",
+      "Đã có người trả lời thì không sửa câu hỏi được nữa."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-khao-sat-1.webp",
+       "w": 1400,
+       "h": 700,
+       "steps": [
+        "Bấm **Đăng khảo sát**. Có mẫu góp ý học phần, nhu cầu hỗ trợ và chọn lịch sinh hoạt để dùng ngay.",
+        "Bấm vào khảo sát để xem kết quả."
+       ]
+      },
+      {
+       "src": "/static/help/gv-khao-sat-2.webp",
+       "w": 1400,
+       "h": 1104,
+       "steps": [
+        "Biểu đồ cập nhật theo số người đã trả lời.",
+        "Nhắc người chưa trả lời, mỗi ngày một lần.",
+        "Tải kết quả thành bảng."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-bao-cao",
+     "title": "In báo cáo cố vấn học tập",
+     "route": "advisor",
+     "tab": "report",
+     "icon": "file-text",
+     "why": "Số liệu học vụ, tư vấn, sinh hoạt lớp và rèn luyện được gom sẵn, bạn chỉ thêm nhận xét.",
+     "tips": [
+      "Mẫu này do app soạn, chưa phải mẫu chính thức của Trường.",
+      "Chỉ những việc làm trong app mới được đếm."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-bao-cao-1.webp",
+       "w": 1400,
+       "h": 1319,
+       "steps": [
+        "Chọn lớp và khoảng ngày. App gợi ý theo học kỳ hiện tại.",
+        "Xem số liệu và những em cần quan tâm đã được liên hệ hay chưa.",
+        "Viết nhận xét. Nháp được giữ trên máy này.",
+        "In hoặc lưu thành PDF."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-ren-luyen",
+     "title": "Duyệt phiếu rèn luyện",
+     "route": "advisor",
+     "tab": "conduct",
+     "icon": "clipboard-check",
+     "why": "Lớp trưởng chấm xong thì phiếu về đây.",
+     "pics": [
+      {
+       "src": "/static/help/gv-ren-luyen-1.webp",
+       "w": 1400,
+       "h": 754,
+       "steps": [
+        "Bấm **Mở phiếu** để xem từng mục, sửa điểm hoặc trả lại kèm lý do.",
+        "Đồng ý hết thì duyệt một lần theo điểm lớp chấm.",
+        "Tải bảng điểm của lớp.",
+        "Xem ai chưa gửi phiếu."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-thong-bao",
+     "title": "Đăng thông báo cho lớp",
+     "route": "advisor",
+     "tab": "notices",
+     "icon": "megaphone",
+     "why": "Thông báo hiện trên trang chính của sinh viên trong lớp.",
+     "pics": [
+      {
+       "src": "/static/help/gv-thong-bao-1.webp",
+       "w": 1400,
+       "h": 969,
+       "steps": [
+        "Chọn lớp, ghi tiêu đề và nội dung.",
+        "Đặt ngày hết hạn để thông báo tự ẩn.",
+        "Bấm **Đăng**."
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "school",
+   "name": "Nhà trường",
+   "topics": [
+    {
+     "id": "nt-du-lieu",
+     "title": "Nhập dữ liệu từ QLHT",
+     "route": "school",
+     "tab": "data",
+     "icon": "database",
+     "why": "Làm đầu tiên. Có dữ liệu thì các trang khác mới có số.",
+     "tips": [
+      "Tệp được đọc ngay trên máy. Điểm từng môn không gửi lên máy chủ, chỉ gửi mức học vụ, điểm tích lũy, số tín chỉ.",
+      "Nhập lại mỗi học kỳ để có biểu đồ so sánh."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nt-du-lieu-1.webp",
+       "w": 1400,
+       "h": 619,
+       "steps": [
+        "Tải tệp mẫu để xem các cột cần có.",
+        "Chọn tệp điểm .xlsx hoặc .csv xuất từ QLHT. App hiện kết quả để xem trước rồi mới lưu.",
+        "Tệp không có cột khóa học thì điền ở đây."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-tai-khoan",
+     "title": "Cấp tài khoản, phân lớp",
+     "route": "school",
+     "tab": "accounts",
+     "icon": "user-cog",
+     "why": "Tạo tài khoản cho giảng viên, chuyên viên và sinh viên.",
+     "tips": [
+      "Tài khoản sinh viên cấp hàng loạt ở mục Dữ liệu học vụ sau khi chọn tệp.",
+      "Mật khẩu tạm chỉ hiện một lần trong tệp tải về."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nt-tai-khoan-1.webp",
+       "w": 1400,
+       "h": 915,
+       "steps": [
+        "Chọn vai trò, nhập họ tên và tên đăng nhập.",
+        "Giảng viên thì ghi lớp phụ trách, cách nhau bằng dấu phẩy.",
+        "Bấm **Tạo và tải mật khẩu tạm**. Gửi mật khẩu riêng cho từng người.",
+        "Nhiều giảng viên thì dán cả danh sách.",
+        "Quên mật khẩu hoặc nghỉ việc thì xử lý ở đây."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-bao-cao",
+     "title": "Đọc báo cáo toàn trường",
+     "route": "school",
+     "tab": "home",
+     "icon": "chart-column",
+     "why": "Tình hình học vụ, câu hỏi và hồ sơ trên một trang.",
+     "tips": [
+      "Cuối trang có nút **Tải báo cáo** và **In báo cáo**."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nt-bao-cao-1.webp",
+       "w": 1400,
+       "h": 969,
+       "steps": [
+        "Bốn con số chính. Bấm để mở danh sách.",
+        "Số sinh viên theo từng mức học vụ.",
+        "So sánh qua các học kỳ, theo khoa, theo lớp."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-tra-cuu",
+     "title": "Tra cứu sinh viên",
+     "route": "school",
+     "tab": "students",
+     "icon": "users",
+     "why": "Lọc theo khoa, lớp, mức học vụ và tình trạng liên hệ.",
+     "tips": [
+      "Nội dung trao đổi giữa giảng viên và sinh viên không hiện ở đây."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nt-tra-cuu-1.webp",
+       "w": 1400,
+       "h": 862,
+       "steps": [
+        "Gõ tên hoặc mã, chọn thêm bộ lọc.",
+        "Bấm **Tìm**.",
+        "Tải danh sách đang lọc thành tệp Excel đọc được.",
+        "Bấm tên để xem quá trình hỗ trợ."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-giang-vien",
+     "title": "Theo dõi giảng viên",
+     "route": "school",
+     "tab": "advisors",
+     "icon": "user-check",
+     "why": "Biết lớp nào chưa có người phụ trách, ai còn việc quá hạn.",
+     "pics": [
+      {
+       "src": "/static/help/nt-giang-vien-1.webp",
+       "w": 1400,
+       "h": 656,
+       "steps": [
+        "Lớp chưa có giảng viên: chọn người rồi bấm **Phân lớp**.",
+        "Bảng cho biết đã liên hệ bao nhiêu sinh viên, còn việc nào quá hạn.",
+        "Gửi lời nhắc đến giảng viên."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-quy-trinh",
+     "title": "Cập nhật thủ tục",
+     "route": "school",
+     "tab": "process",
+     "icon": "workflow",
+     "why": "Trạng thái và hạn nộp hiện ngay trên trang Thủ tục của sinh viên.",
+     "pics": [
+      {
+       "src": "/static/help/nt-quy-trinh-1.webp",
+       "w": 1400,
+       "h": 808,
+       "steps": [
+        "Bấm vào thủ tục cần sửa.",
+        "Chọn trạng thái: đang nhận, tạm dừng.",
+        "Đặt hạn nộp và ghi chú.",
+        "Bấm nút lưu ở cuối dòng."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-cau-hoi",
+     "title": "Trả lời câu hỏi sinh viên",
+     "route": "school",
+     "tab": "tickets",
+     "icon": "inbox",
+     "why": "Mỗi phòng ban thấy câu hỏi gửi cho mình.",
+     "tips": [
+      "Quá ba ngày làm việc chưa trả lời thì tính là quá hạn."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nt-cau-hoi-1.webp",
+       "w": 1400,
+       "h": 835,
+       "steps": [
+        "Lọc câu chưa trả lời hoặc quá hạn.",
+        "Viết câu trả lời rồi bấm **Gửi trả lời**.",
+        "Không thuộc phòng mình thì chuyển đúng nơi, kèm ghi chú."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-ho-so",
+     "title": "Xác nhận hồ sơ năng lực",
+     "route": "school",
+     "tab": "cv",
+     "icon": "badge-check",
+     "why": "Duyệt hoạt động để CV của sinh viên có mã kiểm tra.",
+     "tips": [
+      "Duyệt nhầm thì thu hồi được. Trang kiểm tra bằng mã QR sẽ báo đã thu hồi."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nt-ho-so-1.webp",
+       "w": 1400,
+       "h": 619,
+       "steps": [
+        "Chọn **Xác nhận** hoặc **Từ chối** cho từng hoạt động.",
+        "Từ chối thì ghi lý do để sinh viên biết.",
+        "Bấm **Lưu kết quả duyệt**."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-ren-luyen",
+     "title": "Tổng hợp điểm rèn luyện",
+     "route": "school",
+     "tab": "conduct",
+     "icon": "clipboard-check",
+     "why": "Xem lớp nào còn thiếu phiếu, xếp loại toàn trường.",
+     "pics": [
+      {
+       "src": "/static/help/nt-ren-luyen-1.webp",
+       "w": 1400,
+       "h": 619,
+       "steps": [
+        "Chọn học kỳ.",
+        "Bấm vào lớp để xem từng sinh viên.",
+        "Tải bảng tổng hợp để nộp hoặc lưu."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-su-kien",
+     "title": "Tổ chức hoạt động, sự kiện",
+     "route": "school",
+     "tab": "events",
+     "icon": "calendar-heart",
+     "why": "Phòng Công tác sinh viên và các khoa đăng hoạt động, điểm danh bằng mã, rồi tải kết quả.",
+     "tips": [
+      "Khi sinh viên xin xác nhận hồ sơ, hoạt động có điểm danh được hệ thống ghi chú sẵn để bạn duyệt nhanh.",
+      "Khoa chỉ thấy hoạt động do khoa mình đăng."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nt-su-kien-1.webp",
+       "w": 1400,
+       "h": 835,
+       "steps": [
+        "Bấm **Đăng hoạt động**. Chọn toàn trường, một khoa hoặc một số lớp.",
+        "Bấm vào hoạt động để mở danh sách và điểm danh."
+       ]
+      },
+      {
+       "src": "/static/help/nt-su-kien-2.webp",
+       "w": 1400,
+       "h": 1292,
+       "steps": [
+        "Chiếu mã này cho sinh viên nhập hoặc quét. Mã tự đổi sau mỗi 40 giây.",
+        "Đã có danh sách giấy thì dán mã sinh viên vào đây.",
+        "Bấm vào tên để ghi hoặc bỏ tham gia.",
+        "Tải danh sách để nộp hoặc lưu."
+       ]
+      },
+      {
+       "src": "/static/help/nt-su-kien-3.webp",
+       "w": 1400,
+       "h": 754,
+       "steps": [
+        "**Tổng hợp tham gia** đếm số hoạt động của từng sinh viên và tỷ lệ của từng lớp theo học kỳ."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-khao-sat",
+     "title": "Lấy ý kiến sinh viên",
+     "route": "school",
+     "tab": "surveys",
+     "icon": "clipboard-list",
+     "why": "Hỏi toàn trường, một khoa hoặc vài lớp, kết quả tự cộng thành biểu đồ.",
+     "tips": [
+      "Ẩn danh là thật: hệ thống không lưu sinh viên nào trả lời gì, nên không tra lại được.",
+      "Mỗi đơn vị chỉ thấy khảo sát mình đăng. Quản trị thấy tất cả."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/nt-khao-sat-1.webp",
+       "w": 1400,
+       "h": 700,
+       "steps": [
+        "Bấm **Đăng khảo sát**, soạn câu hỏi hoặc lấy từ mẫu, chọn ẩn danh nếu cần.",
+        "Bấm vào khảo sát để xem kết quả, nhắc, đóng hoặc tải bảng."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-chuyen-can",
+     "title": "Xem chuyên cần sinh hoạt lớp",
+     "route": "school",
+     "tab": "rolls",
+     "icon": "hand",
+     "why": "Biết lớp nào sinh hoạt đều, lớp nào vắng nhiều.",
+     "pics": [
+      {
+       "src": "/static/help/nt-chuyen-can-1.webp",
+       "w": 1400,
+       "h": 565,
+       "steps": [
+        "Lớp có tỷ lệ thấp đứng trước. Cột cuối là số sinh viên vắng từ hai buổi."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "nt-thong-bao",
+     "title": "Thông báo và nhật ký",
+     "route": "school",
+     "tab": "notices",
+     "also": [
+      "school/audit"
+     ],
+     "icon": "megaphone",
+     "why": "Gửi cho toàn trường, một lớp hoặc riêng giảng viên.",
+     "pics": [
+      {
+       "src": "/static/help/nt-thong-bao-1.webp",
+       "w": 1400,
+       "h": 862,
+       "steps": [
+        "Chọn nơi nhận.",
+        "Ghi tiêu đề, nội dung, ngày hết hạn.",
+        "Bấm **Đăng**."
+       ]
+      },
+      {
+       "src": "/static/help/nt-thong-bao-2.webp",
+       "w": 1400,
+       "h": 754,
+       "steps": [
+        "Mục **Nhật ký** ghi lại ai đã làm gì. Tìm theo người hoặc loại việc.",
+        "Tải nhật ký khi cần đối chiếu."
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "log": [
+  {
+   "date": "2027-01-03",
+   "title": "Gửi đề tài khóa luận cho thầy cô",
+   "items": [
+    "Danh bạ thầy cô: email, số điện thoại, hướng nghiên cứu, còn nhận mấy đề tài. Hiện dùng dữ liệu mẫu.",
+    "Gửi đề tài cho thầy cô ngay trong app hoặc bằng email soạn sẵn. Thầy cô nhận, đề nghị sửa hoặc không nhận, bạn được báo.",
+    "Góp ý của thầy cô đưa thẳng vào Mốc việc. Báo tiến độ bằng một chạm.",
+    "Cổng Giảng viên có mục Khóa luận, đề tài: trả lời, xem tiến độ, tải danh sách."
+   ]
+  },
+  {
+   "date": "2027-01-03",
+   "title": "Đơn thư, luyện đề, khóa luận, xin việc, thói quen",
+   "items": [
+    "Viết đơn, viết thư: mười mẫu như xin nghỉ học, hỏi điểm, xin nộp muộn, xin gặp thầy cô, thư xin việc. In, tải Word hoặc chép sang email.",
+    "Luyện đề trắc nghiệm: dán đề cương, luyện hoặc thi thử có bấm giờ, làm lại câu sai, gửi đề cho bạn.",
+    "Khóa luận, tiểu luận: chia mốc theo hạn nộp, ghi góp ý của thầy cô, danh mục tài liệu tham khảo kiểu APA hoặc IEEE.",
+    "Hồ sơ xin việc: theo dõi từng nơi ứng tuyển, giấy tờ, hạn nộp và ngày phỏng vấn.",
+    "Mục tiêu và thói quen: đánh dấu mỗi ngày, có giờ nhắc riêng.",
+    "Nút Quay lại của điện thoại từ một mục nay về đúng danh sách của nó, không nhảy ra trang khác."
+   ]
+  },
+  {
+   "date": "2027-01-02",
+   "title": "Đồng bộ hai máy, khảo sát, báo cáo cố vấn",
+   "items": [
+    "Đồng bộ điện thoại và máy tính: điểm, lịch, nhắc nhở, ghi chú đi theo tài khoản. Dữ liệu được mã hóa trên máy bạn, máy chủ không đọc được.",
+    "Khảo sát: giảng viên và Nhà trường hỏi, sinh viên trả lời trong app, có thể ẩn danh, kết quả tự thành biểu đồ.",
+    "Báo cáo cố vấn học tập gom sẵn số liệu của lớp trong học kỳ để giảng viên thêm nhận xét và in.",
+    "Nút nhỏ trên điện thoại được làm to hơn cho dễ bấm.",
+    "Sửa các chỗ máy chủ báo lỗi khi nhận dữ liệu sai kiểu."
+   ]
+  },
+  {
+   "date": "2027-01-02",
+   "title": "Hoạt động và sự kiện",
+   "items": [
+    "Sinh viên xem, đăng ký hoạt động của Trường, khoa, lớp ngay trong app. Hết chỗ thì vào danh sách chờ, có chỗ được báo.",
+    "App báo trước khi hoạt động trùng giờ học hoặc giờ thi, và tự nhắc gần tới giờ.",
+    "Điểm danh bằng mã đổi mỗi 40 giây hoặc mã QR. Dự xong thì hoạt động tự vào Hồ sơ năng lực và hiện trong phiếu rèn luyện.",
+    "Phòng ban, khoa và giảng viên đăng hoạt động, dán danh sách đã dự, tải kết quả, xem tổng hợp theo học kỳ.",
+    "Khi xác nhận hồ sơ, Nhà trường thấy ngay hoạt động nào đã có điểm danh.",
+    "Nhà trường xem được chuyên cần sinh hoạt lớp của từng lớp."
+   ]
+  },
+  {
+   "date": "2026-12-31",
+   "title": "Ghi nhanh, bài tập nhóm, điểm danh lớp",
+   "items": [
+    "Ghi nhanh: gõ một câu như \"nộp tiểu luận thứ 6 lúc 17h\" thành hạn nộp, lịch thi hoặc khoản chi. Chia sẻ thẳng tin nhắn từ Zalo vào app.",
+    "Bài tập nhóm: chia việc, gửi nhau bằng liên kết hoặc mã QR, việc của bạn tự vào Nhắc nhở.",
+    "Nhắc nhở lặp lại mỗi ngày, tuần, tháng và có danh sách việc nhỏ bên trong.",
+    "Giảng viên mở điểm danh sinh hoạt lớp bằng mã đổi mỗi 40 giây, tải bảng tổng hợp. Sinh viên xem lại các buổi của mình.",
+    "Chọn cỡ chữ Thường, Lớn hoặc Rất lớn trong Cài đặt."
+   ]
+  },
+  {
+   "date": "2026-12-31",
+   "title": "Hộp thông báo và nhắc việc theo ý bạn",
+   "items": [
+    "Chuông ở góc trên gom lời nhắc, cảnh báo học vụ và tin của thầy cô, có số tin chưa đọc.",
+    "Buổi sáng tóm tắt việc trong ngày, buổi tối báo trước việc ngày mai và số thẻ cần ôn. Đổi giờ hoặc tắt được.",
+    "Báo khi giảng viên nhắn, hẹn gặp, giao việc; khi phòng ban trả lời; khi phiếu rèn luyện và hồ sơ được duyệt. App Android báo được cả lúc đang đóng.",
+    "Bấm Đã xong hoặc Nhắc lại sau 1 giờ ngay trên thông báo.",
+    "Giờ yên tĩnh ban đêm, chọn loại tin muốn nhận.",
+    "Bản web trước đây hay lỡ lời nhắc khi trang mở lâu, nay đã sửa.",
+    "Giảng viên có chuông báo khi sinh viên nhắn hoặc trả lời lịch hẹn."
+   ]
+  },
+  {
+   "date": "2026-12-31",
+   "title": "Tự kiểm thử, trợ lý hiểu nhiều câu hơn",
+   "items": [
+    "Trợ lý trả lời được việc sắp đến hạn, buổi ôn hôm nay, tiền đã chi, đường tới phòng học, lịch của một ngày bất kỳ và của cả tuần.",
+    "Câu hỏi nợ môn khớp với trang Cảnh báo: có cả thể chất, quốc phòng; môn đã đạt rồi học cải thiện bị F không tính là nợ.",
+    "Ô chỉ gõ dấu cách, năm gõ nhầm, ngày nghỉ ngoài học kỳ và ngày bắt đầu sai năm học đều bị chặn, không lưu nhầm.",
+    "Hai bạn cùng gửi giờ rảnh mà không ghi tên không còn đè lên nhau.",
+    "Máy không cho chép tự động thì app hiện liên kết để bạn tự chép."
+   ]
+  },
+  {
+   "date": "2026-12-31",
+   "title": "Tính điểm và nhắc việc chính xác hơn",
+   "items": [
+    "Điểm thành phần hai chữ số (7,25) và trọng số lẻ (12,5%) được tính nguyên vẹn, chỉ làm tròn một lần ở điểm học phần.",
+    "Thêm môn từ danh mục, lộ trình, kế hoạch hay ảnh quét: app tự biết đó là lần học thứ mấy và không tạo dòng trùng.",
+    "Hạn nộp chỉ có ngày được nhắc tới hết ngày đó. Môn thi chưa có giờ không còn bị coi là đã qua, môn đang thi hiện chữ Đang thi.",
+    "Kế hoạch ôn trải đều tới sát ngày thi thay vì dồn vào mấy hôm đầu.",
+    "Sổ chi tiêu cho biết hôm nay còn được chi bao nhiêu, đọc được 1.500k và 50 ngàn đồng.",
+    "Học phí nhớ đơn giá bạn nhập, tự nhận ra môn học lại."
+   ]
+  },
+  {
+   "date": "2026-12-30",
+   "title": "Nghỉ lễ, học bù và tính điểm đúng hơn",
+   "items": [
+    "Báo nghỉ, dời, học bù hoặc đổi phòng cho từng buổi. Lịch, nhắc nhở, tệp lịch và số buổi còn lại đổi theo.",
+    "App hỏi trước khi tới ngày lễ có buổi học. Thêm được kỳ nghỉ Tết của Trường.",
+    "Ghi vắng đúng ngày và đúng số tiết của buổi vừa học. Mức gần giới hạn giống nhau ở mọi trang.",
+    "Môn học lại đổi mã hoặc thiếu mã vẫn được tính là một môn. Môn chỉ xét đạt mà chưa đạt được tính là còn nợ.",
+    "Tín chỉ đã đạt và đang học không còn đếm hai lần khi học cải thiện.",
+    "Đồng hồ tự học chạy đúng cả khi tắt màn hình. Học trước 7 giờ sáng được tính đúng ngày.",
+    "Hai buổi trùng giờ nằm cạnh nhau trong lưới giờ, không che nhau."
+   ]
+  },
+  {
+   "date": "2026-12-30",
+   "title": "Quét ảnh chụp chính xác hơn, sửa giao diện bị đè",
+   "items": [
+    "Ảnh chụp nghiêng, có sọc, ám vàng, ám xanh, chói hay lộn ngược được nắn lại trước khi đọc.",
+    "Ảnh rung tay hoặc quá tối thì app nói rõ cần chụp lại, không đưa ra bảng sai.",
+    "Quét lại thì sửa buổi học cũ thay vì thêm buổi mới chồng giờ. Có ô để bỏ các buổi đọc sai lần trước.",
+    "Quét bảng điểm lần nữa thì môn đang học nhận điểm mới.",
+    "Giờ, pin và ba nút của điện thoại không còn đè lên nút của app."
+   ]
+  },
+  {
+   "date": "2026-12-30",
+   "title": "Mở nhanh hơn, chuyển trang êm hơn",
+   "items": [
+    "Bản web mở ngay từ bản lưu trên máy, kể cả khi mạng yếu hoặc mất mạng. Bản mới tải ở nền rồi báo để tải lại.",
+    "Chuyển trang không còn chớp chữ Đang mở.",
+    "Bấm Quay lại thì về đúng chỗ đang đọc.",
+    "Phông chữ nằm sẵn trong app nên không có mạng chữ vẫn đúng kiểu.",
+    "Tìm nhanh trả kết quả kịp theo tay gõ."
+   ]
+  },
+  {
+   "date": "2026-12-30",
+   "title": "Giáo án, tập giảng, tổng kết tuần",
+   "items": [
+    "Soạn giáo án theo khung của Bộ cho tiểu học, THCS, THPT; in hoặc tải tệp Word.",
+    "Đồng hồ tập giảng theo từng hoạt động, lưu kết quả vào Sổ thực tập.",
+    "Tổng kết tuần và việc của tuần tới.",
+    "Tìm nhanh trong ghi chú môn học, Sổ thực tập và giáo án, gõ không dấu cũng được."
+   ]
+  },
+  {
+   "date": "2026-12-30",
+   "title": "Sáu công cụ mới cho sinh viên",
+   "items": [
+    "Sổ môn học: mỗi môn một trang gom lịch, vắng, thi, hạn nộp, ghi chú, ảnh bảng và tài liệu.",
+    "Kế hoạch ôn thi tự chia buổi vào giờ rảnh, lỡ buổi thì xếp lại.",
+    "Thẻ nhớ tự hẹn ngày ôn lại.",
+    "Giờ rảnh chung: gửi liên kết cho bạn, app tìm giờ cả nhóm cùng rảnh.",
+    "Sổ thực tập sư phạm, in được thành nhật ký.",
+    "Sổ chi tiêu theo tháng."
+   ]
+  },
+  {
+   "date": "2026-12-30",
+   "title": "Hướng dẫn có hình",
+   "items": [
+    "Thêm trang Hướng dẫn này cho cả ba vai trò và nút dấu hỏi mở đúng bài của trang đang xem.",
+    "App báo khi có bản cài mới.",
+    "Thêm ô Lịch hôm nay cho màn hình chính Android.",
+    "Sinh viên mẫu luôn có lịch đúng ngày hôm nay.",
+    "Tìm nhanh của giảng viên và Nhà trường chỉ hiện mục của mình."
+   ]
+  },
+  {
+   "date": "2026-12-29",
+   "title": "Bản cài Android đầu tiên và kiểm tra với QLHT",
+   "items": [
+    "Có tệp APK, chạy được khi không có mạng.",
+    "Sửa cách tính cho khớp QLHT: tín chỉ điều kiện, học kỳ đang học dở, ngày bắt đầu tuần 1.",
+    "Đọc ảnh ngay trên điện thoại.",
+    "Bốn bước bắt đầu cho máy mới, xem thử bằng dữ liệu mẫu, nhắc sao lưu.",
+    "Sửa lỗi bật nhắc giờ làm điện thoại tự mở trang Cài đặt.",
+    "Giảng viên: nhắn nhiều sinh viên, giao việc có hạn, mở giờ tiếp, in biên bản.",
+    "Nhà trường: tra cứu toàn trường, theo dõi giảng viên, so sánh qua các học kỳ."
+   ]
+  },
+  {
+   "date": "2026-12-28",
+   "title": "Ba vai trò và trang sinh viên mới",
+   "items": [
+    "Tài khoản riêng cho sinh viên, giảng viên, Nhà trường.",
+    "Làm lại Tổng quan, lịch học, lịch thi, bảng điểm, trợ lý hỏi đáp, xếp tín chỉ.",
+    "Chịu được khoảng 1000 người dùng cùng lúc trong bài thử tải."
+   ]
+  },
+  {
+   "date": "2026-12-27",
+   "title": "Khởi đầu Student Hub",
+   "items": [
+    "Kế thừa UEDCalculate: thời khóa biểu, lịch thi, bảng điểm, quét ảnh.",
+    "Thêm cảnh báo học vụ, thủ tục, điểm rèn luyện, hồ sơ và CV, trợ lý."
+   ]
+  }
+ ]
+}

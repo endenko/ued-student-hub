@@ -1,0 +1,128 @@
+name: Kiểm thử và dựng APK
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: Địa chỉ https của máy chủ mà app sẽ gọi
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: pip install -r requirements.txt pytest apig-wsgi
+      # test_queue_gunicorn cần tải mô hình OCR và chạy lâu, giữ để chạy tay như trước.
+      - run: python -m pytest -q --ignore=tests/test_queue_gunicorn.py -k "not test_consumer_survives_fork"
+        env: { OCR_LIGHT: "1" }
+  # Dựng đúng bộ máy chủ sẽ chạy trên AWS rồi cho 1000 người dùng ảo vào cùng lúc.
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cài bằng bộ cài VPS
+        run: |
+          # Máy GitHub giữ sẵn cổng 443 ở 127.0.0.2 cho proxy của họ, nên chỉ mở web ở 127.0.0.1.
+          sudo SRC="$PWD" HUB_BIND=127.0.0.1: HUB_DOMAIN=localhost HUB_ADMIN_PASSWORD=thu-nghiem-tren-ci bash deploy/vps/install.sh
+          curl -fsSk --retry 5 --retry-all-errors https://localhost/healthz
+      - name: 1000 sinh viên cùng lúc
+        run: |
+          ip=$(docker inspect ued-hub-proxy-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')
+          docker run --rm --network host -v "$PWD/tests/load:/t" grafana/k6:latest run -q --no-color -e BASE=https://localhost -e HOST_IP="$ip" /t/hub.js
+          docker run --rm --network host -v "$PWD/tests/load:/t" grafana/k6:latest run -q --no-color -e BASE=https://localhost -e HOST_IP="$ip" -e ADMIN_PASSWORD=thu-nghiem-tren-ci /t/login.js
+      - name: Sao lưu, xóa rồi khôi phục
+        run: |
+          count() { sudo docker compose -f deploy/aws/hub/compose.yml exec -T mongo sh -c 'mongosh --quiet -u hub -p "$MONGO_INITDB_ROOT_PASSWORD" ued_hub --authenticationDatabase admin --eval "$0"' "$1"; }
+          before=$(count 'db.hub_accounts.countDocuments()')
+          sudo bash deploy/vps/backup.sh
+          count 'db.hub_accounts.drop()'
+          sudo bash deploy/vps/backup.sh restore "$(sudo sh -c 'ls /srv/hub/backup/hub-*.gz')"
+          test "$before" -gt 1000 && test "$before" = "$(count 'db.hub_accounts.countDocuments()')"
+      - if: failure()
+        working-directory: deploy/aws/hub
+        run: sudo ss -ltnp; sudo docker compose ps -a && sudo docker compose logs --tail 60
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run android
+        env:
+          UED_ORIGIN: ${{ inputs.origin || vars.UED_ORIGIN }}
+      # Kho Maven đôi khi chặn tạm (429) nên thử lại; lỗi mã thì lần cuối vẫn báo hỏng.
+      - run: for n in 1 2 3; do ./gradlew assembleDebug --no-daemon && exit 0; sleep $((n * 30)); done; exit 1
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ued-student-hub-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 30
+  # Cài đúng tệp APK đó lên máy Android ảo rồi bấm thử. Máy chủ là bản chạy tạm với dữ liệu mẫu.
+  android:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v7
+        with: { name: ued-student-hub-apk, path: apk }
+      - run: pip install -r requirements.txt && npm i --no-save --ignore-scripts playwright@1.63.0
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tests/android_app.sh
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: anh-kiem-thu-android, path: out, retention-days: 30 }
+  # Tệp cài cố định một địa chỉ để mở thẳng trên điện thoại. APK chỉ thay khi đã qua bài thử trên máy ảo.
+  phat-hanh:
+    needs: [apk, test, android]
+    if: always() && needs.apk.result == 'success' && github.event_name != 'push' && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: apk-thu-nghiem
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/download-artifact@v7
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease --target "$SHA" --title "APK thử nghiệm" --notes "Bản thử, dùng dữ liệu mẫu."
+          (cd anh-kiem-thu-android && zip -qr ../anh-kiem-thu.zip .) && gh release upload "$TAG" anh-kiem-thu.zip --clobber
+      - if: needs.android.result == 'success' && needs.test.result == 'success'
+        run: |
+          cp ued-student-hub-apk/*.apk ued-student-hub.apk
+          gh release upload "$TAG" ued-student-hub.apk --clobber
+          gh release edit "$TAG" --notes "Bản thử số ${{ github.run_number }}, mã $SHA. Đã qua bài thử trên máy Android ảo. Dùng dữ liệu mẫu."

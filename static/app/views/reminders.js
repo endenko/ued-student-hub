@@ -1,7 +1,11 @@
 /**
  * UED Calculate Academic Reminder & Deadline Manager (Nhắc nhở học tập)
  */
+import { toMinutes } from '../calc-engine.js';
+import { clock } from '../hub/free-slots.js';
+import { doneText, finishTask, readSteps, repeatPicker, REPEATS, stepCount, stepList } from '../hub/tasks.js';
 import { deleteItem, getAll, putItem, uid } from '../db.js';
+import { addDays, localIso, vnDate } from '../hub/agenda.js';
 import { closeModal, confirmDialog, esc, formatCountdown, icon, openModal, renderIcons, toast } from '../ui.js';
 
 const CATEGORIES = [
@@ -12,10 +16,11 @@ const CATEGORIES = [
     ['final', 'Thi cuối kỳ'],
     ['registration', 'Đăng ký học phần'],
     ['tuition', 'Đóng học phí'],
+    ['review', 'Buổi ôn thi'],
     ['personal', 'Việc cá nhân'],
 ];
 
-export async function renderReminders(container) {
+export async function renderReminders(container, navigate, params = {}) {
     const state = { filter: 'active', category: 'all' };
 
     function openForm(existing = null) {
@@ -24,7 +29,7 @@ export async function renderReminders(container) {
             description: '',
             subject: '',
             category: 'assignment',
-            dueDate: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 16),
+            dueDate: `${localIso(addDays(new Date(), 2))}T23:59`,
             priority: 'medium',
             isCompleted: false,
             notificationSettings: { leads: ['1d', '3h'] },
@@ -48,6 +53,8 @@ export async function renderReminders(container) {
                         <div class="field"><label>Hạn chót</label><input class="input tabular" type="datetime-local" id="rfDue" value="${esc((item.dueDate || '').slice(0, 16))}" /></div>
                         <div class="field"><label>Học phần liên quan</label><input class="input" id="rfSub" value="${esc(item.subject || '')}" /></div>
                     </div>
+                    <div class="field"><label>Lặp lại</label>${repeatPicker(item.repeat, 'id="rfRepeat"')}</div>
+                    <div class="field"><label>Việc nhỏ bên trong, mỗi dòng một việc</label><textarea class="textarea" id="rfSteps" rows="3" maxlength="2500" placeholder="Tìm tài liệu&#10;Viết dàn ý&#10;Làm slide">${esc((item.steps || []).map((s) => s.t).join('\n'))}</textarea></div>
                     <div class="field"><label>Mô tả / ghi chú</label><textarea class="textarea" id="rfDesc" rows="2">${esc(item.description || '')}</textarea></div>
                     <div class="row-between">
                         ${existing ? `<button type="button" class="btn btn-danger btn-sm" id="btnDelRm">${icon('trash-2')} Xóa</button>` : '<span></span>'}
@@ -71,13 +78,22 @@ export async function renderReminders(container) {
                 }
                 root.querySelector('#remForm').onsubmit = async (ev) => {
                     ev.preventDefault();
+                    // Việc có giờ kết thúc (buổi ôn, họp nhóm): đổi giờ bắt đầu thì giữ nguyên độ dài.
+                    const due = root.querySelector('#rfDue').value;
+                    const repeat = root.querySelector('#rfRepeat').value;
+                    if (repeat && !due) return toast('Việc lặp lại cần có hạn chót của lần đầu.', 'warning');
+                    const len = item.endTime && due.length >= 16 ? toMinutes(item.endTime) - toMinutes(item.dueDate.slice(11, 16)) : 0;
                     await putItem('reminders', {
                         ...item,
+                        ...(due.length < 16 ? { endTime: '' } : {}),
+                        ...(len > 0 ? { endTime: clock(Math.min(1439, toMinutes(due.slice(11, 16)) + len)) } : {}),
                         reminderId: existing ? existing.reminderId : uid('rm'),
                         title: root.querySelector('#rfTitle').value.trim(),
                         category: root.querySelector('#rfCat').value,
                         priority: root.querySelector('#rfPrio').value,
-                        dueDate: root.querySelector('#rfDue').value,
+                        repeat, repeatDay: repeat === 'month' ? Number(due.slice(8, 10)) : 0,
+                        steps: readSteps(root.querySelector('#rfSteps').value, item.steps),
+                        dueDate: due,
                         subject: root.querySelector('#rfSub').value.trim(),
                         description: root.querySelector('#rfDesc').value.trim(),
                     });
@@ -104,7 +120,7 @@ export async function renderReminders(container) {
                         <div class="hero-meta">Bài tập, đồ án, thuyết trình, đăng ký tín chỉ &amp; học phí</div>
                         <h1 class="hero-title">Nhắc nhở học tập</h1>
                     </div>
-                    <button class="hero-pill-btn" id="btnAddRm">${icon('plus')} Thêm nhắc nhở</button>
+                    <div class="row"><button class="btn btn-yellow" id="btnQuick">${icon('zap')} Ghi nhanh</button><button class="hero-pill-btn" id="btnAddRm">${icon('plus')} Thêm nhắc nhở</button></div>
                 </div>
             </section>
 
@@ -114,7 +130,7 @@ export async function renderReminders(container) {
                     <button class="seg-btn ${state.filter === 'done' ? 'active' : ''}" data-flt="done">Đã xong (${all.filter((x) => x.isCompleted).length})</button>
                     <button class="seg-btn ${state.filter === 'all' ? 'active' : ''}" data-flt="all">Tất cả</button>
                 </div>
-                <select class="select" id="rmCatSel" style="width:auto;min-width:160px;">
+                <select class="select" id="rmCatSel" aria-label="Loại nhắc việc" style="width:auto;min-width:160px;">
                     <option value="all">Tất cả loại việc</option>
                     ${CATEGORIES.map(([v, l]) => `<option value="${v}" ${state.category === v ? 'selected' : ''}>${l}</option>`).join('')}
                 </select>
@@ -134,9 +150,10 @@ export async function renderReminders(container) {
                                         <span class="badge ${r.priority === 'high' ? 'badge-red' : (r.priority === 'low' ? 'badge-muted' : 'badge-orange')}">${r.priority === 'high' ? 'Ưu tiên cao' : (r.priority === 'low' ? 'Thấp' : 'Trung bình')}</span>
                                     </div>
                                     <div class="fw-800" style="text-decoration:${r.isCompleted ? 'line-through' : 'none'};">${esc(r.title)}</div>
-                                    <div class="xs muted tabular">${esc(r.subject || '')}${r.dueDate ? ` · Hạn ${esc(r.dueDate.replace('T', ' ').slice(0, 16))}` : ''}${r.description ? ` · ${esc(r.description)}` : ''}</div>
+                                    <div class="xs muted tabular">${[r.dueDate && `Hạn ${vnDate(r.dueDate)}${r.dueDate.slice(11, 16) ? ` lúc ${r.dueDate.slice(11, 16)}` : ''}`, r.subject, r.repeat && REPEATS[r.repeat], stepCount(r), r.description].filter(Boolean).map(esc).join('. ')}</div>
                                 </div>
                                 ${!r.isCompleted && r.dueDate ? `<div class="exam-badge-box ${cd.urgency}" style="min-width:52px;padding:6px;"><strong style="font-size:15px;">${esc(cd.label)}</strong><span>${esc(cd.unit || '')}</span></div>` : ''}
+                                ${r.isCompleted ? '' : stepList(r)}
                             </div>
                         `;
                     }).join('')}
@@ -152,6 +169,17 @@ export async function renderReminders(container) {
         `;
         renderIcons(container);
 
+        container.querySelector('#btnQuick').onclick = () => navigate('quick');
+        container.querySelectorAll('[data-step]').forEach((el) => {
+            el.onchange = async () => {
+                const [id, i] = el.dataset.step.split('|');
+                const rm = all.find((x) => x.reminderId === id);
+                rm.steps = rm.steps.map((s, n) => (n === Number(i) ? { ...s, done: el.checked } : s));
+                await putItem('reminders', rm);
+                if (rm.steps.every((s) => s.done)) toast('Xong hết việc nhỏ. Đánh dấu cả việc này là xong nhé.', 'success');
+                paint();
+            };
+        });
         container.querySelector('#btnAddRm').onclick = () => openForm(null);
         const emp = container.querySelector('#empAddRm');
         if (emp) emp.onclick = () => openForm(null);
@@ -161,8 +189,8 @@ export async function renderReminders(container) {
             btn.onclick = async () => {
                 const rm = all.find((x) => x.reminderId === btn.dataset.tog);
                 if (!rm) return;
-                rm.isCompleted = !rm.isCompleted;
-                await putItem('reminders', rm);
+                if (rm.isCompleted) await putItem('reminders', { ...rm, isCompleted: false });
+                else toast(doneText(rm, await finishTask(rm)), 'success');
                 paint();
             };
         });
@@ -172,4 +200,9 @@ export async function renderReminders(container) {
     }
 
     await paint();
+    if (params.add === 'reminder') openForm(null);
+    if (params.open) {
+        const item = (await getAll('reminders')).find((x) => x.reminderId === params.open);
+        if (item) openForm(item);
+    }
 }

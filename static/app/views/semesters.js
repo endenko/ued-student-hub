@@ -2,7 +2,14 @@
  * UED Calculate Semester Manager (Quản lý học kỳ & năm học)
  */
 import { deleteItem, ensureSemesterExists, getAll, putItem, setCurrentSemester } from '../db.js';
+import { mondayOf, vnDate } from '../hub/agenda.js';
 import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
+
+/** Ngày bắt đầu tuần 1 phải nằm trong năm học, tránh gõ nhầm năm làm sai cả số tuần lẫn thời khóa biểu. */
+const outside = (iso, academicYear) => {
+    const [a, b] = String(academicYear).split('-');
+    return Boolean(a && b) && (iso < `${a}-07-01` || iso > `${b}-10-31`) ? `Ngày bắt đầu không thuộc năm học ${academicYear}. Kiểm tra lại năm.` : '';
+};
 
 export async function renderSemesters(container, navigate) {
     async function paint() {
@@ -50,14 +57,14 @@ export async function renderSemesters(container, navigate) {
                                                 <strong style="font-size:15px;">${esc(s.semesterName)}</strong>
                                                 ${s.isCurrent ? `<span class="badge badge-yellow">Hiện tại</span>` : ''}
                                             </div>
-                                            <div class="xs muted tabular" style="margin:6px 0;">Tuần 1: ${esc(s.weekStartDate || 'chưa đặt')} · ${s.totalWeeks || 16} tuần</div>
+                                            <div class="xs muted tabular" style="margin:6px 0;">Tuần 1: ${s.weekStartDate ? esc(s.weekStartDate.split('-').reverse().join('/')) : 'chưa đặt'} · ${s.totalWeeks || 16} tuần</div>
                                             <div class="row xs muted" style="gap:8px;margin-bottom:10px;">
                                                 <span>${nC} môn</span> · <span>${nT} buổi TKB</span> · <span>${nE} lịch thi</span>
                                             </div>
                                             <div class="row" style="gap:6px;">
                                                 ${!s.isCurrent ? `<button class="btn btn-primary btn-sm" data-setcur="${esc(s.semesterId)}">Đặt hiện tại</button>` : ''}
                                                 <button class="btn btn-outline btn-sm" data-edit="${esc(s.semesterId)}">${icon('pencil')} Sửa</button>
-                                                ${!s.isCurrent && nC === 0 && nT === 0 && nE === 0 ? `<button class="btn btn-danger btn-sm btn-icon" data-del="${esc(s.semesterId)}">${icon('trash-2')}</button>` : ''}
+                                                ${!s.isCurrent && nC === 0 && nT === 0 && nE === 0 ? `<button class="btn btn-danger btn-sm btn-icon" aria-label="Xóa học kỳ" data-del="${esc(s.semesterId)}">${icon('trash-2')}</button>` : ''}
                                             </div>
                                         </div>
                                     `;
@@ -104,9 +111,11 @@ export async function renderSemesters(container, navigate) {
                         if (semesters.some(s => s.academicYear === year && String(s.semesterType) === type)) {
                             return toast('Học kỳ đã tồn tại. Chọn Sửa để cập nhật ngày và số tuần.', 'warning');
                         }
-                        const sem = await ensureSemesterExists(year, type);
                         const stDate = root.querySelector('#sfStart').value;
-                        if (stDate) sem.weekStartDate = stDate;
+                        const wrong = stDate && outside(stDate, year);
+                        if (wrong) return toast(wrong, 'warning');
+                        const sem = await ensureSemesterExists(year, type);
+                        if (stDate) sem.weekStartDate = mondayOf(stDate);
                         sem.totalWeeks = Number(root.querySelector('#sfWeeks').value) || 16;
                         await putItem('semesters', sem);
                         closeModal();
@@ -143,11 +152,15 @@ export async function renderSemesters(container, navigate) {
                     onMount: (root) => {
                         root.querySelector('#semEdit').onsubmit = async (ev) => {
                             ev.preventDefault();
-                            s.weekStartDate = root.querySelector('#seDate').value;
+                            const picked = root.querySelector('#seDate').value;
+                            if (!picked) return toast('Chọn ngày bắt đầu tuần 1.', 'warning');
+                            const wrong = outside(picked, s.academicYear);
+                            if (wrong) return toast(wrong, 'warning');
+                            s.weekStartDate = mondayOf(picked);
                             s.totalWeeks = Number(root.querySelector('#seWeeks').value) || 16;
                             await putItem('semesters', s);
                             closeModal();
-                            toast('Đã cập nhật học kỳ', 'success');
+                            toast(s.weekStartDate === picked ? 'Đã cập nhật học kỳ' : `Đã lưu. Tuần 1 tính từ ${vnDate(s.weekStartDate)}.`, 'success');
                             paint();
                         };
                     },

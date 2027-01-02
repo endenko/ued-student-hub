@@ -15,6 +15,8 @@ Những chỗ 1498 có thể sửa thì ghi unverified, không bịa số.
 """
 from __future__ import annotations
 
+import re
+import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
 
 # QĐ 1586/QĐ-ĐHSP (30/9/2021) Điều 8.4 — khóa 2021 trở đi. A+ và A cùng 4,0.
@@ -58,6 +60,15 @@ DRL_CAPS = (
     ("hoat_dong", "Ý thức tham gia hoạt động chính trị, xã hội, văn hóa, văn nghệ, thể thao, phòng chống tội phạm và tệ nạn xã hội", 20, "Điều 6"),
     ("cong_dan", "Ý thức công dân trong quan hệ cộng đồng", 25, "Điều 7"),
     ("can_bo", "Ý thức và kết quả tham gia công tác cán bộ lớp, đoàn thể, hoặc thành tích đặc biệt", 10, "Điều 8"),
+)
+
+# Thông tư 40/2026, Điều 17: có hiệu lực 30/6/2026, thay Thông tư 16/2015.
+DRL_CAPS_TT40 = (
+    ("noi_quy", "Chấp hành pháp luật và nội quy, quy chế", 25, "Điều 17"),
+    ("hoc_tap", "Trách nhiệm, tinh thần, thái độ trong học tập", 20, "Điều 17"),
+    ("hoat_dong", "Hoạt động chính trị, xã hội, văn hóa, văn nghệ, thể thao, phòng chống tội phạm và tệ nạn xã hội", 20, "Điều 17"),
+    ("cong_dan", "Trách nhiệm công dân trong quan hệ cộng đồng", 15, "Điều 17"),
+    ("can_bo", "Công tác cán bộ lớp, đoàn thể, tổ chức khác hoặc thành tích", 20, "Điều 17"),
 )
 
 # QĐ 1586 Điều 8.1.b — quá trình 0,2 và giữa kỳ 0,3 (hoặc ngược lại), thi kết thúc 0,5.
@@ -137,8 +148,67 @@ def _downgrade(rank: str | None) -> str | None:
     return order[order.index(rank) + 1]
 
 
-def _course_key(course: dict) -> str:
-    return " ".join(str(course.get("ten_mon") or "").strip().lower().split())
+def cohort_year(cohort) -> int | None:
+    """Năm vào trường từ "2024", "K24", "24SPT1"… Cùng cách đọc với calc-engine.js."""
+    text = str(cohort or "")
+    full = re.search(r"(?<!\d)20\d{2}(?!\d)", text)
+    if full:
+        return int(full.group())
+    short = re.search(r"(?<!\d)\d{2}(?!\d)", text)
+    return 2000 + int(short.group()) if short and 10 <= int(short.group()) < 40 else None
+
+
+def _plain_name(course: dict) -> str:
+    text = unicodedata.normalize("NFD", str(course.get("ten_mon") or ""))
+    text = "".join(ch for ch in text if not "\u0300" <= ch <= "\u036f").lower().replace("đ", "d")
+    return " ".join(text.split())
+
+
+def course_keys(courses: list[dict]):
+    """Hàm nhận diện một môn trên cả bảng điểm, giống courseKeys trong calc-engine.js.
+
+    Lần học thiếu mã hoặc đổi mã giữa hai kỳ vẫn là một môn; hai mã học cùng kỳ là hai môn.
+    """
+    code = lambda c: str(c.get("ma_hp") or "").strip().lower()
+    term = lambda c: (str(c.get("nam_hoc") or "").strip(), str(c.get("hoc_ky") or "").strip().lower())
+    by_name: dict[str, dict[str, set]] = {}
+    for c in courses:
+        name = _plain_name(c)
+        if not name:
+            continue
+        codes = by_name.setdefault(name, {})
+        if code(c):
+            codes.setdefault(code(c), set()).add(term(c))
+    parent: dict[str, str] = {}
+
+    def root(key):
+        while key in parent:
+            key = parent[key]
+        return key
+
+    name_key = {}
+    for name in sorted(by_name):
+        codes = by_name[name]
+        order = sorted(codes)
+        terms = [t for k in order for t in codes[k]]
+        if not order or len(set(terms)) < len(terms):
+            continue
+        name_key[name] = order[0]
+        for k in order[1:]:
+            if root(k) != root(order[0]):
+                parent[root(k)] = root(order[0])
+    return lambda c: root(code(c) or name_key.get(_plain_name(c)) or _plain_name(c))
+
+
+def _pass_only_ok(item: dict) -> bool:
+    """P, hoặc từ 5,0 trên thang 10 (QĐ 1586 Điều 8 khoản 3b)."""
+    letter = item["parsed"][0]
+    if letter == "P":
+        return True
+    score10 = item["course"].get("diem_10")
+    if score10 not in (None, ""):
+        return round1(score10) >= Decimal("5")
+    return letter in LETTER_POINTS and letter != "F"
 
 
 def _term_key(course: dict):
@@ -287,40 +357,37 @@ def component_result(parts: list[dict]) -> dict:
     return {"current": current, "needed": needed, "known_weighted": float(known)}
 
 
-def drl_result(scores: dict, discipline: str = "none") -> dict:
+def drl_result(scores: dict, discipline: str = "none", rubric: str = "tt16") -> dict:
+    if rubric not in ("tt16", "tt40"):
+        raise ValueError("Khung điểm rèn luyện không hợp lệ.")
+    new = rubric == "tt40"
+    source = "Thông tư 40/2026" if new else "Thông tư 16/2015"
     total = 0
     detail = []
-    for key, label, cap, article in DRL_CAPS:
+    for key, label, cap, article in DRL_CAPS_TT40 if new else DRL_CAPS:
         if key not in scores or scores[key] is None or scores[key] == "":
             raise ValueError(f"Thiếu điểm: {label}")
         val = int(scores[key])
         if val < 0 or val > cap:
-            raise ValueError(f"{label} chỉ từ 0 đến {cap} (Thông tư 16/2015 {article})")
+            raise ValueError(f"{label} chỉ từ 0 đến {cap} ({source} {article})")
         total += val
         detail.append({"key": key, "label": label, "cap": cap, "score": val, "article": article})
-    raw = _classify_drl(total)
-    capped = raw
-    note = None
+    raw = _classify_drl(total, rubric)
+    out = {"total": total, "raw_band": raw, "band": raw, "detail": detail, "note": None, "rubric": rubric}
     if discipline == "dinh_chi":
-        return {
-            "total": total, "raw_band": raw, "band": None, "detail": detail,
-            "note": "Điều 10.3 Thông tư 16/2015: đang đình chỉ học tập thì không đánh giá rèn luyện trong thời gian bị đình chỉ.",
-        }
-    if discipline == "buoc_thoi_hoc":
-        return {
-            "total": total, "raw_band": raw, "band": None, "detail": detail,
-            "note": "Điều 10.4 Thông tư 16/2015: bị kỷ luật buộc thôi học thì không đánh giá kết quả rèn luyện.",
-        }
-    if discipline == "khien_trach" and total >= 80:
-        capped = "Khá"
-        note = "Điều 10.1: đang kỷ luật khiển trách, kết quả rèn luyện không được vượt quá loại Khá."
-    elif discipline == "canh_cao" and total >= 65:
-        capped = "Trung bình"
-        note = "Điều 10.2: đang kỷ luật cảnh cáo, kết quả rèn luyện không được vượt quá loại Trung bình."
-    return {"total": total, "raw_band": raw, "band": capped, "detail": detail, "note": note}
+        out.update(band=None, note=f"{source}: đang đình chỉ học tập thì không đánh giá rèn luyện trong thời gian bị đình chỉ.")
+    elif discipline == "buoc_thoi_hoc":
+        out.update(band=None, note=f"{source}: bị kỷ luật buộc thôi học thì không đánh giá kết quả rèn luyện.")
+    elif discipline == "khien_trach" and total >= 80:
+        out.update(band="Khá", note=f"{source}: đang kỷ luật khiển trách, kết quả rèn luyện không được vượt quá loại Khá.")
+    elif discipline == "canh_cao" and total >= (70 if new else 65):
+        out.update(band="Trung bình", note=f"{source}: đang kỷ luật cảnh cáo, kết quả rèn luyện không được vượt quá loại Trung bình.")
+    return out
 
 
-def _classify_drl(total: int) -> str:
+def _classify_drl(total: int, rubric: str = "tt16") -> str:
+    if rubric == "tt40":  # Điều 18 Thông tư 40/2026: không còn loại Kém.
+        return next(name for cut, name in ((90, "Xuất sắc"), (80, "Tốt"), (70, "Khá"), (50, "Trung bình"), (0, "Yếu")) if total >= cut)
     # Điều 9.2 Thông tư 16/2015.
     if total >= 90:
         return "Xuất sắc"
@@ -384,6 +451,7 @@ def summarize(payload: dict) -> dict:
             by_term[key].append(item)
     order.sort(key=lambda nk: (int(nk[0].split("-")[0]), _KY_ORDER[nk[1]]))
 
+    key_of = course_keys(courses)
     seen = {}  # key -> list of graded attempts (not pass-only)
     passed_credits = Decimal("0")
     pass_only_credits = Decimal("0")
@@ -394,7 +462,7 @@ def summarize(payload: dict) -> dict:
             first_main = (nam, ky)
         bucket = by_term[(nam, ky)]
         for item in bucket:
-            key = _course_key(item["course"]) or f"#{item['index']}"
+            key = key_of(item["course"]) or f"#{item['index']}"
             seen.setdefault(key, []).append(item)
         snap = _snapshot(seen, rule)
         passed_credits = snap["passed_credits"]
@@ -406,12 +474,7 @@ def summarize(payload: dict) -> dict:
         for item in bucket:
             if item["pass_only"]:
                 registered += item["credits"]
-                letter = item["parsed"][0]
-                score10 = item["course"].get("diem_10")
-                failed = False
-                if letter == "F" or (score10 not in (None, "") and round1(score10) < Decimal("5")):
-                    failed = True
-                if failed:
+                if item["parsed"][0] not in ("I", "X", "R") and not _pass_only_ok(item):
                     failed_credits += item["credits"]
                 continue
             if item["parsed"][0] in ("I", "X", "R"):
@@ -426,13 +489,13 @@ def summarize(payload: dict) -> dict:
             "failed_credits": _num(failed_credits), "registered": _num(registered),
             "cumulative_gpa": snap["gpa"], "passed_credits": _num(passed_credits + pass_only_credits),
             "year_standing": standing, "debt_credits": snap["debt"],
-            "bucket": bucket, "snap": snap,
+            "bucket": bucket, "snap": snap, "quality": pts,
         })
 
     # Loose courses (no term): count only toward cumulative.
     if loose:
         for item in loose:
-            key = _course_key(item["course"]) or f"#{item['index']}"
+            key = key_of(item["course"]) or f"#{item['index']}"
             seen.setdefault(key, []).append(item)
         notes.append("Một số môn chưa chọn năm học/học kỳ: chỉ tính vào GPA tích lũy, không vào GPA học kỳ.")
 
@@ -447,6 +510,12 @@ def summarize(payload: dict) -> dict:
             sem["warning_registered"] = sem["registered"]
             sem["is_main"] = sem["hoc_ky"] in ("1", "2")
 
+    first_year = cohort_year(payload.get("cohort"))
+
+    def past_standard(nam_hoc):
+        start = str(nam_hoc or "")[:4]
+        return rule != "qd1473" and bool(first_year) and start.isdigit() and int(start) >= first_year + 4
+
     warnings = 0
     consecutive = 0
     max_consecutive = 0
@@ -455,6 +524,12 @@ def summarize(payload: dict) -> dict:
         if not sem.get("is_main", sem["hoc_ky"] in ("1", "2")):
             sem["warning"] = False
             sem["warning_reasons"] = ["Học kỳ hè không phải học kỳ chính — Thông tư 08/2021 Điều 11 cảnh báo vào cuối học kỳ chính."]
+            consecutive = 0
+            continue
+        if past_standard(sem["nam_hoc"]):
+            sem["warning"] = False
+            sem["warning_reasons"] = ["Đã học hết thời gian chuẩn nên không xét điều kiện cảnh báo (QĐ 1586 Điều 10.2.d)."]
+            sem["warnings_so_far"] = warnings
             consecutive = 0
             continue
         gpa = sem.get("warning_gpa")
@@ -506,6 +581,8 @@ def summarize(payload: dict) -> dict:
     dismissal = None
     if rule == "qd2025" and warnings >= 3:
         dismissal = "Đã đủ 3 học kỳ cảnh báo trên dữ liệu đã nhập. QĐ 1498 viết «đã bị cảnh báo 03 lần». Thông tư 08 vẫn không cho quy chế trường vượt quá 2 lần liên tiếp. Đây là ghi nhận để đối chiếu, không phải kết luận buộc thôi học."
+    elif rule == "qd2025" and max_consecutive >= 2:
+        dismissal = "Hai học kỳ chính liền nhau đều thuộc diện cảnh báo trên dữ liệu đã nhập. QĐ 1498 sửa Điều 10.3.a: bị cảnh báo ở học kỳ liền trước mà học kỳ này vẫn thuộc diện cảnh báo thì thuộc diện buộc thôi học. Đây là ghi nhận để đối chiếu, không phải kết luận."
     elif warnings >= 3:
         dismissal = "Đã bị cảnh báo 2 lần và kỳ này vẫn thuộc diện cảnh báo (lần thứ 3) trên các học kỳ đã nhập — QĐ 1586 Điều 10.3.a hoặc QĐ 1473 Điều 16.2.a. Chỉ tính trên bảng điểm bạn nhập."
 
@@ -579,6 +656,7 @@ def _sim_gpa(indexed):
             c["diem_10"] = None
             c["diem_he_4"] = c["sim_grade"]
         cloned.append(c)
+    key_of = course_keys(cloned)
     seen = {}
     for index, course in enumerate(cloned):
         parsed = _points(course, "qd1586", use_sim=False)
@@ -589,7 +667,7 @@ def _sim_gpa(indexed):
             "credits": _d(course.get("tin_chi") or 0),
             "pass_only": bool(course.get("pass_only")) or parsed[0] == "P",
         }
-        key = _course_key(course) or f"#{index}"
+        key = key_of(course) or f"#{index}"
         seen.setdefault(key, []).append(item)
     # Giả lập luôn xem lần cuối (thứ tự đã sort ở summarize trước khi gọi).
     snap = _snapshot(seen, "tt08")
@@ -612,6 +690,13 @@ def _year_rows(by_term, loose):
     return rows
 
 
+def is_condition(name) -> bool:
+    """Giáo dục thể chất, quốc phòng không cộng vào tín chỉ tích lũy (QLHT và file CTĐT đều ghi vậy)."""
+    text = unicodedata.normalize("NFD", str(name or ""))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch)).lower()
+    return bool(re.search(r"giao duc the chat|\bgdtc\b|giao duc quoc phong|\bgdqp", text)) and not re.search(r"phuong phap|ly luan|day hoc|tam ly", text)
+
+
 def _snapshot(seen: dict, rule: str) -> dict:
     rows = []
     passed_credits = Decimal("0")
@@ -621,15 +706,15 @@ def _snapshot(seen: dict, rule: str) -> dict:
     for attempts in seen.values():
         graded = [a for a in attempts if not a["pass_only"] and a["parsed"][0] in LETTER_POINTS]
         p_only = [a for a in attempts if a["pass_only"]]
+        done = [a for a in p_only if _pass_only_ok(a)]
         if p_only:
-            last = p_only[-1]
-            letter = last["parsed"][0]
-            score10 = last["course"].get("diem_10")
-            ok = letter == "P" or (letter in LETTER_POINTS and letter != "F") or (
-                score10 not in (None, "") and round1(score10) >= Decimal("5")
-            )
-            if ok:
-                pass_only += last["credits"]
+            if done and any(a["parsed"][0] != "F" for a in graded):
+                pass  # đã có lần có điểm đạt: tín chỉ tính một lần, ở lần đó
+            elif done:
+                if not is_condition(done[-1]["course"].get("ten_mon")):
+                    pass_only += done[-1]["credits"]
+            elif not graded and any(a["parsed"][0] not in ("I", "X", "R") for a in p_only):
+                debt += p_only[-1]["credits"]
         if not graded:
             continue
         if rule == "qd1473":
@@ -644,7 +729,8 @@ def _snapshot(seen: dict, rule: str) -> dict:
                 elif attempt["parsed"][1] >= chosen["parsed"][1]:
                     chosen = attempt
         if chosen["parsed"][0] == "F":
-            debt += chosen["credits"]
+            if not done:
+                debt += chosen["credits"]
             continue
         rows.append((chosen["credits"], chosen["parsed"][1]))
         passed_credits += chosen["credits"]
@@ -678,8 +764,9 @@ def _merge_summer_warnings(semesters, first_main, program):
             parts = []
             for piece in (hk2, he):
                 if piece["gpa"] is not None and _d(piece["credits"]) > 0:
-                    parts.append((_d(piece["credits"]), _d(piece["gpa"])))
-            gpa, cred, _pts = _weighted(parts)
+                    parts.append((_d(piece["credits"]), piece["quality"]))
+            cred = sum((c for c, _q in parts), Decimal("0"))
+            gpa = round2(sum((q for _c, q in parts), Decimal("0")) / cred) if cred else None
             hk2["warning_gpa"] = _num(gpa)
             hk2["warning_failed"] = _num(_d(hk2["failed_credits"]) + _d(he["failed_credits"]))
             hk2["warning_registered"] = _num(_d(hk2["registered"]) + _d(he["registered"]))

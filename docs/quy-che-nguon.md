@@ -376,6 +376,22 @@ Chú thích ngay dưới bảng: trọng số bộ phận 1 và 2 có thể đ�
 
 Điều 25: hạng tốt nghiệp 3,60–4,00 xuất sắc; 3,20–3,59 giỏi; 2,50–3,19 khá; 2,00–2,49 trung bình. Hạ một mức nếu khối lượng học phần học từ lần thứ 2 vượt quá 5% tổng tín chỉ chương trình (từ 7 tín chỉ trở lên), hoặc đã bị kỷ luật từ cảnh cáo trở lên.
 
+## Bổ sung ngày 28/12/2026 cho trợ lý hỏi đáp
+
+Đọc thêm bản scan QĐ 1586 (https://daotao.ued.udn.vn/wp-content/uploads/2018/02/2021-930_QD1586-QuyDinh-DaoTao-TrinhDo-DaiHoc.pdf) và các trang của Trường:
+
+- Điều 3 khoản 2, 3: học phần bắt buộc chưa đạt phải học lại, học tương đương hoặc thay thế; học phần tự chọn được chọn môn khác.
+- Điều 6: lớp học phần tối thiểu 15 sinh viên; rút học phần ở tuần thứ 4 dành cho diện cảnh báo (bản scan mờ, cần Phòng Đào tạo xác nhận).
+- Điều 7, Điều 8: trực tuyến không quá 30% chương trình, đánh giá trực tuyến không quá 50%; vắng thi không lý do nhận điểm 0.
+- Điều 11: công nhận không quá 50%. Điều 12: khóa luận từ 98 tín chỉ, CPA từ 2,50 (khóa 2025: 100 tín chỉ).
+- Điều 14 nghỉ tạm thời, Điều 15 chuyển ngành, Điều 17 học cùng lúc hai chương trình, Điều 19 thi hộ.
+- Kế hoạch đăng ký kỳ Thu 2026-2027: https://ued.udn.vn/wp-content/uploads/2026/06/TB-LapKH-DKHT-HK-Thu-26-27.signed.signed.pdf
+- Thời khóa biểu kỳ Xuân 2026-2027: https://ued.udn.vn/2026/12/28/thoi-khoa-bieu-chinh-thuc-hoc-ky-xuan-nam-hoc-2026-2027/
+- Chuẩn ngoại ngữ theo khóa: https://daotao.ued.udn.vn/quy-dinh-ve-chuan-dau-ra-ngoai-ngu/ (chưa đọc được mức cụ thể).
+- Nghị định 116/2020 Điều 4 và Điều 6, sửa bởi Nghị định 60/2025.
+
+Chưa tìm thấy: văn bản chung của Trường về mức vắng 20% bị cấm thi, và thời hạn nộp đơn phúc khảo.
+
 ## Chưa kiểm chứng
 
 - **Quyết định 1227/QĐ-ĐHĐN** (và mọi quyết định ĐHĐN được cho là đặt bảng A+ = 3,7 hay tương đương cho UED): tìm theo số hiệu không ra văn bản đào tạo. Không dùng số hiệu đó.

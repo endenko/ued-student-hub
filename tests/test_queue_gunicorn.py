@@ -40,7 +40,6 @@ class GunicornQueueTests(unittest.TestCase):
             "OCR_LIGHT": "1",
             "OMP_NUM_THREADS": "1",
             "MALLOC_ARENA_MAX": "2",
-            "RAPID_LIMIT_SIDE": "960",
             # What Render injects on top of render.yaml's start command.
             "GUNICORN_CMD_ARGS": "--preload --access-logfile -",
             "PYTHONDONTWRITEBYTECODE": "1",

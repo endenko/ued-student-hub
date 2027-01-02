@@ -15,17 +15,26 @@ Engine selection for handwriting mode is controlled by the env var OCR_HANDWRITI
     'tesseract'        -> TesseractEngine (vie+eng)
     'google'           -> GoogleVisionEngine (requires credentials + extra package)
 """
+import importlib.util
 import io
 import os
 import re
 import tempfile
 import threading
 
-import numpy as np
-try:
-    import cv2
-except Exception:  # pragma: no cover
-    cv2 = None
+
+class _Later:
+    """Nạp thư viện nặng khi thật sự đọc ảnh, để máy chủ không quét ảnh khởi động nhanh."""
+
+    def __init__(self, name):
+        self._name = name
+
+    def __getattr__(self, attr):
+        return getattr(importlib.import_module(self._name), attr)
+
+
+np = _Later("numpy")
+cv2 = _Later("cv2")
 
 # ---------------------------------------------------------------------------
 # Config from environment (no hardcoded Windows paths anymore)
@@ -40,7 +49,7 @@ except ImportError:  # light deployments
     pytesseract = None
 
 # On serverless hosts (Vercel / Render free) default to the light ONNX engine
-_LIGHT_DEFAULT = 'rapid' if (os.environ.get('VERCEL') or os.environ.get('OCR_LIGHT') == '1') else 'vietocr'
+_LIGHT_DEFAULT = 'rapid' if (os.environ.get('VERCEL') or os.environ.get('AWS_LAMBDA_FUNCTION_NAME') or os.environ.get('OCR_LIGHT') == '1') else 'vietocr'
 OCR_HANDWRITING_ENGINE = os.environ.get("OCR_HANDWRITING_ENGINE", _LIGHT_DEFAULT).strip().lower()
 OCR_COMPUTER_ENGINE = os.environ.get("OCR_COMPUTER_ENGINE", "auto").strip().lower()
 
@@ -400,8 +409,7 @@ RAPID_PROFILE = os.environ.get('RAPID_PROFILE', 'latin')  # 'latin' (PP-OCRv5 la
 
 def _rapid_is_available():
     try:
-        import rapidocr  # noqa: F401
-        return True
+        return importlib.util.find_spec("rapidocr") is not None
     except Exception:
         return False
 
@@ -420,7 +428,7 @@ def _get_rapid():
                       "Det.model_type": ModelType.MOBILE}
         params["Global.use_cls"] = False
         # bound detector input -> bounded RAM (fits 512 MB hosts)
-        side = int(os.environ.get('RAPID_LIMIT_SIDE', '960'))
+        side = int(os.environ.get('RAPID_LIMIT_SIDE', '2600'))
         params["Det.limit_type"] = os.environ.get('RAPID_LIMIT_TYPE', 'max')
         params["Det.limit_side_len"] = side
         params["Global.max_side_len"] = side
@@ -437,14 +445,32 @@ def _get_rapid():
     return _rapid
 
 
+DET_PIXELS = int(os.environ.get("RAPID_DET_PIXELS", "1750000"))
+
+
+def _bound_detector(reader, path):
+    """Bước dò chữ tốn RAM theo số điểm ảnh: ảnh lớn thì dò trên bản nhỏ hơn, còn đọc chữ vẫn cắt từ bản lớn."""
+    from PIL import Image
+    if reader.text_det is None:  # rapidocr chỉ dựng bộ dò ở lần gọi đầu
+        reader(np.full((64, 64, 3), 255, np.uint8), use_rec=False)
+    with Image.open(path) as image:
+        width, height = image.size
+    scale = min(1.0, (DET_PIXELS / (width * height)) ** .5)
+    reader.text_det.limit_side_len = int(min(2600, scale * max(width, height)))
+
+
 def rapid_words(image_path):
     tmp_path = None
     try:
         path = _prepare_image(image_path)
         if path != image_path:
             tmp_path = path
+        # Ngưỡng mặc định 0,5 làm rơi dấu "x" nhỏ trong lưới tuần, mất hẳn một tuần học mà không báo.
+        # Đọc với ngưỡng thấp hơn nhưng dưới 0,5 chỉ giữ lại dấu "x".
         with _rapid_lock:
-            r = _get_rapid()(path)
+            reader = _get_rapid()
+            _bound_detector(reader, path)
+            r = reader(path, use_det=True, use_rec=True, text_score=0.2)
         words = []
         if r is not None and r.boxes is not None:
             scores = getattr(r, 'scores', None)
@@ -452,6 +478,8 @@ def rapid_words(image_path):
                 scores = [None] * len(r.txts)
             for box, txt, sc in zip(r.boxes, r.txts, scores):
                 pts = np.asarray(box, dtype=np.float64)
+                if sc is not None and float(sc) < 0.5 and (txt or '').strip() not in ('x', 'X', '×'):
+                    continue
                 if txt and txt.strip():
                     x_min = float(pts[:, 0].min())
                     x_max = float(pts[:, 0].max())
@@ -475,6 +503,17 @@ def rapid_words(image_path):
             except OSError:
                 pass
         _release_ocr_memory()
+
+
+def rapid_read(crops):
+    """Đọc các ảnh đã cắt sẵn, mỗi ảnh một dòng chữ. Trả về [(chữ, độ chắc)]."""
+    from rapidocr.ch_ppocr_rec.typings import TextRecInput
+    with _rapid_lock:
+        reader = _get_rapid()
+        if reader.text_rec is None:  # rapidocr chỉ dựng bộ đọc ở lần gọi đầu
+            reader(np.full((48, 96, 3), 255, np.uint8), use_det=False)
+        out = reader.text_rec(TextRecInput(img=crops, return_word_box=False))
+    return list(zip(out.txts, out.scores))
 
 
 def _release_ocr_memory():

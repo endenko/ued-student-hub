@@ -77,7 +77,7 @@ export async function renderCampusMap(container, navigate, params = {}) {
                     </a>
                 </div>
                 <div class="row" style="margin-top:12px;gap:8px;flex-wrap:nowrap;">
-                    <input class="input" id="campusRoomInput" value="${esc(state.query)}"
+                    <input class="input" id="campusRoomInput" aria-label="Mã phòng" value="${esc(state.query)}"
                         placeholder="Nhập mã phòng: A5-206, B3-102, D5-404, TC-207, Thư viện..."
                         style="background:#FFFFFF;color:#182230;border:none;flex:1;" />
                     ${state.query ? `<button class="btn btn-yellow btn-sm" id="btnClearCampus">Xóa</button>` : ''}
@@ -86,8 +86,7 @@ export async function renderCampusMap(container, navigate, params = {}) {
             <details class="card" style="margin:12px 0 16px">
                 <summary style="cursor:pointer;font-weight:700">Sơ đồ phòng và lối vào · C3 và Nhà Khuê Văn (A5)</summary>
                 <p class="small muted">Trung tâm Tin học UED · Sơ đồ ngày 23/02/2025. Dùng để tìm vị trí phòng. Số phòng thi và lối đi có thể thay đổi theo đợt.</p>
-                <a target="_blank" rel="noopener" href="/static/ued-rooms.png"><img loading="lazy" src="/static/ued-rooms.png" alt="Sơ đồ nhà C3, tầng 1 nhà A5 và lối vào khu vực thi" style="width:100%;max-width:880px;display:block;margin:auto"></a>
-                <a href="https://ttth.ued.udn.vn/vi/news/tin-hoat-dong/thong-bao-danh-sach-thi-va-lich-thi-chinh-thuc-ky-thi-cap-chung-chi-udcnttcb-khoa-thi-ngay-23-02-2025-153.html?download=1&amp;id=3" rel="noopener" target="_blank">Xem bản gốc của trường</a>
+                <a href="https://ttth.ued.udn.vn/vi/news/tin-hoat-dong/thong-bao-danh-sach-thi-va-lich-thi-chinh-thuc-ky-thi-cap-chung-chi-udcnttcb-khoa-thi-ngay-23-02-2025-153.html?download=1&amp;id=3" rel="noopener" target="_blank">Xem sơ đồ trên trang của trường</a>
             </details>
 
             ${decodedQuery ? `
@@ -97,7 +96,7 @@ export async function renderCampusMap(container, navigate, params = {}) {
                             <span class="quick-icon ${decodedQuery.isOnline ? 'green' : (decodedQuery.matched ? 'yellow' : 'orange')}">${icon(decodedQuery.isOnline ? 'wifi' : 'map-pin')}</span>
                             <div>
                                 <div class="fw-800" style="font-size:16px;">${esc(decodedQuery.normalized || decodedQuery.raw)}</div>
-                                <div class="small" style="color:var(--blue);font-weight:700;">${esc(decodedQuery.summary)}</div>
+                                <div class="small" style="color:var(--accent-text);font-weight:700;">${esc(decodedQuery.summary)}</div>
                             </div>
                         </div>
                         <div class="row" style="gap:6px;">
@@ -151,7 +150,7 @@ export async function renderCampusMap(container, navigate, params = {}) {
                             style="width:100%;height:380px;border:0;border-radius:14px;" loading="lazy"></iframe>
                         <div class="row-between xs muted" style="margin-top:8px;">
                             <span>OpenStreetMap · 16.06165, 108.15912</span>
-                            <a href="${esc(googleMapsUedUrl())}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);font-weight:700;">Mở Google Maps ↗</a>
+                            <a href="${esc(googleMapsUedUrl())}" target="_blank" rel="noopener noreferrer" style="color:var(--accent-text);font-weight:700;">Mở Google Maps ↗</a>
                         </div>
                     ` : `
                         <div class="empty-state" style="padding:36px 16px;">
@@ -176,7 +175,7 @@ export async function renderCampusMap(container, navigate, params = {}) {
                         ${activeBuilding.floors ? `<span class="badge badge-blue">${esc(activeBuilding.floors)}</span>` : ''}
                     </div>
                     <p class="small" style="margin:0;">${esc(activeBuilding.description)}</p>
-                    <div class="ok-strip" style="background:var(--blue-light);color:var(--blue-deep);">
+                    <div class="ok-strip" style="background:var(--blue-light);color:var(--accent-text);">
                         ${icon('footprints')}
                         <span>${esc(activeBuilding.walkingTip)}</span>
                     </div>

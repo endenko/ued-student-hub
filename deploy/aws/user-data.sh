@@ -136,7 +136,6 @@ start_docker_app() {
         -e OCR_LIGHT=1 \
         -e OMP_NUM_THREADS=1 \
         -e MALLOC_ARENA_MAX=2 \
-        -e RAPID_LIMIT_SIDE=960 \
         "$IMAGE"
     docker ps --filter name=ued-grade
 }
@@ -154,7 +153,6 @@ WorkingDirectory=$APP_DIR
 Environment=OCR_LIGHT=1
 Environment=OMP_NUM_THREADS=1
 Environment=MALLOC_ARENA_MAX=2
-Environment=RAPID_LIMIT_SIDE=960
 ExecStart=$py --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120 app:app
 Restart=always
 RestartSec=3
@@ -175,7 +173,7 @@ start_python_app() {
     write_systemd_unit "$APP_DIR/.venv/bin/gunicorn"
     if [[ "${UED_FOREGROUND:-0}" == "1" ]]; then
         cd "$APP_DIR"
-        exec env OCR_LIGHT=1 OMP_NUM_THREADS=1 MALLOC_ARENA_MAX=2 RAPID_LIMIT_SIDE=960 \
+        exec env OCR_LIGHT=1 OMP_NUM_THREADS=1 MALLOC_ARENA_MAX=2 \
             "$APP_DIR/.venv/bin/gunicorn" --bind "0.0.0.0:${PORT}" --workers 1 --threads 2 --timeout 120 app:app
     fi
     if command -v systemctl >/dev/null && [[ -d /run/systemd/system ]]; then
@@ -183,7 +181,7 @@ start_python_app() {
         systemctl enable --now ued-grade.service
     else
         cd "$APP_DIR"
-        nohup env OCR_LIGHT=1 OMP_NUM_THREADS=1 MALLOC_ARENA_MAX=2 RAPID_LIMIT_SIDE=960 \
+        nohup env OCR_LIGHT=1 OMP_NUM_THREADS=1 MALLOC_ARENA_MAX=2 \
             "$APP_DIR/.venv/bin/gunicorn" --bind "0.0.0.0:${PORT}" --workers 1 --threads 2 --timeout 120 app:app \
             >> /var/log/ued-gunicorn.log 2>&1 &
         echo $! > /var/run/ued-grade.pid

@@ -2,6 +2,7 @@
  * UED Calculate Searchable UED Course Catalog (Danh mục học phần)
  * Accent-insensitive + RapidFuzz search across all UED faculties via /api/academic/courses.
  */
+import { attemptOf, courseKeys, isConditionCourse } from '../calc-engine.js';
 import { getAll, getCurrentSemester, putItem, uid } from '../db.js';
 import { closeModal, esc, icon, openModal, renderIcons, semesterFullLabel, toast } from '../ui.js';
 
@@ -64,7 +65,7 @@ export async function renderCatalog(container) {
                 root.querySelector('#catAddForm').onsubmit = async (ev) => {
                     ev.preventDefault();
                     const sem = semesters.find((s) => s.semesterId === root.querySelector('#caSem').value) || curSem;
-                    await putItem('student_courses', {
+                    const fresh = {
                         recordId: uid('sc'),
                         semesterId: sem.semesterId,
                         academicYear: sem.academicYear,
@@ -76,12 +77,20 @@ export async function renderCatalog(container) {
                         letterGrade: '',
                         gradePoint: null,
                         courseStatus: root.querySelector('#caStatus').value,
-                        attemptNumber: 1,
+                        passOnly: isConditionCourse(course.ten_mon),
                         notes: root.querySelector('#caNote').value.trim(),
                         source: 'catalog',
-                    });
+                    };
+                    const courses = await getAll('student_courses');
+                    const key = courseKeys([...courses, fresh]);
+                    if (courses.some((c) => c.semesterId === sem.semesterId && key(c) === key(fresh))) {
+                        toast(`"${course.ten_mon}" đã có trong ${semesterFullLabel(sem)}.`, 'warning');
+                        return;
+                    }
+                    const lan = attemptOf(fresh, courses);
+                    await putItem('student_courses', { ...fresh, attemptNumber: lan });
                     closeModal();
-                    toast(`Đã thêm "${course.ten_mon}" vào ${semesterFullLabel(sem)}`, 'success');
+                    toast(`Đã thêm "${course.ten_mon}" vào ${semesterFullLabel(sem)}${lan > 1 ? `, tính là học lần ${lan}` : ''}.`, 'success');
                 };
             },
         });

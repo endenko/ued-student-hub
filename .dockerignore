@@ -10,3 +10,6 @@ uploads/*
 !uploads/*.jpg
 !uploads/*.jpeg
 README.md
+node_modules
+android
+www

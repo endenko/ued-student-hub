@@ -1,5 +1,5 @@
 ---
-title: UED Calculate
+title: UED Student Hub
 emoji: 🎓
 colorFrom: blue
 colorTo: yellow
@@ -8,13 +8,45 @@ app_port: 7860
 pinned: false
 ---
 
-# UED Calculate – Trợ lý học tập thông minh cho sinh viên UED
+# UED Student Hub
 
-> **Học tập thông minh. Quản lý chủ động. Tốt nghiệp đúng hạn.**
+Hệ thống cho sinh viên Trường Đại học Sư phạm – Đại học Đà Nẵng, gồm web app và app Android, phát triển tiếp từ [UEDCalculate](https://github.com/endenko/UEDCalculate) và giữ nguyên giao diện của nó.
 
-**UED Calculate** là ứng dụng Progressive Web App (PWA) **mobile-first, local-first**, được phát triển và nâng cấp toàn diện từ mã nguồn [`endenko/CaculateGradeUED`](https://github.com/endenko/CaculateGradeUED) dành cho sinh viên **Trường Đại học Sư phạm – Đại học Đà Nẵng (UED)**.
+## Ba vai trò
 
-## Điểm nổi bật
+| Vai trò | Màn hình | Việc làm được |
+|---|---|---|
+| Sinh viên | `#dashboard` và năm mô-đun bên dưới, `#support` | Xem học vụ, lịch học, thủ tục, CV và AI. Có tài khoản thì nhắn được cho giảng viên phụ trách, nhận lịch hẹn và thông báo của lớp. |
+| Giảng viên | `#advisor` | Theo dõi mức học vụ của các lớp mình phụ trách, tư vấn, hẹn gặp, ghi chú riêng, xem phiếu rèn luyện, đăng thông báo cho lớp. |
+| Nhà trường | `#school` | Nhập dữ liệu từ tệp QLHT, đặt trạng thái và hạn của thủ tục, báo cáo, trả lời câu hỏi, xác nhận hồ sơ, cấp tài khoản, xem nhật ký. |
+
+Tài khoản do quản trị cấp kèm mật khẩu tạm, người dùng phải đổi ở lần đăng nhập đầu. Quản trị đầu tiên lấy từ `HUB_ADMIN_LOGIN` và `HUB_ADMIN_PASSWORD` (ít nhất 12 ký tự), chỉ có tác dụng khi chưa có quản trị nào. Chuyên viên chỉ thấy câu hỏi của đơn vị mình; chỉ Phòng Công tác sinh viên và quản trị xác nhận được hồ sơ.
+
+## Năm mô-đun
+
+| Mô-đun | Màn hình | Việc làm được |
+|---|---|---|
+| 1. Cảnh báo học vụ | `#warnings` | Soi điểm, lịch thi, chuyên cần theo ngưỡng của quy chế từng khóa. Nhắc tối đa hai lần cho mỗi rủi ro. Dự kiến học kỳ tốt nghiệp. |
+| 2. Thủ tục sinh viên | `#procedures` | 25 thủ tục có nơi nhận, các bước, hồ sơ, mẫu đơn, nguồn. |
+| 3. Hồ sơ năng lực và rèn luyện | `#portfolio`, `#conduct`, `#conduct-review` | CV có mã QR kiểm tra mục đã được Trường xác nhận. Phiếu rèn luyện hai cột, lớp trưởng chấm cột lớp qua liên kết. |
+| 4. Trợ lý hỏi đáp | `#assistant` | Trả lời theo nội dung có nguồn, chuyển câu khó cho phòng ban, có thể ẩn tên. AI là tùy chọn. |
+| 5. UED Calculate | `#targets` và các màn hình cũ | Điểm thi cần đạt cho từng mức điểm chữ, đặt cạnh lịch học và lịch thi. |
+
+Trang `#staff` rà soát tệp điểm ngay trên máy, không cần đăng nhập và không gửi gì đi.
+
+### Dữ liệu nằm ở đâu
+
+Điểm, lịch, hoạt động và tệp minh chứng nằm trên máy sinh viên. Máy chủ chỉ nhận phiếu rèn luyện, hồ sơ xin xác nhận và câu hỏi khi sinh viên bấm gửi, rồi tự xóa sau `HUB_RETENTION_DAYS` ngày (mặc định 180).
+
+Khi quản trị bấm "Lưu vào hệ thống", máy chủ nhận thêm bản tóm tắt của từng sinh viên: mã, họ tên, lớp, khoa, mức học vụ, điểm tích lũy, số tín chỉ và lý do. Điểm từng môn ở lại trên máy cán bộ. Bản tóm tắt giữ 400 ngày kể từ lần nhập cuối, trao đổi tư vấn và nhật ký giữ 365 ngày. Giảng viên chỉ xem được lớp mình phụ trách. Trợ lý AI không được gửi điểm hay lịch.
+
+### Còn phải chốt với Trường
+
+- Căn cứ và sự đồng ý để lưu tóm tắt học vụ của sinh viên trên máy chủ, và nơi đặt máy chủ. Trước khi chốt chỉ dùng dữ liệu mẫu.
+- Mẫu phiếu rèn luyện theo Thông tư 40/2026. Hiện mẫu này chấm theo năm mục lớn, mẫu B01.QT824-02 vẫn chọn được.
+- Cột trong tệp QLHT thật. Trình đọc đang nhận các tên cột thường gặp, bấm "Tải tệp mẫu" để xem.
+
+## Phần kế thừa từ UED Calculate
 
 - **Local-first & Không cần tài khoản**: Mọi dữ liệu học tập (bảng điểm, thời khóa biểu, lịch thi, nhắc nhở, kịch bản mô phỏng) lưu trực tiếp trong **IndexedDB** (`ued_calculate_db`, 11 stores) ngay trên thiết bị. SQLite trên server chỉ phục vụ danh mục học phần & CTĐT UED.
 - **OCR đa loại có bước kiểm tra & xác nhận trước khi lưu**:
@@ -61,7 +93,18 @@ $env:OCR_LIGHT="1"
 .venv\Scripts\python.exe -m pytest -q --ignore=tests/test_queue_gunicorn.py -k "not test_consumer_survives_fork"
 ```
 
+Kiểm tra trên trình duyệt (cần Playwright):
+
+```bash
+HUB_ADMIN_LOGIN=quantri HUB_ADMIN_PASSWORD=mat-khau-thu-001 PORT=5055 OCR_LIGHT=1 python app.py
+ADMIN_PASSWORD=mat-khau-thu-001 node tests/browser_roles.js
+ADMIN_PASSWORD=mat-khau-thu-001 node tests/browser_hub.js
+npm run build:www && node tests/browser_app_shell.js
+```
+
 ## Cấu trúc dự án
+
+- `hub.py`: API của Student Hub. `static/app/hub/`: giao diện và bộ máy tính của năm mô-đun. `static/data/`: nội dung thủ tục và hỏi đáp.
 
 - `app.py` — Flask server, OCR queue, legacy routes (`/legacy` giữ giao diện cũ).
 - `api_v2.py` — Blueprint API v2 (`/api/academic/*`, `/api/timetable/*`, `/api/examinations/*`, `/api/reminders/*`, `/api/calendar/ics`).
@@ -76,9 +119,12 @@ $env:OCR_LIGHT="1"
 
 ## Triển khai
 
-- **Vercel (Python Serverless, RapidOCR ONNX nhẹ)**: `vercel --prod` (dùng `requirements.txt` + `vercel.json` + `.vercelignore`).
+- **Vercel và MongoDB Atlas miễn phí**: xem [deploy/vercel](deploy/vercel/README.md). Ảnh QLHT được đọc ngay trên điện thoại, máy chủ chỉ xếp chữ thành bảng.
+- **AWS không máy chủ (CloudFront, S3, Lambda, MongoDB Atlas)**: xem [deploy/aws/serverless](deploy/aws/serverless/README.md). Chạy ở địa chỉ phụ, tách khỏi trang UED Calculate đang có.
 - **Docker / Cloud Run / Hugging Face Spaces (Full PaddleOCR + VietOCR)**: `docker build -t uedcalculate . && docker run -p 7860:7860 uedcalculate`.
-- **Android / iOS (Capacitor, Phase P3)**: Đã sẵn `package.json` & `capacitor.config.json` (xem `docs/obsidian/05-Capacitor-Mobile-Guide.md`).
+- **Rẻ nhất (Lightsail hoặc VPS Việt Nam, một lệnh cài)**: xem `deploy/vps/README.md`.
+- **AWS (một máy EC2, đặt được ở Hà Nội)**: xem `deploy/aws/hub/README.md`.
+- **Android**: GitHub Actions dựng APK ở mỗi pull request, tải trong mục Artifacts. Xem `docs/obsidian/05-Capacitor-Mobile-Guide.md`.
 
 ## Bảo mật & Quyền riêng tư
 

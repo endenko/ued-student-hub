@@ -41,14 +41,18 @@ export const PERIODS = {
     15: ['21:40', '22:30'],
 };
 
+/** Năm vào trường, đọc được cả "2024", "K24", "Khóa 2024–2028" và "24SPT1". Không chắc thì trả null. */
+export function cohortYear(cohort) {
+    const text = String(cohort || '');
+    const full = text.match(/(?<!\d)20\d{2}(?!\d)/);
+    if (full) return Number(full[0]);
+    const short = text.match(/(?<!\d)\d{2}(?!\d)/);
+    return short && Number(short[0]) >= 10 && Number(short[0]) < 40 ? 2000 + Number(short[0]) : null;
+}
+
 export function ruleForCohort(cohort) {
-    const digits = String(cohort || '').replace(/\D/g, '');
-    if (digits.length >= 4) {
-        const y = parseInt(digits.slice(0, 4), 10);
-        if (y <= 2020) return 'qd1473';
-        if (y >= 2025) return 'qd2025';
-    }
-    return 'qd1586';
+    const y = cohortYear(cohort);
+    return !y ? 'qd1586' : y <= 2020 ? 'qd1473' : y >= 2025 ? 'qd2025' : 'qd1586';
 }
 
 export function ruleLabel(rule) {
@@ -108,13 +112,11 @@ export function graduationRank(gpa) {
 }
 
 export function downgradeRank(rank) {
-    const order = ['Xuất sắc', 'Giỏi', 'Khá', 'Trung bình'];
-    const i = order.indexOf(rank);
-    if (i >= 0 && i < order.length - 1) return order[i + 1];
-    return rank;
+    // Chỉ hạng Xuất sắc và Giỏi bị hạ (QĐ 1586 Điều 13 khoản 4), hạng Khá giữ nguyên.
+    return { 'Xuất sắc': 'Giỏi', 'Giỏi': 'Khá' }[rank] || rank;
 }
 
-function resolvePoints(course, rule = 'qd1586', useSim = false) {
+export function resolvePoints(course, rule = 'qd1586', useSim = false) {
     if (useSim && course.simGrade) {
         const ps = pointsFromLetter(course.simGrade, rule);
         if (ps !== null) return { letter: course.simGrade.toUpperCase(), pointsScaled: ps, source: 'sim' };
@@ -132,13 +134,66 @@ function resolvePoints(course, rule = 'qd1586', useSim = false) {
     return { letter: '', pointsScaled: null, source: 'none' };
 }
 
-function courseKey(c) {
+export function courseKey(c) {
     const code = String(c.courseCode || '').trim().toLowerCase();
     const name = String(c.courseName || '').trim().toLowerCase().replace(/\s+/g, ' ');
     return code || name || c.recordId;
 }
 
-function termOrder(semId, c) {
+/**
+ * Trả hàm cho biết hai dòng có phải cùng một môn không, xét trên cả bảng điểm.
+ * Lần học trước thiếu mã, hoặc Trường đổi mã giữa hai kỳ, thì vẫn là một môn học lại.
+ * Hai mã khác nhau học cùng một kỳ thì là hai môn, dù trùng tên.
+ */
+export function courseKeys(courses = []) {
+    const code = (c) => String(c.courseCode || '').trim().toLowerCase();
+    // Bỏ dấu khi so tên: ảnh quét hay rơi mất dấu.
+    const name = (c) => String(c.courseName || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').trim().replace(/\s+/g, ' ');
+    const term = (c) => c.semesterId || `${c.academicYear || ''}__hk${c.semesterType || ''}`;
+    const byName = new Map();
+    for (const c of courses) {
+        if (!name(c)) continue;
+        if (!byName.has(name(c))) byName.set(name(c), new Map());
+        const codes = byName.get(name(c));
+        if (code(c)) codes.set(code(c), (codes.get(code(c)) || new Set()).add(term(c)));
+    }
+    const parent = new Map();
+    const root = (k) => { while (parent.has(k)) k = parent.get(k); return k; };
+    const nameKey = new Map();
+    for (const n of [...byName.keys()].sort()) {
+        const codes = byName.get(n);
+        const list = [...codes.keys()].sort();
+        const terms = list.flatMap((k) => [...codes.get(k)]);
+        if (!list.length || new Set(terms).size < terms.length) continue;
+        nameKey.set(n, list[0]);
+        for (const k of list.slice(1)) if (root(k) !== root(list[0])) parent.set(root(k), root(list[0]));
+    }
+    return (c) => root(code(c) || nameKey.get(name(c)) || name(c) || c.recordId);
+}
+
+/** Đây là lần học thứ mấy: đếm các lần có trong bảng điểm ở học kỳ trước đó, nhận ra cả khi thiếu mã hoặc đổi mã. */
+export function attemptOf(course, courses = []) {
+    const rows = [...courses.filter((c) => c.recordId !== course.recordId), course];
+    const key = courseKeys(rows);
+    const at = termOrder(course.semesterId, course);
+    return rows.filter((c) => c !== course && key(c) === key(course) && termOrder(c.semesterId, c) < at).length + 1;
+}
+
+/** Môn chỉ xét đạt hay không: P, hoặc từ 5,0 trên thang 10 (QĐ 1586 Điều 8 khoản 3b). */
+export function passOnlyPassed(c, letter) {
+    if (letter === 'P') return true;
+    if (c.score10 !== null && c.score10 !== undefined && c.score10 !== '') return roundHalfUp1(c.score10) >= 5;
+    return Boolean(letter) && letter !== 'F';
+}
+
+const CONDITION = /(giao duc the chat|\bgdtc\b|giao duc quoc phong|\bgdqp)/;
+/** Giáo dục thể chất, quốc phòng: phải đạt để ra trường nhưng QLHT và CTĐT không cộng vào tín chỉ tích lũy. */
+export function isConditionCourse(name) {
+    const s = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return CONDITION.test(s) && !/(phuong phap|ly luan|day hoc|tam ly)/.test(s);
+}
+
+export function termOrder(semId, c) {
     const ay = String(c.academicYear || (semId || '').split('__')[0] || '9999');
     const y = parseInt(ay.split('-')[0], 10) || 9999;
     const typeRaw = String(c.semesterType || ((semId || '').split('__')[1] || '').replace('hk', '') || '1').toLowerCase();
@@ -160,12 +215,14 @@ export function calculateAcademicStats(courses = [], options = {}) {
         .map((c, idx) => ({ c, idx, order: termOrder(c.semesterId, c), attempt: Number(c.attemptNumber) || 1 }))
         .sort((a, b) => a.order - b.order || a.attempt - b.attempt || a.idx - b.idx);
 
+    const keyOf = courseKeys(courses);
     const seen = new Map();
     const bySemester = new Map();
     let completedCount = 0;
     let failedCount = 0;
     let inProgressCount = 0;
     const letterDist = {};
+    const pending = new Map();
 
     for (const entry of sorted) {
         const c = entry.c;
@@ -175,6 +232,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
 
         if (!res.letter || c.courseStatus === 'in_progress' && !useSim && !res.letter) {
             inProgressCount += 1;
+            if (!passOnly) pending.set(c.semesterId, (pending.get(c.semesterId) || 0) + credits);
             continue;
         }
         if (['I', 'X', 'R'].includes(res.letter)) {
@@ -201,13 +259,13 @@ export function calculateAcademicStats(courses = [], options = {}) {
             semBucket.quality += credits * res.pointsScaled;
             semBucket.credits += credits;
         }
-        if (res.letter === 'F') {
+        if (passOnly ? !passOnlyPassed(c, res.letter) : res.letter === 'F') {
             semBucket.failedCredits += credits;
         } else {
             semBucket.passedCredits += credits;
         }
 
-        const key = courseKey(c);
+        const key = keyOf(c);
         if (!seen.has(key)) seen.set(key, []);
         seen.get(key).push({ credits, res, passOnly, order: entry.order, attempt: entry.attempt, course: c });
     }
@@ -226,10 +284,15 @@ export function calculateAcademicStats(courses = [], options = {}) {
         const graded = attempts.filter((a) => !a.passOnly && a.res.pointsScaled !== null);
         const pOnly = attempts.filter((a) => a.passOnly);
         if (pOnly.length) {
-            const last = pOnly[pOnly.length - 1];
-            if (last.res.letter === 'P' || (last.res.letter && last.res.letter !== 'F')) {
-                passOnlyCredits += last.credits;
+            // Đạt một lần là xong, lần sau không làm mất kết quả đã đạt.
+            const done = pOnly.filter((a) => passOnlyPassed(a.course, a.res.letter)).pop();
+            // Vừa có lần chỉ xét đạt (được miễn, chuyển điểm) vừa có lần có điểm: tín chỉ chỉ tính một lần, ở lần có điểm.
+            if (done && graded.some((a) => a.res.letter !== 'F')) { /* tính ở dưới */ } else if (done) {
+                if (!isConditionCourse(done.course.courseName)) passOnlyCredits += done.credits;
                 completedCount += 1;
+            } else if (!graded.length) {
+                debtCredits += pOnly[pOnly.length - 1].credits;
+                failedCount += 1;
             }
         }
         if (!graded.length) continue;
@@ -253,8 +316,10 @@ export function calculateAcademicStats(courses = [], options = {}) {
         }
         officialByRecordId.set(chosen.course.recordId, true);
         if (chosen.res.letter === 'F') {
-            debtCredits += chosen.credits;
-            failedCount += 1;
+            if (!pOnly.some((a) => passOnlyPassed(a.course, a.res.letter))) {
+                debtCredits += chosen.credits;
+                failedCount += 1;
+            }
         } else {
             totalQuality += chosen.credits * chosen.res.pointsScaled;
             totalGpaCredits += chosen.credits;
@@ -265,6 +330,8 @@ export function calculateAcademicStats(courses = [], options = {}) {
     }
 
     const cpa = totalGpaCredits > 0 ? roundHalfUp2(totalQuality / totalGpaCredits) : null;
+    // Chưa làm tròn: để so mức tăng rất nhỏ khi xếp hạng môn nên cải thiện.
+    const cpaExact = totalGpaCredits > 0 ? totalQuality / totalGpaCredits / 10000 : null;
     const totalAccumulated = passedCredits + passOnlyCredits;
     const remainingCredits = Math.max(0, programCredits - totalAccumulated);
     const fivePercentLimit = Math.round(programCredits * 0.05 * 10) / 10;
@@ -279,7 +346,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
         const gpa = s.credits > 0 ? roundHalfUp2(s.quality / s.credits) : null;
         for (const row of s.courses) {
             if (row.passOnly || ['P', 'I', 'X', 'R'].includes(row._resolvedLetter) || row._pointsScaled === null) continue;
-            const k = courseKey(row);
+            const k = keyOf(row);
             if (!runningSeen.has(k)) runningSeen.set(k, []);
             runningSeen.get(k).push({ credits: Number(row.credits) || 0, letter: row._resolvedLetter, pts: row._pointsScaled });
         }
@@ -305,7 +372,10 @@ export function calculateAcademicStats(courses = [], options = {}) {
             academicYear: s.academicYear,
             semesterType: s.semesterType,
             gpa,
+            quality: s.quality,
             cumulativeCpa: cum,
+            cumulativeCredits: rc,
+            pendingCredits: pending.get(s.semesterId) || 0,
             credits: s.credits,
             passedCredits: s.passedCredits,
             failedCredits: s.failedCredits,
@@ -333,6 +403,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
         rule,
         ruleLabel: ruleLabel(rule),
         cpa,
+        cpaExact,
         classification: classifyGpa(cpa),
         graduationRank: baseRank,
         finalGraduationRank: finalRank,
@@ -360,7 +431,7 @@ export function calculateAcademicStats(courses = [], options = {}) {
     };
 }
 
-export function requiredGpaForTarget(currentCpa, currentCredits, remainingCredits, targetCpa) {
+export function requiredGpaForTarget(currentCpa, currentCredits, remainingCredits, targetCpa, rule = 'qd1586') {
     const rem = Number(remainingCredits) || 0;
     if (rem <= 0) return null;
     const cur = Number(currentCpa) || 0;
@@ -373,7 +444,7 @@ export function requiredGpaForTarget(currentCpa, currentCredits, remainingCredit
         required: Math.max(0, raw),
         feasible: raw <= 4.0,
         alreadyReached: raw <= 0,
-        equivalentLetter: raw <= 4.0 ? nearestLetter(Math.max(0, raw)) : null,
+        equivalentLetter: raw <= 4.0 ? nearestLetter(Math.max(0, raw), rule) : null,
     };
 }
 
@@ -383,6 +454,19 @@ export function nearestLetter(gpaVal, rule = 'qd1586') {
         if (ptsScaled / 10000 + 1e-9 >= gpaVal) return name;
     }
     return 'A';
+}
+
+/** "1-3, 5, 7–9" thành [1,2,3,5,7,8,9]. Trả null khi có chỗ không đọc được, để không lưu thiếu mà người dùng không hay. */
+export function parseNumberList(text, max) {
+    const out = new Set();
+    for (const part of String(text || '').split(/[,;\s]+(?![-–—])/).filter(Boolean)) {
+        const m = part.replace(/\s+/g, '').match(/^(\d{1,2})(?:[-–—](\d{1,2}))?$/);
+        const from = m && Number(m[1]);
+        const to = m && Number(m[2] || m[1]);
+        if (!m || from < 1 || to > max || to < from) return null;
+        for (let n = from; n <= to; n += 1) out.add(n);
+    }
+    return [...out].sort((a, b) => a - b);
 }
 
 export function toMinutes(hhmm) {
@@ -428,7 +512,8 @@ export function detectConflicts(classes = []) {
     return conflicts;
 }
 
-export function detectExamConflictsWithTimetable(exams = [], classes = [], weekStartDate = '') {
+/** `meetingsOn(iso)` trả các buổi học thật của một ngày (đã tính nghỉ và dời); không có thì so theo thứ và tuần. */
+export function detectExamConflictsWithTimetable(exams = [], classes = [], weekStartDate = '', meetingsOn = null) {
     const map = {};
     if (!exams.length) return map;
     for (let i = 0; i < exams.length; i++) {
@@ -459,9 +544,9 @@ export function detectExamConflictsWithTimetable(exams = [], classes = [], weekS
                 weekNum = Math.floor((d - startD) / (7 * 86400000)) + 1;
             }
         }
-        for (const cl of classes) {
-            if (Number(cl.weekday) !== vnDay) continue;
-            if (weekNum !== null && Array.isArray(cl.studyWeeks) && cl.studyWeeks.length && !cl.studyWeeks.includes(weekNum)) continue;
+        for (const cl of meetingsOn ? meetingsOn(ex.examDate) : classes) {
+            if (!meetingsOn && Number(cl.weekday) !== vnDay) continue;
+            if (!meetingsOn && weekNum !== null && Array.isArray(cl.studyWeeks) && cl.studyWeeks.length && !cl.studyWeeks.includes(weekNum)) continue;
             const cStart = toMinutes(cl.startTime);
             const cEnd = toMinutes(cl.endTime);
             if (cStart === null || cEnd === null) continue;

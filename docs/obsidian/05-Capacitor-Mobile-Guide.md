@@ -1,54 +1,36 @@
 ---
-title: Capacitor Android & iOS Packaging Guide
-date: 2026-12-26
-tags:
-  - mobile
-  - capacitor
-  - android
-  - ios
-  - pwa
+title: Đóng gói app Android bằng Capacitor
+date: 2026-12-27
+tags: [mobile, capacitor, android]
 ---
 
-# Hướng dẫn đóng gói ứng dụng Android / iOS bằng Capacitor
+# Đóng gói app Android
 
-> [!note] Kiến trúc đóng gói
-> `UED Calculate` đã có sẵn PWA cài trực tiếp lên màn hình chính. Khi cần đưa lên Google Play / App Store, dự án sử dụng `capacitor.config.json` kết nối tới bản triển khai HTTPS `https://uedcalculate.vercel.app` (đảm bảo IndexedDB cục bộ và Service Worker hoạt động đầy đủ mà không cần đóng gói Python vào điện thoại).
+App mang sẵn toàn bộ giao diện trong máy nên mở được khi mất mạng. Chỉ quét ảnh, xác nhận hồ sơ, chấm phiếu rèn luyện qua liên kết, gửi câu hỏi và tin tức mới gọi máy chủ.
 
-## 1. Cài đặt dependency (chạy trên máy dev)
+## Dựng APK
+
+Tải bản thử mới nhất: <https://github.com/endenko/ued-student-hub/releases/download/apk-thu-nghiem/ued-student-hub.apk>. GitHub Actions chỉ thay tệp này khi mọi bài kiểm thử đều đạt, trong đó có bài cài app lên Android 15 ảo rồi bấm thử cả ba vai trò (`tests/android_app.sh`, ảnh chụp trong `anh-kiem-thu.zip`).
+
+App gọi máy chủ AWS thử nghiệm `https://d31hwn3ijas21t.cloudfront.net`. Muốn đổi, đặt biến `UED_ORIGIN` trong Settings, Secrets and variables, Actions, Variables.
+
+Dựng trên máy cần Node 24, Java 21 và Android SDK:
 
 ```bash
 npm install
+UED_ORIGIN=https://hub.example.edu.vn npm run apk
 ```
 
-> [!important] Không ảnh hưởng Vercel Serverless
-> `package.json`, `package-lock.json`, `capacitor.config.json`, `node_modules/`, `android/` và `ios/` đã được thêm vào `.vercelignore` để Vercel tiếp tục build thuần Python Flask siêu nhẹ.
+Máy chủ phải chạy mã của kho này, vì bản UEDCalculate cũ chưa có `/api/hub`.
 
-## 2. Tạo dự án Android
+## Phần mã của máy
 
-```bash
-npm run cap:add:android
-npm run cap:sync
-npm run cap:open:android
-```
+- `scripts/build-www.mjs` gom giao diện vào `www/`.
+- `scripts/native-bridge.js` chuyển lời gọi `/api/` tới máy chủ, đặt lịch nhắc, nối các hàm bên dưới.
+- `NativeBridge.java`: in A4 hoặc lưu PDF, lưu tệp vào Tải về, chia sẻ liên kết sang Zalo.
 
-Quyền cần kiểm tra trong `android/app/src/main/AndroidManifest.xml`:
-- `android.permission.CAMERA` (chụp ảnh thời khóa biểu / lịch thi / bảng điểm)
-- `android.permission.READ_MEDIA_IMAGES` (chọn ảnh từ thư viện)
-- `android.permission.POST_NOTIFICATIONS` (nhắc lịch học / lịch thi Android 13+)
+Bản APK từ Actions ký bằng khóa thử nghiệm `android/app/thu-nghiem.keystore`, có trong kho nên không bí mật và chỉ để cài thử. Tên gói có đuôi `.thu` để nằm cạnh bản chính thức sau này. Bản mới cài đè lên bản cũ, dữ liệu còn nguyên. Đưa lên Google Play cần khóa ký riêng và tài khoản nhà phát triển.
 
-## 3. Tạo dự án iOS (yêu cầu macOS + Xcode)
-
-```bash
-npm run cap:add:ios
-npm run cap:sync
-npm run cap:open:ios
-```
-
-Quyền cần kiểm tra trong `ios/App/App/Info.plist`:
-- `NSCameraUsageDescription`: "Chụp ảnh thời khóa biểu, lịch thi và bảng điểm để quét OCR."
-- `NSPhotoLibraryUsageDescription`: "Chọn ảnh chụp màn hình từ cổng thông tin sinh viên để quét OCR."
-
-> [!caution] Giới hạn bảo mật iOS
-> Không bao giờ yêu cầu quyền tự đọc màn hình ứng dụng khác trên iOS. Ứng dụng luôn nhận ảnh từ thư viện ảnh hoặc camera do sinh viên chủ động chọn.
+Lịch nhắc giờ học được đặt trước 14 ngày và đặt lại mỗi lần mở app.
 
 Liên kết: [[00-Index]] · [[02-System-and-Data-Architecture]] · [[04-Test-Report-and-Deployment]]

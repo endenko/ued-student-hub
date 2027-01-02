@@ -1,0 +1,5 @@
+# Caddy trả thẳng tệp tĩnh, đã nén sẵn, nên lượt mở app đầu tiên không chạm tới Python.
+FROM caddy:2-alpine
+COPY static /srv/static
+RUN find /srv/static -type f \( -name '*.js' -o -name '*.css' -o -name '*.json' -o -name '*.svg' -o -name '*.html' \) -exec gzip -9 -k {} \;
+COPY deploy/aws/hub/Caddyfile /etc/caddy/Caddyfile
