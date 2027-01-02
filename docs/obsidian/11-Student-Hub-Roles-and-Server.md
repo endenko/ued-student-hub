@@ -170,3 +170,13 @@ Hộp thông báo (`#inbox`): `static/app/hub/notify-plan.js` tính lịch báo 
 - Thi tuyển viên chức: Nghị định 93/2026/NĐ-CP, tra ngày 03/01/2027. Luật đổi thì sửa cuối `jobs.js`.
 - `main.js`: mở một mục (`id`, `new`, `c`) cũng là một bước trong lịch sử, tham số nằm ở `history.state.params`.
 - Thử: `tests/study_check.mjs`, `tests/browser_study.js`.
+
+## Gửi đề tài cho thầy cô, danh bạ giảng viên (kt21)
+
+- `hub_theses.py`: `hub_mentors` (thông tin giảng viên tự điền, chỉ người đã đăng nhập xem), `hub_theses` (đề tài, tình trạng, trao đổi), `hub_thesis_locks` (một khóa luận chỉ gửi một thầy cô một lúc, chặn bấm hai lần). Tách khỏi `hub_cases` vì người hướng dẫn có thể không phụ trách lớp.
+- Tình trạng: `sent` → `changes` → `sent` → `accepted` → `done`, hoặc `declined`, `withdrawn`. Đề tài đã nhận thì sinh viên không tự rút, trừ khi tài khoản giảng viên đã khóa. Giữ 1095 ngày. Quản trị không có đường đọc.
+- `ref` là `thesisId` trên máy sinh viên, nhờ vậy máy khác lấy lại được đề tài.
+- Danh bạ mẫu ở `static/data/lecturers.json`: tên có chữ Mẫu, email đuôi `.example`, số đầu 0100 không còn dùng. Có danh bạ thật thì thay tệp này hoặc để giảng viên tự điền, rồi bỏ `sample`.
+- Thầy cô chưa có tài khoản, hoặc máy chủ không có MongoDB (Vercel): app soạn email, sinh viên tự ghi kết quả vào `contact` của đề tài.
+- Giao diện: `lecturers.js`, `thesis-send.js`, `theses-admin.js`.
+- Thử: `tests/test_hub_theses.py`, `tests/browser_theses.js`.

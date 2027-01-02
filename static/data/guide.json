@@ -908,6 +908,50 @@
      ]
     },
     {
+     "id": "gui-de-tai",
+     "title": "Gửi đề tài cho thầy cô",
+     "route": "lecturers",
+     "icon": "send",
+     "why": "Tìm đúng người hướng dẫn, gửi đề tài và nhận góp ý ở một chỗ.",
+     "tips": [
+      "Thẻ ghi **Mẫu** là dữ liệu bịa để thử. Danh bạ thật sẽ thay vào khi Trường cung cấp.",
+      "Mỗi khóa luận chỉ gửi một thầy cô một lúc. Muốn đổi người thì rút lại trước.",
+      "Thầy cô đã nhận thì bấm **Viết từ Mốc việc** để báo tiến độ nhanh."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gui-de-tai-1.webp",
+       "w": 600,
+       "h": 1477,
+       "steps": [
+        "Tìm theo tên, khoa hoặc hướng nghiên cứu.",
+        "Chạm để gọi hoặc viết email.",
+        "Bấm để gửi đề tài cho thầy cô này."
+       ]
+      },
+      {
+       "src": "/static/help/gui-de-tai-2.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "App viết sẵn phần mở đầu. Ghi thêm lý do chọn đề tài và việc đã chuẩn bị.",
+        "Dán liên kết đề cương nếu có.",
+        "Thầy cô có tài khoản thì gửi ngay trong app. Người khác thì app mở email đã soạn."
+       ]
+      },
+      {
+       "src": "/static/help/gui-de-tai-3.webp",
+       "w": 600,
+       "h": 1385,
+       "steps": [
+        "Thầy cô góp ý thì bạn được báo và đọc ở đây.",
+        "Sửa xong thì gửi lại.",
+        "Mỗi dòng góp ý thành một việc trong Mốc việc."
+       ]
+      }
+     ]
+    },
+    {
      "id": "xin-viec",
      "title": "Theo dõi hồ sơ xin việc",
      "route": "jobs",
@@ -1157,6 +1201,41 @@
         "Trả lời sinh viên. Chọn **Ghi chú riêng** thì sinh viên không thấy.",
         "In biên bản tư vấn để lưu hồ sơ.",
         "Xong việc thì đánh dấu để danh sách gọn lại."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "gv-khoa-luan",
+     "title": "Nhận và góp ý đề tài khóa luận",
+     "route": "advisor",
+     "tab": "theses",
+     "icon": "book-marked",
+     "why": "Mọi đề tài sinh viên gửi tới nằm một chỗ, kèm tiến độ từng bạn.",
+     "tips": [
+      "Sinh viên lớp nào cũng gửi được, không chỉ lớp thầy cô phụ trách.",
+      "Đủ số đề tài thì app tự ngừng nhận thêm.",
+      "Chỉ thầy cô và sinh viên gửi đọc được, quản trị cũng không xem được trong app."
+     ],
+     "pics": [
+      {
+       "src": "/static/help/gv-khoa-luan-1.webp",
+       "w": 1400,
+       "h": 1158,
+       "steps": [
+        "Điền email, số điện thoại, hướng nhận hướng dẫn và số đề tài nhận tối đa.",
+        "Chạm vào đề tài để đọc và trả lời.",
+        "Tải danh sách để mở bằng Excel."
+       ]
+      },
+      {
+       "src": "/static/help/gv-khoa-luan-2.webp",
+       "w": 1400,
+       "h": 1104,
+       "steps": [
+        "Ghi góp ý, mỗi ý một dòng, hoặc chạm câu có sẵn.",
+        "Nhận hướng dẫn.",
+        "Đề nghị sửa. Sinh viên được báo và gửi lại bản mới."
        ]
       }
      ]
@@ -1671,6 +1750,16 @@
   }
  ],
  "log": [
+  {
+   "date": "2027-01-03",
+   "title": "Gửi đề tài khóa luận cho thầy cô",
+   "items": [
+    "Danh bạ thầy cô: email, số điện thoại, hướng nghiên cứu, còn nhận mấy đề tài. Hiện dùng dữ liệu mẫu.",
+    "Gửi đề tài cho thầy cô ngay trong app hoặc bằng email soạn sẵn. Thầy cô nhận, đề nghị sửa hoặc không nhận, bạn được báo.",
+    "Góp ý của thầy cô đưa thẳng vào Mốc việc. Báo tiến độ bằng một chạm.",
+    "Cổng Giảng viên có mục Khóa luận, đề tài: trả lời, xem tiến độ, tải danh sách."
+   ]
+  },
   {
    "date": "2027-01-03",
    "title": "Đơn thư, luyện đề, khóa luận, xin việc, thói quen",

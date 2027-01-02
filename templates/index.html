@@ -17,10 +17,10 @@
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-vietnamese-400.woff2" />
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-latin-700.woff2" />
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/static/fonts/bvp-vietnamese-700.woff2" />
-  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=kt20" />
-  <link rel="stylesheet" href="/static/css/portal.css?v=kt20" />
+  <link rel="stylesheet" href="/static/css/ued-calculate.css?v=kt21" />
+  <link rel="stylesheet" href="/static/css/portal.css?v=kt21" />
   <!-- modulepreload -->
-  <link rel="modulepreload" href="/static/app/main.js?v=kt20" />
+  <link rel="modulepreload" href="/static/app/main.js?v=kt21" />
   <link rel="modulepreload" href="/static/app/db.js" />
   <link rel="modulepreload" href="/static/app/ui.js" />
   <link rel="modulepreload" href="/static/app/ued-campus.js" />
@@ -70,6 +70,7 @@
   <link rel="modulepreload" href="/static/app/hub/inbox.js" />
   <link rel="modulepreload" href="/static/app/hub/letters.js" />
   <link rel="modulepreload" href="/static/app/hub/quiz.js" />
+  <link rel="modulepreload" href="/static/app/hub/lecturers.js" />
   <link rel="modulepreload" href="/static/app/hub/thesis.js" />
   <link rel="modulepreload" href="/static/app/hub/jobs.js" />
   <link rel="modulepreload" href="/static/app/hub/habits.js" />
@@ -112,6 +113,7 @@
   <link rel="modulepreload" href="/static/app/hub/events-admin.js" />
   <link rel="modulepreload" href="/static/app/hub/advisor-report.js" />
   <link rel="modulepreload" href="/static/app/hub/surveys-admin.js" />
+  <link rel="modulepreload" href="/static/app/hub/theses-admin.js" />
   <link rel="modulepreload" href="/static/app/hub/school-people.js" />
   <link rel="modulepreload" href="/static/app/hub/busy.js" />
   <link rel="modulepreload" href="/static/app/hub/doc-out.js" />
@@ -121,6 +123,7 @@
   <link rel="modulepreload" href="/static/app/hub/letters-core.js" />
   <link rel="modulepreload" href="/static/app/hub/quiz-core.js" />
   <link rel="modulepreload" href="/static/app/hub/cite-core.js" />
+  <link rel="modulepreload" href="/static/app/hub/thesis-send.js" />
   <link rel="modulepreload" href="/static/app/hub/sync-core.js" />
   <link rel="modulepreload" href="/static/app/hub/holidays.js" />
   <link rel="modulepreload" href="/static/app/hub/transcript-import.js" />
@@ -223,6 +226,7 @@
       <button class="nav-item" data-route="lessons"><i data-lucide="clipboard-pen"></i> Giáo án, tập giảng</button>
       <button class="nav-item" data-route="practice"><i data-lucide="presentation"></i> Sổ thực tập sư phạm</button>
       <button class="nav-item" data-route="thesis"><i data-lucide="book-marked"></i> Khóa luận, tiểu luận</button>
+      <button class="nav-item" data-route="lecturers"><i data-lucide="users"></i> Danh bạ thầy cô</button>
       <button class="nav-item" data-route="portfolio"><i data-lucide="id-card"></i> Hồ sơ năng lực &amp; CV</button>
       <button class="nav-item" data-route="jobs"><i data-lucide="briefcase"></i> Hồ sơ xin việc</button>
 
@@ -235,6 +239,7 @@
         <button class="nav-item" data-route="advisor" data-tab="home"><i data-lucide="layout-dashboard"></i> Tổng quan</button>
         <button class="nav-item" data-route="advisor" data-tab="class"><i data-lucide="users"></i> Sinh viên</button>
         <button class="nav-item" data-route="advisor" data-tab="cases"><i data-lucide="messages-square"></i> Tư vấn</button>
+        <button class="nav-item" data-route="advisor" data-tab="theses"><i data-lucide="book-marked"></i> Khóa luận, đề tài</button>
         <button class="nav-item" data-route="advisor" data-tab="slots"><i data-lucide="calendar-clock"></i> Giờ tiếp sinh viên</button>
         <button class="nav-item" data-route="advisor" data-tab="rollcall"><i data-lucide="hand"></i> Điểm danh</button>
         <button class="nav-item" data-route="advisor" data-tab="events"><i data-lucide="calendar-heart"></i> Hoạt động</button>
@@ -331,6 +336,6 @@
 
   <script src="/static/app/device.js"></script>
   <script defer src="/static/vendor/qrcode.js"></script>
-  <script type="module" src="/static/app/main.js?v=kt20"></script>
+  <script type="module" src="/static/app/main.js?v=kt21"></script>
 </body>
 </html>

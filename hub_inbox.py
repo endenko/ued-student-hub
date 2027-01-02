@@ -11,6 +11,7 @@ from flask import jsonify
 
 import hub_events
 import hub_surveys
+import hub_theses
 from hub_auth import class_key, current
 from hub_core import _col, _iso, _now, hub
 from hub_people import _scope, student_row, visible_notices
@@ -52,6 +53,7 @@ def _student(account, since) -> list:
             out.append(_event("roll", r["id"], r["createdAt"], "Lớp đang điểm danh", "Mở app để nhập mã giảng viên đang chiếu.", "#rollcall"))
     out += [_event("event", f"{what}:{key}", at, title, body, f"#events?id={key}") for what, key, at, title, body in hub_events.news(account, since)]
     out += [_event("survey", key, at, title, body, f"#surveys?id={key}") for key, at, title, body in hub_surveys.news(account)]
+    out += [_event("thesis", key, at, title, body, f"#thesis?sent={key}") for key, at, title, body in hub_theses.news(account, since)]
     mine = {"accountId": account["id"]}
     for t in _col("hub_tickets").find({**mine, "status": "answered"}, {"_id": 0}).sort("createdAt", -1).limit(30):
         out.append(_event("ticket", t["id"], t["answer"]["at"], "Câu hỏi của bạn đã có trả lời", "Mở mục Trợ lý để đọc.", "#assistant"))
@@ -71,7 +73,7 @@ def _lecturer(account, since) -> list:
         if asked:
             out.append(_event("case", c["id"], asked[-1]["at"], f"{c['studentName']} nhắn cho thầy cô", f"Lớp {c['className']}.", f"#advisor?tab=cases&id={c['id']}"))
         out += _meeting(c, False)
-    return out
+    return out + [_event("thesis", key, at, title, body, f"#advisor?tab=theses&id={key}") for key, at, title, body in hub_theses.news(account, since)]
 
 
 @hub.get("/api/hub/inbox")

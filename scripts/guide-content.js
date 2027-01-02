@@ -270,6 +270,20 @@ const student = [
             ['Chạm để chép phần trích trong bài.', '[data-cite]'],
             ['Cuối cùng tải cả danh mục, đã xếp sẵn.', '#srWord'],
         ] }], tips: ['Cách ghi theo Phụ lục III của Trường cho đề tài cấp Trường. Khoa có thể yêu cầu khác, hỏi người hướng dẫn trước khi nộp.'] },
+    { id: 'gui-de-tai', title: 'Gửi đề tài cho thầy cô', route: 'lecturers', icon: 'send', why: 'Tìm đúng người hướng dẫn, gửi đề tài và nhận góp ý ở một chỗ.', pics: [
+        { at: 'lecturers', h: 960, steps: [
+            ['Tìm theo tên, khoa hoặc hướng nghiên cứu.', '#lcQ'],
+            ['Chạm để gọi hoặc viết email.', '.lc-card a[href^=tel]'],
+            ['Bấm để gửi đề tài cho thầy cô này.', '.lc-card [data-send]'],
+        ] }, { at: 'thesis?id=demo_t1&tab=send&to=mau-1', h: 900, top: '#tsForm', steps: [
+            ['App viết sẵn phần mở đầu. Ghi thêm lý do chọn đề tài và việc đã chuẩn bị.', '#tsForm [name=text]'],
+            ['Dán liên kết đề cương nếu có.', '#tsForm [name=link]'],
+            ['Thầy cô có tài khoản thì gửi ngay trong app. Người khác thì app mở email đã soạn.', '#tsForm .btn-primary'],
+        ] }, { at: 'thesis?id=demo_t1&tab=send', as: 'an', h: 900, top: '#tsFix', lift: 250, steps: [
+            ['Thầy cô góp ý thì bạn được báo và đọc ở đây.', '#tsLive .msg:not(.me) .msg-body'],
+            ['Sửa xong thì gửi lại.', '#tsFix .btn-primary'],
+            ['Mỗi dòng góp ý thành một việc trong Mốc việc.', '#tsTodo'],
+        ] }], tips: ['Thẻ ghi **Mẫu** là dữ liệu bịa để thử. Danh bạ thật sẽ thay vào khi Trường cung cấp.', 'Mỗi khóa luận chỉ gửi một thầy cô một lúc. Muốn đổi người thì rút lại trước.', 'Thầy cô đã nhận thì bấm **Viết từ Mốc việc** để báo tiến độ nhanh.'] },
     { id: 'xin-viec', title: 'Theo dõi hồ sơ xin việc', route: 'jobs', icon: 'briefcase', why: 'Mỗi nơi ứng tuyển một thẻ, không lỡ hạn nộp hồ sơ.', pics: [
         { at: 'jobs', h: 900, steps: [
             ['Ghi nơi ứng tuyển cùng hạn nộp. Hạn tự vào Nhắc nhở.', '#jbNew'],
@@ -344,6 +358,16 @@ const lecturer = [
             ['In biên bản tư vấn để lưu hồ sơ.', '#print'],
             ['Xong việc thì đánh dấu để danh sách gọn lại.', '#close'],
         ] }], tips: ['Mục **Hẹn gặp** ở cuối trang gửi lời mời kèm giờ và địa điểm. Sinh viên nhận hoặc xin đổi.'] },
+    { id: 'gv-khoa-luan', title: 'Nhận và góp ý đề tài khóa luận', route: 'advisor', tab: 'theses', icon: 'book-marked', why: 'Mọi đề tài sinh viên gửi tới nằm một chỗ, kèm tiến độ từng bạn.', pics: [
+        { at: 'advisor?tab=theses', as: 'gv', h: 860, steps: [
+            ['Điền email, số điện thoại, hướng nhận hướng dẫn và số đề tài nhận tối đa.', '#thMe'],
+            ['Chạm vào đề tài để đọc và trả lời.', '[data-th]'],
+            ['Tải danh sách để mở bằng Excel.', '#thCsv'],
+        ] }, { at: 'advisor?tab=theses', as: 'gv', h: 820, act: async (p) => { await p.locator('[data-th]').first().click(); await p.waitForSelector('#tdForm'); }, steps: [
+            ['Ghi góp ý, mỗi ý một dòng, hoặc chạm câu có sẵn.', '[data-say]'],
+            ['Nhận hướng dẫn.', '[data-to=accepted]'],
+            ['Đề nghị sửa. Sinh viên được báo và gửi lại bản mới.', '[data-to=changes]'],
+        ] }], tips: ['Sinh viên lớp nào cũng gửi được, không chỉ lớp thầy cô phụ trách.', 'Đủ số đề tài thì app tự ngừng nhận thêm.', 'Chỉ thầy cô và sinh viên gửi đọc được, quản trị cũng không xem được trong app.'] },
     { id: 'gv-gio-tiep', title: 'Mở giờ tiếp sinh viên', route: 'advisor', tab: 'slots', icon: 'calendar-clock', why: 'Mở một buổi, app chia thành nhiều lượt để sinh viên tự đặt.', pics: [
         { at: 'advisor?tab=slots', as: 'gv', h: 640, steps: [
             ['Chọn ngày và khoảng giờ.', '#od'],
@@ -492,6 +516,7 @@ const school = [
 
 /** Nhật ký thay đổi, viết cho người dùng. Mới nhất ở trên. */
 const log = [
+    { date: '2027-01-03', title: 'Gửi đề tài khóa luận cho thầy cô', items: ['Danh bạ thầy cô: email, số điện thoại, hướng nghiên cứu, còn nhận mấy đề tài. Hiện dùng dữ liệu mẫu.', 'Gửi đề tài cho thầy cô ngay trong app hoặc bằng email soạn sẵn. Thầy cô nhận, đề nghị sửa hoặc không nhận, bạn được báo.', 'Góp ý của thầy cô đưa thẳng vào Mốc việc. Báo tiến độ bằng một chạm.', 'Cổng Giảng viên có mục Khóa luận, đề tài: trả lời, xem tiến độ, tải danh sách.'] },
     { date: '2027-01-03', title: 'Đơn thư, luyện đề, khóa luận, xin việc, thói quen', items: ['Viết đơn, viết thư: mười mẫu như xin nghỉ học, hỏi điểm, xin nộp muộn, xin gặp thầy cô, thư xin việc. In, tải Word hoặc chép sang email.', 'Luyện đề trắc nghiệm: dán đề cương, luyện hoặc thi thử có bấm giờ, làm lại câu sai, gửi đề cho bạn.', 'Khóa luận, tiểu luận: chia mốc theo hạn nộp, ghi góp ý của thầy cô, danh mục tài liệu tham khảo kiểu APA hoặc IEEE.', 'Hồ sơ xin việc: theo dõi từng nơi ứng tuyển, giấy tờ, hạn nộp và ngày phỏng vấn.', 'Mục tiêu và thói quen: đánh dấu mỗi ngày, có giờ nhắc riêng.', 'Nút Quay lại của điện thoại từ một mục nay về đúng danh sách của nó, không nhảy ra trang khác.'] },
     { date: '2027-01-02', title: 'Đồng bộ hai máy, khảo sát, báo cáo cố vấn', items: ['Đồng bộ điện thoại và máy tính: điểm, lịch, nhắc nhở, ghi chú đi theo tài khoản. Dữ liệu được mã hóa trên máy bạn, máy chủ không đọc được.', 'Khảo sát: giảng viên và Nhà trường hỏi, sinh viên trả lời trong app, có thể ẩn danh, kết quả tự thành biểu đồ.', 'Báo cáo cố vấn học tập gom sẵn số liệu của lớp trong học kỳ để giảng viên thêm nhận xét và in.', 'Nút nhỏ trên điện thoại được làm to hơn cho dễ bấm.', 'Sửa các chỗ máy chủ báo lỗi khi nhận dữ liệu sai kiểu.'] },
     { date: '2027-01-02', title: 'Hoạt động và sự kiện', items: ['Sinh viên xem, đăng ký hoạt động của Trường, khoa, lớp ngay trong app. Hết chỗ thì vào danh sách chờ, có chỗ được báo.', 'App báo trước khi hoạt động trùng giờ học hoặc giờ thi, và tự nhắc gần tới giờ.', 'Điểm danh bằng mã đổi mỗi 40 giây hoặc mã QR. Dự xong thì hoạt động tự vào Hồ sơ năng lực và hiện trong phiếu rèn luyện.', 'Phòng ban, khoa và giảng viên đăng hoạt động, dán danh sách đã dự, tải kết quả, xem tổng hợp theo học kỳ.', 'Khi xác nhận hồ sơ, Nhà trường thấy ngay hoạt động nào đã có điểm danh.', 'Nhà trường xem được chuyên cần sinh hoạt lớp của từng lớp.'] },

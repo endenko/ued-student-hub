@@ -424,3 +424,13 @@ body:has(#activeModal) .toast-stack { top: calc(12px + var(--safe-t)); bottom: a
   .room-chip { min-height: 38px; }
   .room-go { min-height: 34px; }
 }
+/* Danh bạ thầy cô, gửi đề tài */
+.lc-card { display: flex; flex-direction: column; gap: 10px; } .lc-card > .row-between:first-child { align-items: flex-start; } .lc-card > .row-between:last-child { margin-top: auto; }
+.lc-ways { display: flex; flex-wrap: wrap; gap: 8px; } .lc-ways > span { display: flex; gap: 6px; max-width: 100%; align-items: center; } .lc-ways > span .btn-icon { flex: none; } .card[hidden] { display: none; }
+.lc-ways a.btn { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.lc-tags { display: flex; flex-wrap: wrap; gap: 6px; } .lc-tags > span { padding: 4px 10px; border-radius: 999px; background: var(--muted); font-size: 13px; } .lc-tags .chip { height: auto; white-space: normal; text-align: left; }
+.lc-find { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 240px) auto; gap: 10px; align-items: center; }
+.lc-pick { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--muted); } .lc-title { margin: 0 0 4px; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; } .lc-row { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lc-pct { width: 68px; min-height: 30px; padding: 2px 8px; } .msg-body a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .lc-find { grid-template-columns: minmax(0, 1fr); } .lc-find .chip { justify-self: start; } }
+.lc-row .progress-track, .stack > div > .progress-track { display: block; width: 100%; max-width: 420px; margin: 4px 0; }

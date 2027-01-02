@@ -60,6 +60,11 @@ async function seed(base) {
     await post('tickets', an.token, { office: 'ctsv', question: 'Em xin giấy xác nhận vay vốn ở đâu ạ?' });
     await post('tickets', ha.token, { office: 'ctsv', question: 'Thẻ sinh viên của em bị mất thì làm lại thế nào ạ?' });
     await post('cv', an.token, { name: NAMES[0], studentId: 'SVPT10', items: [{ type: 'volunteer', title: 'Mùa hè xanh 2026', org: 'Đoàn Trường', role: 'Thành viên', date: '07/2026' }] });
+    await post('mentors/me', gv.token, { degree: 'TS', unit: 'Toán – Tin', email: 'hoa@giangvien.example', phone: '0100 000 099', office: 'Văn phòng khoa, chiều thứ Ba', topics: ['Dạy học dự án', 'Học liệu số'], max: 5, open: true });
+    const topic = (who, more) => post('theses', who.token, { lecturerId: gv.id, kind: 'kltn', due: day(150), ...more });
+    const mine = await topic(an, { ref: 'demo_t1', title: 'Dạy học chủ đề mạng máy tính qua dự án ở lớp 10', text: 'Em chào cô, em xin cô hướng dẫn đề tài này. Em đã thử một tiết ở trường thực tập và học sinh rất hứng thú.', link: 'https://vi-du.example/de-cuong' });
+    await post(`theses/${mine.id}`, gv.token, { status: 'changes', text: 'Thu hẹp phạm vi còn một chủ đề.\nNêu rõ câu hỏi nghiên cứu.' });
+    await topic(ha, { ref: 'th_ha', title: 'Xây dựng học liệu số cho chủ đề Hàm số lớp 10', text: 'Em chào cô, em muốn làm đề tài về học liệu số. Em đã đọc năm bài báo và làm thử hai video ngắn ạ.' });
     return { admin: api.adminLogin(), gv, ctsv, an, ha };
 }
 module.exports = { seed, day };

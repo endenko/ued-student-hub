@@ -16,6 +16,7 @@ async function content(name) {
 }
 export const loadProcedures = () => content('procedures');
 export const loadFaq = () => content('faq');
+export const loadLecturers = () => content('lecturers');
 export const loadGuide = () => content('guide');
 
 /** Địa chỉ web công khai. App điện thoại chạy tệp trong máy nên phải biết địa chỉ này để tạo liên kết. */

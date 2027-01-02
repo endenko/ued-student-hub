@@ -3,9 +3,11 @@ import { deleteItem, getAll, getById, getProfile, putItem, uid } from '../db.js'
 import { closeModal, confirmDialog, esc, icon, openModal, renderIcons, toast } from '../ui.js';
 import { addDays, daysUntil, fromIso, localIso, vnDate } from './agenda.js';
 import { CITE_SOURCE, TYPES, bibliography, flat, entry, inText } from './cite-core.js';
-import { dateVn, printPaper } from './data.js';
+import { dateVn, hubApi, printPaper } from './data.js';
 import { copyText, saveWord } from './doc-out.js';
+import { signedStudent } from './session.js';
 import { doneText, finishTask } from './tasks.js';
+import { STATUS, isOpen, sendTab } from './thesis-send.js';
 
 /** Mốc theo phần trăm thời gian từ lúc bắt đầu đến hạn nộp, và các phần của bài. Do nhóm làm gợi ý, sửa được hết. */
 const KINDS = {
@@ -21,22 +23,47 @@ const stepsOf = (all, id) => all.filter((r) => r.thesisId === id).sort((a, b) =>
 export async function renderThesis(root, navigate, params = {}) {
     const [rows, reminders, sources] = await Promise.all([getAll('theses'), getAll('reminders'), getAll('sources')]);
     const one = rows.find((t) => t.thesisId === params.id);
-    if (one) return detail(root, navigate, one, params.tab || 'steps');
+    if (one) return detail(root, navigate, one, params.tab || 'steps', params.to);
+    // Mở từ danh bạ: có một đề tài thì vào thẳng, chưa có thì tạo rồi gửi tiếp.
+    if (params.to && rows.length === 1) return detail(root, navigate, rows[0], 'send', params.to);
     rows.sort((a, b) => String(a.due || '9').localeCompare(String(b.due || '9')));
-    root.innerHTML = `<section class="hero-blue"><h1 class="hero-title">Khóa luận, tiểu luận</h1><p class="small" style="margin:6px 0 12px;opacity:.92;">Chia đề tài thành từng mốc, ghi lại góp ý của thầy cô, trích dẫn tài liệu đúng cách.</p><button class="btn btn-yellow" id="thNew">${icon('plus')} Thêm đề tài</button></section>
+    root.innerHTML = `<section class="hero-blue"><h1 class="hero-title">Khóa luận, tiểu luận</h1><p class="small" style="margin:6px 0 12px;opacity:.92;">Chia đề tài thành từng mốc, ghi lại góp ý của thầy cô, trích dẫn tài liệu đúng cách.</p><div class="row"><button class="btn btn-yellow" id="thNew">${icon('plus')} Thêm đề tài</button><button class="hero-pill-btn" id="thDir">${icon('users')} Danh bạ thầy cô</button></div></section>${params.to && rows.length ? '<p class="small" role="status" style="margin:0 2px 10px;">Chọn đề tài muốn gửi.</p>' : ''}<div id="thSent"></div>
         <div class="grid grid-2" style="gap:12px;">${rows.map((t) => {
         const steps = stepsOf(reminders, t.thesisId);
         const done = steps.filter((s) => s.isCompleted).length;
         const next = steps.find((s) => !s.isCompleted);
-        return `<button class="card proc-card" data-open="${esc(t.thesisId)}"><strong>${esc(t.title)}</strong><span class="small muted">${esc([KINDS[t.kind]?.name, t.advisor && `hướng dẫn: ${t.advisor}`].filter(Boolean).join(', '))}</span><span class="progress-track"><span class="progress-fill" style="display:block;width:${steps.length ? (done / steps.length) * 100 : 0}%"></span></span><span class="small">${done}/${steps.length} mốc${next?.dueDate ? `. Tiếp theo: ${esc(next.title)}, ${esc(vnDate(next.dueDate))}` : ''}</span><span class="small muted">${sources.filter((s) => s.thesisId === t.thesisId).length} tài liệu</span></button>`;
+        return `<button class="card proc-card" data-open="${esc(t.thesisId)}"><strong>${esc(t.title)}</strong><span class="small muted">${esc([KINDS[t.kind]?.name, t.advisor && `hướng dẫn: ${t.advisor}`].filter(Boolean).join(', '))}</span><span class="progress-track"><span class="progress-fill" style="display:block;width:${steps.length ? (done / steps.length) * 100 : 0}%"></span></span><span class="small">${done}/${steps.length} mốc${next?.dueDate ? `. Tiếp theo: ${esc(next.title)}, ${esc(vnDate(next.dueDate))}` : ''}</span><span class="small muted">${sources.filter((s) => s.thesisId === t.thesisId).length} tài liệu</span><span data-state="${esc(t.thesisId)}" hidden></span></button>`;
     }).join('')}</div>${rows.length ? '' : `<div class="card empty-state"><div class="empty-icon">${icon('book-marked')}</div><h4>Chưa có đề tài nào</h4><p>Nhập hạn nộp, app chia sẵn các mốc và nhắc bạn trước mỗi mốc.</p></div>`}`;
     renderIcons(root);
-    root.querySelector('#thNew').onclick = () => form(navigate);
-    root.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => navigate('thesis', { id: b.dataset.open }); });
+    const open = (id) => navigate('thesis', params.to ? { id, tab: 'send', to: params.to } : { id });
+    root.querySelector('#thNew').onclick = () => form(navigate, null, null, open);
+    root.querySelector('#thDir').onclick = () => navigate('lecturers');
+    root.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => open(b.dataset.open); });
+    if (params.to && !rows.length) form(navigate, null, null, open);
+    if (signedStudent().name) hubApi('theses').then(({ theses }) => showSent(root, navigate, rows, theses, params.sent)).catch(() => { /* chưa có mạng thì vẫn xem được đề tài trên máy */ });
     return undefined;
 }
 
-function form(navigate, t = null, after = null) {
+/** Tình trạng gửi thầy cô trên từng thẻ, và đề tài gửi từ máy khác. */
+function showSent(root, navigate, rows, theses, want) {
+    const go = theses.find((x) => x.id === want);
+    if (go && rows.some((t) => t.thesisId === go.ref)) { navigate('thesis', { id: go.ref, tab: 'send' }); return; }
+    const first = new Map();
+    for (const x of theses) if (!first.has(x.ref) || (isOpen(x) && !isOpen(first.get(x.ref)))) first.set(x.ref, x);
+    root.querySelectorAll('[data-state]').forEach((el) => { const x = first.get(el.dataset.state); if (x) { el.hidden = false; el.className = `badge badge-${STATUS[x.status][2]}`; el.textContent = STATUS[x.status][0]; } });
+    const away = [...first.values()].filter((x) => x.ref && (isOpen(x) || x.id === want) && !rows.some((t) => t.thesisId === x.ref));
+    const box = root.querySelector('#thSent');
+    if (!away.length || !box) return;
+    box.innerHTML = `<section class="card" style="margin-bottom:12px;"><div class="card-title"><span>Gửi từ máy khác</span></div>${away.map((x) => `<div class="rv-row"><span><strong>${esc(x.title)}</strong><br><span class="small muted">${esc(x.lecturer)}, ${STATUS[x.status][0].toLowerCase()}</span></span><button class="btn btn-soft btn-sm" data-take="${esc(x.id)}">Mở trên máy này</button></div>`).join('')}</section>`;
+    box.querySelectorAll('[data-take]').forEach((b) => { b.onclick = async () => {
+        const x = theses.find((y) => y.id === b.dataset.take);
+        const start = localIso(new Date(x.createdAt));
+        await putItem('theses', { thesisId: x.ref, title: x.title, kind: x.kind, advisor: x.status === 'accepted' ? x.lecturer : '', start, due: x.due > start ? x.due : localIso(addDays(new Date(x.createdAt), 90)), style: 'apa', parts: KINDS[x.kind].parts.map((n) => ({ n, state: 0 })), meets: [] });
+        navigate('thesis', { id: x.ref, tab: 'send' });
+    }; });
+}
+
+function form(navigate, t = null, after = null, open = (id) => navigate('thesis', { id })) {
     const today = localIso();
     openModal({
         title: t ? 'Sửa đề tài' : 'Thêm đề tài',
@@ -66,23 +93,30 @@ function form(navigate, t = null, after = null) {
                 await putItem('theses', row);
                 if (!t) for (const s of planSteps(v.kind, v.start, v.due)) await putItem('reminders', step(row, s.t, s.date), s.date !== v.due);
                 closeModal();
-                if (after) after(); else navigate('thesis', { id: row.thesisId });
+                if (after) after(); else open(row.thesisId);
                 return undefined;
             };
         },
     });
 }
 const step = (t, title, date, have = {}) => ({ description: '', priority: 'medium', isCompleted: false, notificationSettings: { leads: ['3d', '1d'] }, ...have, reminderId: have.reminderId || uid('rm'), thesisId: t.thesisId, title, subject: t.title.slice(0, 80), category: 'assignment', dueDate: date ? `${date}T${have.dueDate?.slice(11, 16) || '23:59'}` : '' });
+/** Mỗi dòng góp ý thành một mốc. Dòng đã có thì không thêm lại. */
+async function addTodos(t, text, due) {
+    const have = new Set((await getAll('reminders')).filter((r) => r.thesisId === t.thesisId).map((r) => r.title));
+    const todo = [...new Set(text.split('\n').map((x) => x.trim().replace(/^[-*•+]\s*/, '').replace(/[.\s]+$/, '').slice(0, 120)))].filter((x) => x && !have.has(x)).slice(0, 20);
+    for (const x of todo) await putItem('reminders', step(t, x, due), x !== todo.at(-1));
+    return todo.length;
+}
 const PART = [['Chưa viết', 'muted'], ['Đang viết', 'orange'], ['Chờ góp ý', 'yellow'], ['Xong', 'green']];
 
-async function detail(root, navigate, t, tab) {
+async function detail(root, navigate, t, tab, sendTo) {
     const [reminders, allSources] = await Promise.all([getAll('reminders'), getAll('sources')]);
     const steps = stepsOf(reminders, t.thesisId);
     const sources = allSources.filter((s) => s.thesisId === t.thesisId).sort((a, b) => (a.order || 0) - (b.order || 0));
     const done = steps.filter((s) => s.isCompleted).length;
     const left = daysUntil(t.due);
     const again = async (to = tab) => { const y = scrollY; await detail(root, navigate, await getById('theses', t.thesisId), to); scrollTo(0, y); };
-    const tabs = { steps: 'Mốc việc', parts: 'Các phần', meets: 'Gặp thầy cô', sources: `Tài liệu (${sources.length})` };
+    const tabs = { steps: 'Mốc việc', parts: 'Các phần', send: 'Gửi thầy cô', meets: 'Gặp thầy cô', sources: `Tài liệu (${sources.length})` };
     root.innerHTML = `<button class="btn btn-outline btn-sm" id="tdBack" style="margin-bottom:12px;">${icon('arrow-left')} Các đề tài</button>
         <section class="hero-blue"><div class="hero-meta">${esc([KINDS[t.kind]?.name, t.advisor && `hướng dẫn: ${t.advisor}`].filter(Boolean).join(', '))}</div><h1 class="hero-title th-title">${esc(t.title)}</h1><p style="margin:6px 0 12px;">${left < 0 ? `Đã qua hạn nộp ${dateVn(t.due)}` : left === 0 ? 'Hôm nay là hạn nộp' : `Còn ${left} ngày đến hạn nộp ${dateVn(t.due)}`}. Xong ${done}/${steps.length} mốc.</p><button class="hero-pill-btn" id="tdEdit">${icon('pencil')} Sửa đề tài</button></section>
         <div class="segmented" style="margin-bottom:14px;">${Object.entries(tabs).map(([k, n]) => `<button class="seg-btn ${k === tab ? 'active' : ''}" data-tab="${k}">${n}</button>`).join('')}</div><div id="tdBody"></div>`;
@@ -90,7 +124,7 @@ async function detail(root, navigate, t, tab) {
     root.querySelector('#tdBack').onclick = () => navigate('thesis');
     root.querySelector('#tdEdit').onclick = () => form(navigate, t, again);
     root.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => navigate('thesis', { id: t.thesisId, tab: b.dataset.tab }); });
-    ({ steps: stepsTab, parts: partsTab, meets: meetsTab, sources: sourcesTab }[tab] || stepsTab)(box, t, { steps, sources, again });
+    ({ steps: stepsTab, parts: partsTab, send: sendTab, meets: meetsTab, sources: sourcesTab }[tab] || stepsTab)(box, t, { steps, sources, again, navigate, to: sendTo, addTodos: (text) => addTodos(t, text, localIso(addDays(new Date(), 7))) });
     renderIcons(root);
 }
 
@@ -129,10 +163,9 @@ function meetsTab(box, t, { again }) {
         e.preventDefault();
         const v = Object.fromEntries([...new FormData(e.target)].map(([k, x]) => [k, x.trim()]));
         if (!v.note) return toast('Ghi lại góp ý trước khi lưu.', 'warning');
-        const todo = v.todo.split('\n').map((x) => x.trim().slice(0, 120)).filter(Boolean).slice(0, 20);
-        for (const x of todo) await putItem('reminders', step(t, x, v.due), x !== todo.at(-1));
+        const count = await addTodos(t, v.todo, v.due);
         await putItem('theses', { ...t, meets: [...(t.meets || []), { id: uid('mt'), date: v.date, note: v.note }] });
-        toast(todo.length ? `Đã lưu, thêm ${todo.length} việc vào Mốc việc.` : 'Đã lưu.', 'success');
+        toast(count ? `Đã lưu, thêm ${count} việc vào Mốc việc.` : 'Đã lưu.', 'success');
         again();
         return undefined;
     };

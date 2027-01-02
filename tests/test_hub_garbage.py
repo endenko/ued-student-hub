@@ -9,7 +9,7 @@ from tests.test_hub_workflow import TERM, Base, vn
 
 KEYS = ("title text question name login role unit studentId students classes className scores rubric term evidence discipline items type org date place start end "
         "deadline capacity faculty checkin present state minutes code from to topic due done id level cpa credits debt reasons cohort asOf last audience until action "
-        "note reviewer office answer status decisions reason close marks cancel messages accounts active reset old new password scope item plan link accept days questions answers until anonymous share remind data rev tag").split()
+        "note reviewer office answer status decisions reason close marks cancel messages accounts active reset old new password scope item plan link accept days questions answers until anonymous share remind data rev tag lecturerId ref progress withdraw email phone topics max open degree").split()
 VALUES = [None, 0, -1, 1e308, "", "x", [], {}, [None], [[]], [{}], ["x"], True, {"$ne": None}, "9" * 400]
 GET_KEYS = "role login q term page level className faculty state kind since from to date classes contact limit".split()
 
@@ -27,7 +27,7 @@ class GarbageTests(Base):
 
     @staticmethod
     def wipe():
-        for name in ("rolls", "roll_marks", "roll_tries", "events", "event_regs", "surveys", "survey_answers", "survey_done", "sync", "notices", "slots"):
+        for name in ("rolls", "roll_marks", "roll_tries", "events", "event_regs", "surveys", "survey_answers", "survey_done", "sync", "notices", "slots", "theses", "thesis_locks", "mentors"):
             db.get_collection("hub_" + name).delete_many({})
 
     def ids(self):
@@ -40,7 +40,12 @@ class GarbageTests(Base):
         db.get_collection("hub_rolls").delete_many({})
         roll = self.ok("POST", "rolls", self.hoa, {"className": "24SPT1", "title": "Họp lớp", "minutes": 10})["id"]
         survey = self.ok("POST", "surveys", self.ctsv, {"title": "Góp ý", "until": vn(days=3)[:10], "questions": [{"kind": "one", "title": "A?", "options": ["1", "2"]}, {"kind": "text", "title": "B?"}]})["id"]
-        return {"survey_id": survey, "case_id": case, "event_id": event, "sheet_id": sheet, "roll_id": roll, "student_id": "A1",
+        db.get_collection("hub_theses").delete_many({})
+        db.get_collection("hub_mentors").delete_many({})
+        db.get_collection("hub_thesis_locks").delete_many({})
+        teacher = self.ok("GET", "mentors/me", self.hoa)["mentor"]["id"]
+        thesis = self.ok("POST", "theses", self.an, {"lecturerId": teacher, "kind": "kltn", "title": "Dạy học dự án", "text": "Em xin thầy cô hướng dẫn ạ."})["id"]
+        return {"thesis_id": thesis, "survey_id": survey, "case_id": case, "event_id": event, "sheet_id": sheet, "roll_id": roll, "student_id": "A1",
                 "item_id": [ticket, cv, sheet]}
 
     def routes(self):

@@ -52,6 +52,7 @@ import { renderRollcall } from './hub/rollcall.js';
 import { renderInbox, startInbox, syncNotices } from './hub/inbox.js';
 import { renderLetters } from './hub/letters.js';
 import { renderQuiz } from './hub/quiz.js';
+import { renderLecturers } from './hub/lecturers.js';
 import { renderThesis } from './hub/thesis.js';
 import { renderJobs } from './hub/jobs.js';
 import { renderHabits } from './hub/habits.js';
@@ -98,6 +99,7 @@ const ROUTES = {
     letters: { title: 'Viết đơn, thư', render: renderLetters },
     quiz: { title: 'Luyện đề trắc nghiệm', render: renderQuiz },
     thesis: { title: 'Khóa luận, tiểu luận', render: renderThesis },
+    lecturers: { title: 'Danh bạ thầy cô', render: renderLecturers },
     jobs: { title: 'Hồ sơ xin việc', render: renderJobs },
     habits: { title: 'Mục tiêu, thói quen', render: renderHabits },
     study: { title: 'Tự học & Tiện ích SV', render: renderStudyHub },
@@ -274,7 +276,8 @@ async function openGlobalSearch() {
         { label: 'Tổng kết tuần', sub: 'Đã làm gì, tuần tới có gì', route: 'week', ic: 'calendar-check' },
         { label: 'Viết đơn, thư', sub: 'Xin nghỉ học, nộp muộn, gặp thầy cô, xin việc', route: 'letters', ic: 'mail' },
         { label: 'Luyện đề trắc nghiệm', sub: 'Dán đề, thi thử có giờ, làm lại câu sai', route: 'quiz', ic: 'square-check-big' },
-        { label: 'Khóa luận, tiểu luận', sub: 'Mốc việc, góp ý của thầy cô, trích dẫn', route: 'thesis', ic: 'book-marked' },
+        { label: 'Khóa luận, tiểu luận', sub: 'Mốc việc, gửi đề tài cho thầy cô, trích dẫn', route: 'thesis', ic: 'book-marked' },
+        { label: 'Danh bạ thầy cô', sub: 'Email, số điện thoại, hướng nghiên cứu', route: 'lecturers', ic: 'users' },
         { label: 'Hồ sơ xin việc', sub: 'Hạn nộp, giấy tờ, ngày phỏng vấn', route: 'jobs', ic: 'briefcase' },
         { label: 'Mục tiêu, thói quen', sub: 'Đánh dấu mỗi ngày, xem chuỗi ngày', route: 'habits', ic: 'repeat' },
         { label: 'Sổ chi tiêu', sub: 'Mức chi mỗi tháng', route: 'money', ic: 'wallet' },

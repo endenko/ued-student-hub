@@ -8,11 +8,12 @@ import { bandOf, DISCIPLINES, RUBRICS, rubricItems, scoreForm } from './drl-rubr
 import { eventsTab } from './events-admin.js';
 import { reportTab } from './advisor-report.js';
 import { surveysTab } from './surveys-admin.js';
+import { thesesTab } from './theses-admin.js';
 import { barRows, card, empty, errorCard, kpi, LEVELS, levelBadge, levelRows, meetingLine, meetingLive, noticeLine, SHEET, sheetBadge, thread, untilField, whenVn } from './portal-ui.js';
 import { rollTab } from './rollcall.js';
 import { getSession } from './session.js';
 
-const TABS = [['home', 'Tổng quan'], ['class', 'Sinh viên'], ['cases', 'Tư vấn'], ['slots', 'Giờ tiếp'], ['rollcall', 'Điểm danh'], ['events', 'Hoạt động'], ['conduct', 'Rèn luyện'], ['notices', 'Thông báo'], ['surveys', 'Khảo sát'], ['report', 'Báo cáo']];
+const TABS = [['home', 'Tổng quan'], ['class', 'Sinh viên'], ['cases', 'Tư vấn'], ['theses', 'Khóa luận'], ['slots', 'Giờ tiếp'], ['rollcall', 'Điểm danh'], ['events', 'Hoạt động'], ['conduct', 'Rèn luyện'], ['notices', 'Thông báo'], ['surveys', 'Khảo sát'], ['report', 'Báo cáo']];
 
 export async function renderAdvisor(root, navigate, params = {}) {
     const session = getSession();
@@ -21,19 +22,19 @@ export async function renderAdvisor(root, navigate, params = {}) {
     root.innerHTML = '<div class="card" role="status">Đang tải dữ liệu lớp…</div>';
     let data;
     try {
-        const [cls, cases, notices] = await Promise.all([hubApi('class'), hubApi('cases'), hubApi('notices')]);
-        data = { ...cls, ...cases, ...notices };
+        const [cls, cases, notices, topics] = await Promise.all([hubApi('class'), hubApi('cases'), hubApi('notices'), hubApi('theses').catch(() => ({ theses: [] }))]);
+        data = { ...cls, ...cases, ...notices, ...topics };
     } catch (e) { errorCard(root, e); return; }
     const go = (t, more = {}) => navigate('advisor', { tab: t, ...more });
     const cutoff = Date.now() - data.contactDays * 864e5;
     const contacted = (s) => Boolean(s.contactedAt) && Date.parse(s.contactedAt) > cutoff;
     const waiting = data.cases.filter((c) => c.status === 'open' && c.waiting === 'lecturer');
-    root.innerHTML = `<div class="pt-head"><div><h1>${{ home: `Chào ${esc(session.account.name)}`, class: 'Sinh viên của tôi', cases: 'Tư vấn và hỗ trợ', slots: 'Giờ tiếp sinh viên', rollcall: 'Điểm danh sinh hoạt lớp', events: 'Hoạt động của lớp', conduct: 'Phiếu rèn luyện', notices: 'Thông báo cho lớp', surveys: 'Khảo sát lớp', report: 'Báo cáo cố vấn học tập' }[tab]}</h1><p class="muted">${data.classes.length ? `Phụ trách ${data.classes.map(esc).join(', ')}` : 'Bạn chưa được phân lớp. Hãy nhờ quản trị Nhà trường phân lớp.'}</p></div>
-        <div class="row pt-acts ${tab === 'home' ? '' : 'pt-acts-tab'}"><button class="btn btn-soft" data-head="surveys">${icon('clipboard-list')} Khảo sát</button><button class="btn btn-soft" data-head="report">${icon('file-text')} Báo cáo</button><button class="btn btn-primary" id="newCase" ${data.students.length ? '' : 'disabled'}>${icon('message-square-plus')} Mở tư vấn</button></div></div><div id="ptBody"></div>`;
+    root.innerHTML = `<div class="pt-head"><div><h1>${{ home: `Chào ${esc(session.account.name)}`, class: 'Sinh viên của tôi', cases: 'Tư vấn và hỗ trợ', theses: 'Khóa luận, đề tài', slots: 'Giờ tiếp sinh viên', rollcall: 'Điểm danh sinh hoạt lớp', events: 'Hoạt động của lớp', conduct: 'Phiếu rèn luyện', notices: 'Thông báo cho lớp', surveys: 'Khảo sát lớp', report: 'Báo cáo cố vấn học tập' }[tab]}</h1><p class="muted">${tab === 'theses' ? 'Sinh viên lớp nào cũng gửi được đề tài cho thầy cô' : data.classes.length ? `Phụ trách ${data.classes.map(esc).join(', ')}` : 'Bạn chưa được phân lớp. Hãy nhờ quản trị Nhà trường phân lớp.'}</p></div>
+        <div class="row pt-acts ${tab === 'home' ? '' : 'pt-acts-tab'}"><button class="btn btn-soft" data-head="theses">${icon('book-marked')} Khóa luận</button><button class="btn btn-soft" data-head="surveys">${icon('clipboard-list')} Khảo sát</button><button class="btn btn-soft" data-head="report">${icon('file-text')} Báo cáo</button><button class="btn btn-primary" id="newCase" ${data.students.length ? '' : 'disabled'}>${icon('message-square-plus')} Mở tư vấn</button></div></div><div id="ptBody"></div>`;
     const body = root.querySelector('#ptBody');
     root.querySelectorAll('[data-head]').forEach((b) => { b.onclick = () => go(b.dataset.head); });
     root.querySelector('#newCase').onclick = () => openCaseForm();
-    ({ home, class: classTab, cases: casesTab, slots: () => slotsTab(body, go), rollcall: () => rollTab(body, go, data, params), events: () => eventsTab(body, go, { classes: data.classes, params }).catch((e) => errorCard(body, e)), conduct: conductTab, notices: noticesTab, surveys: () => surveysTab(body, go, { classes: data.classes, params }).catch((e) => errorCard(body, e)), report: () => reportTab(body, go, data, session.account.name).catch((e) => errorCard(body, e)) })[tab]();
+    ({ home, class: classTab, cases: casesTab, theses: () => thesesTab(body, go, params).catch((e) => errorCard(body, e)), slots: () => slotsTab(body, go), rollcall: () => rollTab(body, go, data, params), events: () => eventsTab(body, go, { classes: data.classes, params }).catch((e) => errorCard(body, e)), conduct: conductTab, notices: noticesTab, surveys: () => surveysTab(body, go, { classes: data.classes, params }).catch((e) => errorCard(body, e)), report: () => reportTab(body, go, data, session.account.name).catch((e) => errorCard(body, e)) })[tab]();
     renderIcons(root);
 
     function home() {
@@ -46,6 +47,7 @@ export async function renderAdvisor(root, navigate, params = {}) {
         const forMe = data.notices.filter((n) => n.to || n.forLecturers);
         const now = new Date();
         const meets = data.cases.filter((c) => meetingLive(c.meeting) && c.status === 'open' && new Date(c.meeting.at) >= now).sort((a, b) => a.meeting.at.localeCompare(b.meeting.at));
+        const asks = data.theses.filter((t) => t.status === 'sent');
         const sheets = data.conduct.filter((c) => c.status === 'reviewed').length;
         const byTopic = Object.entries(data.topics).map(([k, label]) => ({ label, value: data.cases.filter((c) => c.topic === k).length })).filter((r) => r.value).sort((a, b) => b.value - a.value);
         body.innerHTML = `${forMe.slice(0, 2).map((n) => `<div class="warn-strip" style="margin-bottom:12px;">${icon('bell')}<span><strong>${esc(n.title)}.</strong> ${esc(n.text)} <span class="small">${esc(n.by)}, ${whenVn(n.createdAt)}</span></span></div>`).join('')}<div class="grid grid-4 kpi-pair" style="margin-bottom:16px;">${kpi('Sinh viên', data.students.length, `${data.classes.length} lớp`, 'users', 'data-go="class"')}${kpi('Cần quan tâm', need.length, need.length ? (untouched.length ? `${untouched.length} người chưa liên hệ` : 'Đã liên hệ hết') : 'Mức khẩn hoặc cao', 'shield-alert', 'data-go="class"')}${kpi('Chờ bạn trả lời', waiting.length, 'Cuộc trao đổi', 'message-circle', 'data-go="cases"')}${kpi('Lịch hẹn sắp tới', meets.length, meets[0] ? whenVn(meets[0].meeting.at) : 'Chưa có', 'calendar-clock', 'data-go="cases"')}</div>
@@ -54,6 +56,7 @@ export async function renderAdvisor(root, navigate, params = {}) {
             ${card('Cần liên hệ trước', untouched.length ? untouched.slice(0, 6).map((s) => row(s)).join('') : need.length ? empty('Đã liên hệ hết', `Mọi sinh viên mức khẩn và cao đều được nhắn hoặc gặp trong ${data.contactDays} ngày qua.`) : empty('Không có sinh viên ở mức cao', 'Danh sách tự cập nhật khi Nhà trường nhập dữ liệu mới.'), untouched.length ? `<button class="btn btn-sm btn-soft" id="msgAll">Nhắn ${untouched.length} người</button>` : '')}
             ${tasks.length ? card('Việc sinh viên quá hạn', tasks.slice(0, 6).map((t) => `<button class="pt-row" data-open="${t.caseId}"><span><strong>${esc(t.name)}</strong><br><span class="small muted">${esc(t.text)}, hạn ${t.due.split('-').reverse().join('/')}</span></span>${icon('chevron-right')}</button>`).join('')) : ''}
             ${card('Chờ bạn trả lời', waiting.length ? waiting.slice(0, 5).map((c) => `<button class="pt-row" data-open="${c.id}"><span><strong>${esc(c.studentName)}</strong><br><span class="small muted">${esc(data.topics[c.topic])}, ${whenVn(c.updatedAt)}</span></span>${icon('chevron-right')}</button>`).join('') : empty('Đã trả lời hết', 'Câu hỏi mới của sinh viên sẽ hiện ở đây.'))}
+            ${asks.length ? card('Đề tài chờ trả lời', asks.slice(0, 5).map((t) => `<button class="pt-row" data-thesis="${t.id}"><span><strong>${esc(t.studentName)}</strong><br><span class="small muted">${esc(t.title)}</span></span>${icon('chevron-right')}</button>`).join('')) : ''}
             ${card('Lịch hẹn', meets.length ? meets.slice(0, 4).map((c) => `<button class="pt-row" data-open="${c.id}"><span style="width:100%;"><strong>${esc(c.studentName)}</strong>${meetingLine(c.meeting)}</span></button>`).join('') : empty('Chưa có lịch hẹn', 'Đặt lịch trong một cuộc tư vấn.'))}
             ${card('Phiếu rèn luyện chờ duyệt', sheets ? `<button class="pt-row" data-go="conduct"><span><strong>${sheets} phiếu lớp đã chấm xong</strong><br><span class="small muted">Duyệt để chốt điểm cho sinh viên</span></span>${icon('chevron-right')}</button>` : empty('Không có phiếu chờ', 'Phiếu lớp chấm xong sẽ hiện ở đây.'))}
             ${card('Trao đổi theo chủ đề', byTopic.length ? barRows(byTopic) : empty('Chưa có trao đổi', 'Mở tư vấn hoặc chờ sinh viên nhắn.'))}
@@ -69,6 +72,7 @@ export async function renderAdvisor(root, navigate, params = {}) {
     function wire() {
         body.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => go(b.dataset.go); });
         body.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => go('cases', { id: b.dataset.open }); });
+        body.querySelectorAll('[data-thesis]').forEach((b) => { b.onclick = () => go('theses', { id: b.dataset.thesis }); });
         body.querySelectorAll('[data-student]').forEach((b) => { b.onclick = () => studentSheet(data.students.find((s) => s.id === b.dataset.student)); });
         renderIcons(body);
     }

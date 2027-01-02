@@ -1,15 +1,15 @@
 /* UED Calculate Service Worker: mở app ngay từ bản lưu trên máy, tải bản mới ở nền, nhắc lịch.
  * Mỗi bản phát hành là một bộ tệp trọn vẹn: tăng số ở static/app/version.js và CACHE rồi chạy scripts/build_shell.py. */
-const VERSION = 'kt20';
-const CACHE = 'ued-calculate-static-v43';
+const VERSION = 'kt21';
+const CACHE = 'ued-calculate-static-v44';
 // Thiếu một tệp ở đây thì không cài bản mới, máy giữ nguyên bản cũ đang chạy được.
 const NEEDED = [
     '/',
-    '/static/css/ued-calculate.css?v=kt20',
-    '/static/css/portal.css?v=kt20',
+    '/static/css/ued-calculate.css?v=kt21',
+    '/static/css/portal.css?v=kt21',
     '/static/app/device.js',
     '/static/vendor/qrcode.js',
-    '/static/app/main.js?v=kt20',
+    '/static/app/main.js?v=kt21',
     '/static/app/db.js',
     '/static/app/ui.js',
     '/static/app/ued-campus.js',
@@ -59,6 +59,7 @@ const NEEDED = [
     '/static/app/hub/inbox.js',
     '/static/app/hub/letters.js',
     '/static/app/hub/quiz.js',
+    '/static/app/hub/lecturers.js',
     '/static/app/hub/thesis.js',
     '/static/app/hub/jobs.js',
     '/static/app/hub/habits.js',
@@ -101,6 +102,7 @@ const NEEDED = [
     '/static/app/hub/events-admin.js',
     '/static/app/hub/advisor-report.js',
     '/static/app/hub/surveys-admin.js',
+    '/static/app/hub/theses-admin.js',
     '/static/app/hub/school-people.js',
     '/static/app/hub/busy.js',
     '/static/app/hub/doc-out.js',
@@ -110,6 +112,7 @@ const NEEDED = [
     '/static/app/hub/letters-core.js',
     '/static/app/hub/quiz-core.js',
     '/static/app/hub/cite-core.js',
+    '/static/app/hub/thesis-send.js',
     '/static/app/hub/sync-core.js',
     '/static/app/hub/holidays.js',
     '/static/app/hub/transcript-import.js',
@@ -133,6 +136,7 @@ const EXTRA = [
     '/static/data/procedures.json',
     '/static/data/faq.json',
     '/static/data/guide.json',
+    '/static/data/lecturers.json',
     '/static/campus.webp',
     '/static/ued-logo.png',
     '/static/favicon.ico',

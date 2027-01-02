@@ -28,6 +28,7 @@ import hub_rollcall  # noqa: F401  điểm danh sinh hoạt lớp
 import hub_events  # noqa: F401  hoạt động, sự kiện
 import hub_surveys  # noqa: F401  khảo sát, lấy ý kiến
 import hub_sync  # noqa: F401  đồng bộ giữa các máy, máy chủ không đọc được
+import hub_theses  # noqa: F401  đề tài khóa luận gửi thầy cô, danh bạ giảng viên
 import hub_people  # noqa: F401  đăng ký các đường dẫn của giảng viên và Nhà trường
 import student_directory
 from limits_config import per_student

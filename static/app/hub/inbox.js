@@ -8,7 +8,7 @@ import { notifyPrefs } from './notify-plan.js';
 import { getSession } from './session.js';
 
 const DAY = 86400000;
-const LOOK = { exam: 'clock-alert', task: 'list-checks', snooze: 'list-checks', risk: 'shield-alert', case: 'message-circle', meet: 'calendar-clock', ticket: 'message-circle', cv: 'badge-check', drl: 'clipboard-check', roll: 'hand', event: 'calendar-heart', survey: 'clipboard-list', notice: 'megaphone', class: 'calendar-days', digest: 'sun', habit: 'repeat' };
+const LOOK = { exam: 'clock-alert', task: 'list-checks', snooze: 'list-checks', risk: 'shield-alert', case: 'message-circle', meet: 'calendar-clock', ticket: 'message-circle', cv: 'badge-check', drl: 'clipboard-check', thesis: 'book-marked', roll: 'hand', event: 'calendar-heart', survey: 'clipboard-list', notice: 'megaphone', class: 'calendar-days', digest: 'sun', habit: 'repeat' };
 const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const list = async (now = Date.now()) => (await getAll('inbox')).filter((x) => x.at <= now).sort((a, b) => b.at - a.at);
 

@@ -35,6 +35,7 @@ _INDEXES = {
     "hub_surveys": [([("createdAt", -1)], {}), ([("accountId", 1)], {})],
     "hub_survey_answers": [([("surveyId", 1)], {})],
     "hub_survey_done": [([("studentId", 1)], {}), ([("surveyId", 1)], {})],
+    "hub_theses": [([("lecturerId", 1), ("updatedAt", -1)], {}), ([("studentId", 1)], {})],
     "hub_slots": [([("accountId", 1), ("at", 1)], {})],
 }
 VN = timezone(timedelta(hours=7))
